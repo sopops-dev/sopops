@@ -18,6 +18,7 @@ function WorkspaceHome() {
   const { show, items } = useChecklist();
   const [, hidden] = useState(0);
   const empty = !cfg.agents.length && !cfg.instructions.length && !cfg.procedures.length;
+  if (empty && auth?.required && auth.org?.workspace === ws && (auth.org.role === "owner" || auth.org.role === "admin")) return <Navigate to="/w/$ws/first-review" params={{ws}} replace />;
   if (empty && auth?.platforms && auth.platforms.selected === null) return <Navigate to="/w/$ws/setup" params={{ ws }} search={{ step: "platforms", flow: "solo" }} replace />;
   if (!items) return <div className="text-muted-foreground py-6">Loading…</div>;
   if (show) return <GetSetUp items={items} empty={empty} onHide={() => hidden((n) => n + 1)} />;

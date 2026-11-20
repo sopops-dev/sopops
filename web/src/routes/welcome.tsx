@@ -5,7 +5,7 @@ import { type AccountStep, NewAccount, TeamForm } from "@/components/new-account
 import { type AuthState, call, sdk } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { intoNewTeam } from "@/lib/intent";
-import { setupHref, setupProgress } from "@/lib/setup";
+import { wsHref } from "@/lib/workspace";
 
 type Search = { step?: AccountStep };
 
@@ -44,9 +44,8 @@ function TeamStep({ auth }: { auth: AuthState }) {
     setError(null);
     try {
       const made = await call(sdk.setUpOrg({ body: { team: team.trim() } }));
-      setupProgress.set(made.workspace, "first", "people");
       await qc.invalidateQueries();
-      await intoNewTeam(made.workspace, setupHref(made.workspace, "people", "first"));
+      await intoNewTeam(made.workspace, wsHref(made.workspace, "first-review"));
     } catch (e) {
       setError(message(e));
     }
