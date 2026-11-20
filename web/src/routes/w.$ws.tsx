@@ -40,7 +40,7 @@ function WorkspaceLayout() {
   // A workspace stored in an older sop format can only be converted (or its releases looked at).
   const convert = value.legacy && !pathname.includes("/releases");
   // Setup is a page of its own; Settings brings its own side menu in place of the mode's rail.
-  if (!convert && /^\/w\/[^/]+\/setup$/.test(pathname))
+  if (!convert && /^\/w\/[^/]+\/(?:setup|first-review)\/?$/.test(pathname))
     return (
       <WsContext.Provider value={value}>
         <Outlet />

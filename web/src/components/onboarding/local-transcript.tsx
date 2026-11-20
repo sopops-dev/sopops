@@ -37,10 +37,9 @@ export function LocalTranscript({ sample }: { sample: () => void }) {
     <Panel title="No recent calls">
       <div className="space-y-4">
         <p>
-          Harbor had no rooms in its seven-day window when this preview was
-          prepared. Try a recorded review or open an exported transcript here.
+          When a project has no calls in the last seven days, you can try a sample or open an exported transcript here.
         </p>
-        <Button onClick={sample}>Explore a sample review</Button>
+        <Button type="button" onClick={sample}>Explore a sample review</Button>
         <div className="space-y-3 border-t pt-4">
           <label className="block font-semibold">
             Upload a transcript
@@ -90,7 +89,7 @@ export function LocalTranscript({ sample }: { sample: () => void }) {
                   }}
                 />
               </label>
-              <Button disabled={!check.trim()} onClick={() => setOpened(true)}>
+              <Button type="button" disabled={!check.trim()} onClick={() => setOpened(true)}>
                 Open transcript
               </Button>
             </>
@@ -103,7 +102,7 @@ export function LocalTranscript({ sample }: { sample: () => void }) {
               </pre>
               <div className="flex flex-wrap gap-2">
                 {["Followed", "Missed step", "Doesn’t apply"].map((v) => (
-                  <Button
+                  <Button type="button"
                     key={v}
                     size="sm"
                     variant={v === verdict ? "default" : "outline"}

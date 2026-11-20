@@ -1,7 +1,7 @@
 import { LocalTranscript } from "./local-transcript";
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Copy, Plus } from "lucide-react";
+import { ArrowRight, Check, Copy, Plus } from "lucide-react";
 import { useWs, wsHref, settingsHref } from "@/lib/workspace";
 import {
   agents,
@@ -15,10 +15,10 @@ import {
   type Platform,
 } from "@/lib/first-review";
 import { PlatformIcon } from "../brand-icon";
-import { CopyBlock, PageTitle, Sub, Panel, Tag } from "../bits";
-import { Page } from "../item-shell";
+import { CopyBlock, Sub, Panel, Tag } from "../bits";
+import { StepShell } from "../setup";
 import { Button } from "../ui/button";
-import { HrefLink } from "../href-link";
+import { HrefLink, useGo } from "../href-link";
 import { Input } from "../ui/input";
 
 const platforms: Record<Platform, string> = {
@@ -60,6 +60,7 @@ const muted = "text-sm text-muted-foreground";
 
 export function FirstReview() {
   const { ws } = useWs();
+  const go = useGo();
   const key = "sopops.first-review.preview.v1." + ws;
   const [s, set] = useState<State>(() => {
     try {
@@ -78,6 +79,7 @@ export function FirstReview() {
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem("sopops.demo.toured", "1");
     } catch {
       /* Preview can run without persistence. */
     }
@@ -101,8 +103,7 @@ export function FirstReview() {
     setCopied(false);
     update({
       platform,
-      stage: s.connections.includes(platform) ? "select" : "connect",
-      selected: [],
+      selected: platform === s.platform ? s.selected : [],
     });
   };
   const connected = () =>
@@ -110,7 +111,11 @@ export function FirstReview() {
       stage: "select",
       connections: [...new Set([...s.connections, s.platform])],
     });
-  const add = () => update({ stage: "platform", selected: [], limit: 50 });
+  const add = () => {
+    setEmpty(false);
+    setAlternate(false);
+    update({ stage: "platform", selected: [], limit: 50 });
+  };
   const begin = () => {
     const batch = s.selected.map((agent) => ({
       agent,
@@ -119,9 +124,17 @@ export function FirstReview() {
       rule: s.rules[agent] || checks[0].id,
     }));
     update({
-      batches: [...s.batches, ...batch],
+      batches: [
+        ...s.batches.filter(
+          (old) =>
+            !batch.some(
+              (next) =>
+                next.platform === old.platform && next.agent === old.agent,
+            ),
+        ),
+        ...batch,
+      ],
       stage: "review",
-      selected: [],
     });
   };
   const prompt = `Find the current instructions for one ${platforms[s.platform]} agent in this project and list its available transcripts from the past seven days. Preview the agent, instruction source, call count (up to 50), and destination workspace ${ws}. Ask me to confirm before sending anything. Leave my production instructions in place.`;
@@ -132,12 +145,55 @@ export function FirstReview() {
     check: "What should the agent get right?",
     review: "Your call reviews",
   };
+  const stages: Step[] = ["platform", "connect", "select", "check", "review"];
+  const index = stages.indexOf(s.stage);
+  const back = () => {
+    if (s.stage === "connect" && empty) return setEmpty(false);
+    if (s.stage === "review" && !s.selected.length) {
+      const last = s.batches.at(-1);
+      if (last)
+        return update({
+          stage: "check",
+          platform: last.platform,
+          selected: [last.agent],
+          limit: last.count,
+          rules: { ...s.rules, [last.agent]: last.rule },
+        });
+    }
+    update({ stage: stages[index - 1] });
+  };
+  const next = () => {
+    if (s.stage === "connect") return connected();
+    if (s.stage === "check") return begin();
+    if (s.stage === "review") {
+      void go(wsHref(ws, "agents"));
+      return;
+    }
+    update({ stage: stages[index + 1] });
+  };
+  const nextLabel = {
+    platform: "Next",
+    connect: empty ? "Next with sample calls" : "Next",
+    select: "Next",
+    check: "Review " + total + " calls",
+    review: "Finish setup",
+  };
   return (
-    <Page>
-      <div className="max-w-3xl space-y-5">
-        <PageTitle aside={<Tag>Local preview</Tag>}>
-          {titles[s.stage]}
-        </PageTitle>
+    <StepShell
+      title={titles[s.stage]}
+      position={index + 1}
+      total={stages.length}
+      exit={<Tag>Local preview</Tag>}
+      back={index ? back : undefined}
+      primary={{
+        label: nextLabel[s.stage],
+        run: next,
+        disabled:
+          s.stage === "select" &&
+          (!total || s.selected.some((id) => !counts[id])),
+      }}
+    >
+      <div className="space-y-4">
         {s.stage === "platform" && (
           <>
             <Sub>
@@ -146,23 +202,26 @@ export function FirstReview() {
             <div className="grid gap-3 sm:grid-cols-3">
               {(Object.keys(platforms) as Platform[]).map((p) => (
                 <button
+                  type="button"
                   key={p}
-                  className={tile}
+                  aria-pressed={p === s.platform}
+                  className={
+                    tile +
+                    (p === s.platform ? " border-primary bg-brand-soft" : "")
+                  }
                   onClick={() => pickPlatform(p)}
                 >
                   <PlatformIcon platform={p} size={26} />
                   <b className="mt-4 block">{platforms[p]}</b>
-                  <span className={muted}>
-                    {s.connections.includes(p)
-                      ? "Use connection"
-                      : "Connect platform"}{" "}
-                    →
-                  </span>
+                  {p === s.platform && (
+                    <Check className="mt-2 size-4 text-primary" />
+                  )}
                 </button>
               ))}
             </div>
             {s.batches.length > 0 && (
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => update({ stage: "review" })}
               >
@@ -194,6 +253,7 @@ export function FirstReview() {
                     {prompt}
                   </pre>
                   <Button
+                    type="button"
                     variant="outline"
                     size="sm"
                     onClick={async () => {
@@ -210,10 +270,11 @@ export function FirstReview() {
                 This preview uses Harbor Lane recordings for all three paths.
               </p>
               <div className={row}>
-                <Button onClick={connected}>
-                  Use sample connection <ArrowRight />
-                </Button>
-                <Button variant="link" onClick={() => setAlternate(!alternate)}>
+                <Button
+                  type="button"
+                  variant="link"
+                  onClick={() => setAlternate(!alternate)}
+                >
                   {alternate
                     ? "Use platform connection"
                     : "Use Claude Code or Codex"}
@@ -221,6 +282,7 @@ export function FirstReview() {
               </div>
               {s.platform === "livekit" && (
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setEmpty(true)}
@@ -228,10 +290,6 @@ export function FirstReview() {
                   Preview a project with no recent calls
                 </Button>
               )}
-              <Button variant="ghost" size="sm" onClick={add}>
-                <ArrowLeft />
-                Platforms
-              </Button>
             </div>
           </Panel>
         )}
@@ -253,7 +311,7 @@ export function FirstReview() {
                   >
                     <input
                       type="checkbox"
-                      disabled={added}
+                      disabled={added && !s.selected.includes(agent)}
                       checked={s.selected.includes(agent) || added}
                       onChange={(e) =>
                         update({
@@ -296,17 +354,6 @@ export function FirstReview() {
                   .join(" / ")}
               </p>
             )}
-            <div className={row}>
-              <Button variant="outline" onClick={add}>
-                Back
-              </Button>
-              <Button
-                disabled={!total || s.selected.some((id) => !counts[id])}
-                onClick={() => update({ stage: "check" })}
-              >
-                Continue with {total} calls <ArrowRight />
-              </Button>
-            </div>
           </>
         )}
         {s.stage === "check" && (
@@ -337,23 +384,12 @@ export function FirstReview() {
                 </div>
               </Panel>
             ))}
-            <div className={row}>
-              <Button
-                variant="outline"
-                onClick={() => update({ stage: "select" })}
-              >
-                Back
-              </Button>
-              <Button onClick={begin}>
-                Review {total} calls <ArrowRight />
-              </Button>
-            </div>
           </>
         )}
         {s.stage === "review" && (
           <>
             <div className={row}>
-              <Button variant="outline" onClick={add}>
+              <Button type="button" variant="outline" onClick={add}>
                 <Plus />
                 Add another agent
               </Button>
@@ -375,7 +411,7 @@ export function FirstReview() {
           </>
         )}
       </div>
-    </Page>
+    </StepShell>
   );
 }
 
@@ -419,6 +455,7 @@ function ReviewBatch({
         </p>
         {results.some((r) => r.isError) && (
           <Button
+            type="button"
             variant="outline"
             onClick={() =>
               results.filter((r) => r.isError).forEach((r) => void r.refetch())
@@ -433,7 +470,10 @@ function ReviewBatch({
           </p>
         )}
         {applicable.length > 0 && !call && (
-          <Button onClick={() => select((flagged[0] || applicable[0]).id)}>
+          <Button
+            type="button"
+            onClick={() => select((flagged[0] || applicable[0]).id)}
+          >
             Open first review <ArrowRight />
           </Button>
         )}
@@ -469,6 +509,7 @@ function ReviewBatch({
                 <div className={row}>
                   {verdicts.map((v) => (
                     <Button
+                      type="button"
                       key={v}
                       variant={
                         verdictsByCall[verdictKey] === v ? "default" : "outline"
@@ -498,6 +539,7 @@ function ReviewBatch({
             {applicable.length > 1 && (
               <div>
                 <Button
+                  type="button"
                   variant="link"
                   onClick={() =>
                     select(

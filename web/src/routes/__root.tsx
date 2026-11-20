@@ -25,13 +25,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 /** Every page: behind the sign-in gate (when sign-in is on), with the top bar except on the sign-in, sign-up, invite, join and setup pages. */
 function Root() {
   const { pathname } = useLocation();
-  const bare = ["/sign-in", "/sign-up", "/invite", "/join", "/welcome"].includes(pathname) || /^\/w\/[^/]+\/setup$/.test(pathname);
+  const bare = ["/sign-in", "/sign-up", "/invite", "/join", "/welcome"].includes(pathname) || /^\/w\/[^/]+\/(?:setup|first-review)\/?$/.test(pathname);
   return (
     <TooltipProvider>
       <AuthGate>
         {(auth) => (
           <>
-            {DEMO ? <DemoBand /> : <DemoWorkspaceBand auth={auth} />}
+            {DEMO ? (!pathname.endsWith("/first-review") && <DemoBand />) : <DemoWorkspaceBand auth={auth} />}
             <SupportBanner auth={auth} />
             {!bare && <TopBar auth={auth} />}
             <Outlet />

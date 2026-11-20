@@ -35,16 +35,18 @@ export type Primary = { label: string; disabled?: boolean; run: () => void | Pro
 /** "Step 3 of 8" and a bar with one segment per step. */
 export function StepProgress({ flow, step, total: count }: { flow: Flow; step: StepKey; total?: number }) {
   const n = stepNumber(flow, step);
-  const steps = FLOWS[flow].slice(0, count ?? FLOWS[flow].length);
-  const total = steps.length;
+  return <NumberedProgress n={n} total={count ?? FLOWS[flow].length} />;
+}
+
+function NumberedProgress({ n, total }: { n: number; total: number }) {
   return (
     <div className="mb-5">
       <div className="text-muted-foreground mb-2 text-sm font-medium">
         Step {n} of {total}
       </div>
       <div className="flex gap-1" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={total} aria-valuenow={n}>
-        {steps.map((s, i) => (
-          <span key={s} className={cn("h-1.5 flex-1 rounded-full", i < n ? "bg-primary" : "bg-muted")} />
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < n ? "bg-primary" : "bg-muted")} />
         ))}
       </div>
     </div>
@@ -55,9 +57,9 @@ export function StepProgress({ flow, step, total: count }: { flow: Flow; step: S
  * One step: the question, what it's for, its answer, Back, and one main button. `aside` sits left of the main button
  * (a "Skip for now"). `exit` is a quiet link in the corner, to leave setup and come back to it later.
  */
+type SetupPosition = { flow: Flow; step: StepKey; total?: number } | { title: string; position: number; total: number };
+
 export function StepShell({
-  flow,
-  step,
   sub,
   children,
   back,
@@ -66,11 +68,8 @@ export function StepShell({
   exit,
   error,
   wide,
-  total,
-}: {
-  flow: Flow;
-  step: StepKey;
-  total?: number;
+  ...position
+}: SetupPosition & {
   sub?: ReactNode;
   children?: ReactNode;
   back?: () => void;
@@ -98,14 +97,14 @@ export function StepShell({
           <span className="flex-1" />
           {exit}
         </div>
-        <StepProgress flow={flow} step={step} total={total} />
+        {"flow" in position ? <StepProgress flow={position.flow} step={position.step} total={position.total} /> : <NumberedProgress n={position.position} total={position.total} />}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <h1 className="mb-2 text-2xl font-semibold">{STEP_TITLE[step]}</h1>
+          <h1 className="mb-2 text-2xl font-semibold">{"flow" in position ? STEP_TITLE[position.step] : position.title}</h1>
           {sub && <p className="text-muted-foreground mb-5 text-sm leading-relaxed">{sub}</p>}
           {children}
           {error && (
