@@ -1,6 +1,7 @@
 // The pages that aren't forms: lists, overview, instructions, unpublished changes, releases, convert, home.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type ReactNode, useState } from "react";
+import { DEMO } from "@/lib/demo";
 import { toast } from "sonner";
 import { type Component, type DraftAgent, type DraftItem, type ReleaseDetail, call, q, refresh, sdk } from "@/lib/api";
 import { textCount } from "@/lib/diff";
@@ -26,7 +27,7 @@ function AgentsActions() {
   return (
     <>
       <span className="flex-1" />
-      <Button variant="outline" onClick={() => go(settingsHref(ws, "import"))}>
+      <Button variant="outline" onClick={() => go(DEMO ? wsHref(ws, "first-review") + "?add=1" : settingsHref(ws, "import"))}>
         Add agents
       </Button>
       <Button onClick={() => go(href("agent", "new"))}>New agent</Button>
