@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { call, sdk } from "@/lib/api";
 import { iq, kickoffFor, rememberKickoff } from "@/lib/onboarding";
 import { apiOrigin } from "@/lib/paths";
@@ -29,7 +29,8 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
     "credentials",
   );
   const [credential, setCredential] = useState("");
-  const [project, setProject] = useState("");
+  const projectInput = useRef<HTMLInputElement>(null);
+  const credentialInput = useRef<HTMLInputElement>(null);
   const [available, setAvailable] = useState<
     { id: string; name: string }[] | null
   >(null);
@@ -49,7 +50,6 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
     setHosting("cloud");
     chooseSource("credentials");
     setCredential("");
-    setProject("");
     setAvailable(null);
     pick("");
     setError(null);
@@ -60,13 +60,21 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
     try {
       let id: string;
       if (source === "credentials" && available === null) {
+        const key = credentialInput.current?.value.trim() ?? "";
+        if (!key) throw new Error(platform === "livekit" ? "Enter your LiveKit Cloud session token." : "Enter your API key.");
         if (platform === "livekit") {
+          const input = projectInput.current?.value.trim() ?? "";
+          const projectId = input.match(/^https:\/\/cloud\.livekit\.io\/projects\/(p_[a-zA-Z0-9]+)(?:[/?#].*)?$/)?.[1] ?? input;
+          if (!/^p_[a-zA-Z0-9]+$/.test(projectId)) {
+            projectInput.current?.focus();
+            throw new Error("Enter the project ID beginning with p_, or paste its LiveKit Cloud dashboard URL.");
+          }
           const rooms = await call(
             sdk.previewLivekitCloud({
               path: { workspace: ws },
               body: {
-                project_id: project.trim(),
-                session_token: credential.trim(),
+                project_id: projectId,
+                session_token: key,
               },
             }),
           );
@@ -75,9 +83,10 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
         } else {
           const agents = await call(
             sdk.listPlatformAgents({
-              body: { platform, api_key: credential.trim() },
+              body: { platform, api_key: key },
             }),
           );
+          setCredential(key);
           setAvailable(agents);
           pick(agents[0]?.id || "");
         }
@@ -190,11 +199,7 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
           (source === "paste"
             ? !instructions.trim() || !name.trim()
             : source === "credentials" &&
-              (available === null
-                ? !credential.trim() ||
-                  (platform === "livekit" &&
-                    !/^p_[A-Za-z0-9]+$/.test(project.trim()))
-                : platform !== "livekit" && !picked)),
+              available !== null && platform !== "livekit" && !picked),
         run:
           stage === "source"
             ? start
@@ -276,9 +281,9 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
                       <label>
                         Project ID
                         <Input
-                          placeholder="p_…"
-                          value={project}
-                          onChange={(e) => setProject(e.target.value)}
+                          placeholder="Project ID or dashboard URL"
+                          required
+                          ref={projectInput}
                         />
                       </label>
                       <p className="text-sm">
@@ -305,6 +310,8 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
                         : "Vapi private API key"}
                     <Input
                       type="password"
+                      required
+                      ref={credentialInput}
                       autoComplete="off"
                       value={credential}
                       onChange={(e) => setCredential(e.target.value)}
