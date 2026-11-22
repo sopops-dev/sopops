@@ -3849,6 +3849,16 @@ export type LiveKitCapture = {
 };
 
 /**
+ * LiveKitCloudPreview
+ */
+export type LiveKitCloudPreview = {
+    /**
+     * Project Id
+     */
+    project_id: string;
+};
+
+/**
  * LiveKitIn
  */
 export type LiveKitIn = {
@@ -11767,6 +11777,29 @@ export type WrittenFile = {
     deleted: boolean;
 };
 
+/**
+ * AtHead
+ *
+ * An empty body: use the agent's fields as they are at head.
+ */
+export type AtHeadWritable = {
+    [key: string]: never;
+};
+
+/**
+ * LiveKitCloudPreview
+ */
+export type LiveKitCloudPreviewWritable = {
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Session Token
+     */
+    session_token: string;
+};
+
 export type ListDeliveryData = {
     body?: never;
     path: {
@@ -14541,7 +14574,7 @@ export type PreviewAgentData = {
     /**
      * Req
      */
-    body?: AgentFields | AtHead | null;
+    body?: AgentFields | AtHeadWritable | null;
     path: {
         /**
          * Workspace
@@ -18922,6 +18955,38 @@ export type ListPlatformAgentsResponses = {
 };
 
 export type ListPlatformAgentsResponse = ListPlatformAgentsResponses[keyof ListPlatformAgentsResponses];
+
+export type PreviewLivekitCloudData = {
+    body: LiveKitCloudPreviewWritable;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/imports/livekit-cloud/preview';
+};
+
+export type PreviewLivekitCloudErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewLivekitCloudError = PreviewLivekitCloudErrors[keyof PreviewLivekitCloudErrors];
+
+export type PreviewLivekitCloudResponses = {
+    /**
+     * Response Preview Livekit Cloud
+     *
+     * Successful Response
+     */
+    200: Array<string>;
+};
+
+export type PreviewLivekitCloudResponse = PreviewLivekitCloudResponses[keyof PreviewLivekitCloudResponses];
 
 export type ListImportsData = {
     body?: never;

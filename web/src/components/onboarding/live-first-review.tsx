@@ -13,7 +13,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 
 const platforms = {
-  livekit: "LiveKit Cloud",
+  livekit: "LiveKit",
   elevenlabs: "ElevenLabs",
   vapi: "Vapi",
 } as const;
@@ -23,15 +23,86 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
   const { ws } = useWs();
   const go = useGo();
   const [platform, setPlatform] = useState<Platform>("livekit");
-  const [source, chooseSource] = useState<"agent" | "paste" | null>(null);
+  const [stage, step] = useState<"platform" | "hosting" | "source">("platform");
+  const [hosting, setHosting] = useState<"cloud" | "self">("cloud");
+  const [source, chooseSource] = useState<"credentials" | "agent" | "paste">(
+    "credentials",
+  );
+  const [credential, setCredential] = useState("");
+  const [project, setProject] = useState("");
+  const [available, setAvailable] = useState<
+    { id: string; name: string }[] | null
+  >(null);
+  const [picked, pick] = useState("");
+  const selfHosted = platform === "livekit" && hosting === "self";
+  const platformLabel =
+    platform === "livekit"
+      ? selfHosted
+        ? "self-hosted LiveKit"
+        : "LiveKit Cloud"
+      : platforms[platform];
   const [name, setName] = useState("");
   const [instructions, setInstructions] = useState("");
   const [error, setError] = useState<unknown>(null);
+  const enterPlatform = (next: Platform) => {
+    setPlatform(next);
+    setHosting("cloud");
+    chooseSource("credentials");
+    setCredential("");
+    setProject("");
+    setAvailable(null);
+    pick("");
+    setError(null);
+    step(next === "livekit" ? "hosting" : "source");
+  };
   const start = async () => {
     setError(null);
     try {
       let id: string;
-      if (source === "paste") {
+      if (source === "credentials" && available === null) {
+        if (platform === "livekit") {
+          const rooms = await call(
+            sdk.previewLivekitCloud({
+              path: { workspace: ws },
+              body: {
+                project_id: project.trim(),
+                session_token: credential.trim(),
+              },
+            }),
+          );
+          setAvailable(rooms.map((room, i) => ({ id: String(i), name: room })));
+          setCredential("");
+        } else {
+          const agents = await call(
+            sdk.listPlatformAgents({
+              body: { platform, api_key: credential.trim() },
+            }),
+          );
+          setAvailable(agents);
+          pick(agents[0]?.id || "");
+        }
+        return;
+      }
+      if (source === "credentials" && platform === "livekit") {
+        chooseSource("paste");
+        return;
+      }
+      if (source === "credentials" && platform !== "livekit") {
+        const created = await call(
+          sdk.createImport({
+            path: { workspace: ws },
+            body: {
+              platform: {
+                platform,
+                api_key: credential.trim(),
+                agent_ids: [picked],
+              },
+            },
+          }),
+        );
+        setCredential("");
+        id = created.id;
+      } else if (source === "paste") {
         const created = await call(
           sdk.createImport({
             path: { workspace: ws },
@@ -65,40 +136,95 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
       setError(e);
     }
   };
-  if (importId) return <Handoff key={importId} id={importId} platform={platform} />;
+  const total = platform === "livekit" ? 4 : 3;
+  if (importId)
+    return (
+      <Handoff
+        key={importId}
+        id={importId}
+        platformLabel={platformLabel}
+        total={total}
+      />
+    );
+  const labels = {
+    credentials:
+      available === null
+        ? "Check credentials"
+        : platform === "livekit"
+          ? "Continue to instructions"
+          : "Import selected agent",
+    agent: "Create my prompt",
+    paste: "Send instructions",
+  };
   return (
     <StepShell
       title={
-        source
-          ? "Bring in your agent’s instructions"
-          : "Where does your agent run?"
+        stage === "platform"
+          ? "Where does your agent run?"
+          : stage === "hosting"
+            ? "How do you host LiveKit?"
+            : source === "credentials"
+              ? "Connect " + platformLabel
+              : "Bring in your agent’s instructions"
       }
-      position={source ? 2 : 1}
-      total={3}
-      sub={
-        source
-          ? "Use your current instructions to prepare the first review."
-          : "Start with one agent from your own workspace."
-      }
+      position={stage === "platform" ? 1 : stage === "hosting" ? 2 : total - 1}
+      total={total}
       back={
-        source
-          ? () => {
-              chooseSource(null);
+        stage === "platform"
+          ? undefined
+          : () => {
               setError(null);
+              setCredential("");
+              setAvailable(null);
+              step(
+                stage === "source" && platform === "livekit"
+                  ? "hosting"
+                  : "platform",
+              );
             }
-          : undefined
       }
       primary={{
-        label: !source
-          ? "Next"
-          : source === "agent"
-            ? "Create my prompt"
-            : "Send instructions",
-        disabled: source === "paste" && (!instructions.trim() || !name.trim()),
-        run: source ? start : () => chooseSource("agent"),
+        label: stage === "source" ? labels[source] : "Next",
+        disabled:
+          stage === "source" &&
+          (source === "paste"
+            ? !instructions.trim() || !name.trim()
+            : source === "credentials" &&
+              (available === null
+                ? !credential.trim() ||
+                  (platform === "livekit" &&
+                    !/^p_[A-Za-z0-9]+$/.test(project.trim()))
+                : platform !== "livekit" && !picked)),
+        run:
+          stage === "source"
+            ? start
+            : stage === "hosting"
+              ? () => {
+                  chooseSource(selfHosted ? "agent" : "credentials");
+                  step("source");
+                }
+              : () => enterPlatform(platform),
       }}
     >
-      {!source ? (
+      {stage === "hosting" ? (
+        <div className="grid gap-2">
+          {(["cloud", "self"] as const).map((h) => (
+            <Button
+              type="button"
+              key={h}
+              aria-pressed={hosting === h}
+              variant={hosting === h ? "default" : "outline"}
+              onClick={() => {
+                setHosting(h);
+                chooseSource(h === "self" ? "agent" : "credentials");
+                step("source");
+              }}
+            >
+              {h === "cloud" ? "LiveKit Cloud" : "Self-hosted LiveKit"}
+            </Button>
+          ))}
+        </div>
+      ) : stage === "platform" ? (
         <div className="grid gap-2">
           {(Object.keys(platforms) as Platform[]).map((p) => (
             <Button
@@ -106,7 +232,7 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
               key={p}
               aria-pressed={platform === p}
               variant={platform === p ? "default" : "outline"}
-              onClick={() => setPlatform(p)}
+              onClick={() => enterPlatform(p)}
             >
               <PlatformIcon platform={p} />
               {platforms[p]}
@@ -115,28 +241,136 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
         </div>
       ) : (
         <div className="grid gap-4">
-          <div className="flex flex-wrap gap-2">
-            {(["agent", "paste"] as const).map((type) => (
-              <Button
-                key={type}
-                type="button"
-                variant={source === type ? "default" : "outline"}
-                onClick={() => {
-                  chooseSource(type);
-                  setError(null);
-                }}
-              >
-                {type === "agent"
-                  ? "Claude Code or Codex"
-                  : "Paste instructions"}
-              </Button>
-            ))}
-          </div>
-          {source === "agent" ? (
+          {!selfHosted && (
+            <div className="flex flex-wrap gap-2">
+              {(["credentials", "agent", "paste"] as const).map((type) => (
+                <Button
+                  key={type}
+                  type="button"
+                  variant={source === type ? "default" : "outline"}
+                  onClick={() => {
+                    if (type !== source) {
+                      setCredential("");
+                      setAvailable(null);
+                      pick("");
+                    }
+                    chooseSource(type);
+                    setError(null);
+                  }}
+                >
+                  {type === "credentials"
+                    ? "Connect platform"
+                    : type === "agent"
+                      ? "Claude Code or Codex"
+                      : "Paste instructions"}
+                </Button>
+              ))}
+            </div>
+          )}
+          {source === "credentials" ? (
+            <div className="grid gap-3">
+              {available === null ? (
+                <>
+                  {platform === "livekit" && (
+                    <>
+                      <label>
+                        Project ID
+                        <Input
+                          placeholder="p_…"
+                          value={project}
+                          onChange={(e) => setProject(e.target.value)}
+                        />
+                      </label>
+                      <p className="text-sm">
+                        Use a LiveKit project admin account for transcript
+                        access. Sign in locally with{" "}
+                        <code>lk cloud auth --user-auth</code> and use its
+                        session token.{" "}
+                        <a
+                          className="underline"
+                          href="https://docs.livekit.io/reference/api/#use-a-token-in-a-script"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Find your session token
+                        </a>
+                      </p>
+                    </>
+                  )}
+                  <label>
+                    {platform === "livekit"
+                      ? "LiveKit Cloud session token"
+                      : platform === "elevenlabs"
+                        ? "ElevenLabs API key"
+                        : "Vapi private API key"}
+                    <Input
+                      type="password"
+                      autoComplete="off"
+                      value={credential}
+                      onChange={(e) => setCredential(e.target.value)}
+                    />
+                  </label>
+                  <p className="text-sm text-muted-foreground">
+                    {platform === "livekit"
+                      ? "Preview up to 50 recent rooms in this project."
+                      : "Use a key with permission to read agents and their instructions."}{" "}
+                    Your credential is used for this import only.
+                  </p>
+                </>
+              ) : platform === "livekit" ? (
+                <>
+                  <b>Project access verified</b>
+                  <p>
+                    {available.length} recent rooms returned from the past seven
+                    days.
+                  </p>
+                  {available.length > 0 && (
+                    <details>
+                      <summary>View rooms</summary>
+                      <ul>
+                        {available.map((a) => (
+                          <li key={a.id}>{a.name}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
+              ) : available.length ? (
+                <label>
+                  Choose an agent
+                  <select
+                    className="block w-full border bg-card p-2"
+                    value={picked}
+                    onChange={(e) => pick(e.target.value)}
+                  >
+                    {available.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p>This key can’t see any agents.</p>
+              )}
+              {available !== null && (
+                <Button
+                  type="button"
+                  variant="link"
+                  onClick={() => {
+                    setAvailable(null);
+                    setCredential("");
+                    pick("");
+                  }}
+                >
+                  Use different credentials
+                </Button>
+              )}
+            </div>
+          ) : source === "agent" ? (
             <p className="text-sm">
-              Copy a prompt into your coding agent to find your{" "}
-              {platforms[platform]} instructions and send them to this
-              workspace.
+              Copy a prompt into your coding agent to find your {platformLabel}{" "}
+              instructions and send them to this workspace.
             </p>
           ) : (
             <>
@@ -164,7 +398,15 @@ export function LiveFirstReview({ importId }: { importId?: string }) {
   );
 }
 
-function Handoff({ id, platform }: { id: string; platform: Platform }) {
+function Handoff({
+  id,
+  platformLabel,
+  total,
+}: {
+  id: string;
+  platformLabel: string;
+  total: number;
+}) {
   const { ws } = useWs();
   const go = useGo();
   const imp = useQuery(iq.one(ws, id));
@@ -177,7 +419,7 @@ function Handoff({ id, platform }: { id: string; platform: Platform }) {
   };
   const prompt =
     k &&
-    `Help me review one ${platforms[platform]} agent from this repository in my sopops workspace "${ws}". Use the local sopops API at ${apiOrigin()}/v1/onboarding with this header on each request:
+    `Help me review one ${platformLabel} agent from this repository in my sopops workspace "${ws}". Use the local sopops API at ${apiOrigin()}/v1/onboarding with this header on each request:
 Authorization: Bearer ${k.token}
 Keep that credential local and out of files and logs.
 
@@ -189,8 +431,8 @@ GET /session to verify the destination. Find the agent’s current instructions 
           ? "Your instructions are ready to review"
           : "Send instructions to your workspace"
       }
-      position={3}
-      total={3}
+      position={total}
+      total={total}
       back={back}
       primary={{
         label: "Review instructions",

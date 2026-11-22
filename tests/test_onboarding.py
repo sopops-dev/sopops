@@ -212,6 +212,22 @@ def payload():
     return {"sources": [s.model_dump() for s in sources()], "author": "tester"}
 
 
+@pytest.mark.parametrize("status", [200, 401, 403])
+def test_preview_livekit_project(client, monkeypatch, status):
+    def get(url, *, headers, params, timeout):
+        assert url == "https://beta-api.livekit.cloud/v0/projects/p_example/sessions"
+        assert headers == {"Authorization": "Bearer example-session-token"}
+        assert params["page.pageSize"] == 50 and params["filter.range.startTime"]
+        return httpx.Response(status, json={"items": [{"roomName": "pickup"}]}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+    res = client.post(f"{IMPORTS}/livekit-cloud/preview", json={"project_id": "p_example", "session_token": "example-session-token"})
+    assert res.status_code == (200 if status == 200 else 400)
+    assert "example-session-token" not in res.text
+    if status == 200:
+        assert res.json() == ["pickup"]
+
+
 def test_import_without_a_model_says_how(client, monkeypatch):
     client.app.state.onboarding.ai = None
     res = client.post(IMPORTS, json=payload())

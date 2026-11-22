@@ -12641,6 +12641,63 @@
         }
       }
     },
+    "/v1/workspaces/{workspace}/imports/livekit-cloud/preview": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Preview Livekit Cloud",
+        "description": "Read up to 50 recent room names using a one-time LiveKit Cloud user session.",
+        "operationId": "preview_livekit_cloud",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveKitCloudPreview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Preview Livekit Cloud"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace}/imports": {
       "get": {
         "tags": [
@@ -21175,6 +21232,28 @@
           "recorder_installed"
         ],
         "title": "LiveKitCapture"
+      },
+      "LiveKitCloudPreview": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^p_[A-Za-z0-9]+$",
+            "title": "Project Id"
+          },
+          "session_token": {
+            "type": "string",
+            "format": "password",
+            "title": "Session Token",
+            "writeOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "session_token"
+        ],
+        "title": "LiveKitCloudPreview"
       },
       "LiveKitIn": {
         "properties": {
