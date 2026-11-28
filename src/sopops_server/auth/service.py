@@ -131,7 +131,10 @@ class WrongPassword(Exception):
 
 
 class TooManyTries(Exception):
-    """Too many failed password sign-ins for the address or the client, in the last 15 minutes."""
+    """Too many failed password sign-ins for the address or the client, in the last 15 minutes. `retry_after`: the
+    seconds until all of them are out of the window, for the 429's Retry-After."""
+
+    retry_after = int(TRIES_WINDOW.total_seconds())
 
 
 @dataclass(frozen=True)

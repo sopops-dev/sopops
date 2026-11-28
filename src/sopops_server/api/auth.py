@@ -137,6 +137,11 @@ def team_provider(org: Org) -> tuple[providers.LoginProvider, str] | None:
     return (p, id) if p is not None and p.owns_teams and p.manages_teams() else None
 
 
+def too_many_tries(e: TooManyTries) -> HTTPException:
+    """429 with Retry-After: the seconds until every try that counted is out of the window."""
+    return HTTPException(429, str(e), headers={"Retry-After": str(e.retry_after)})
+
+
 def refused(e: providers.ProviderError) -> HTTPException:
     """A provider's refusal as an answer worth showing: its message, already written for the person, and 502,
     because what went wrong is upstream of sopops. The provider logged what actually happened."""
@@ -289,7 +294,7 @@ def router(accounts: Accounts) -> APIRouter:
         except WrongPassword as e:
             raise HTTPException(401, str(e)) from None
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         return signed_in(request, response, user.id, token, "a password", req.next)
 
     @r.post("/v1/auth/password/first-account", response_model=SignedIn, responses={409: {"description": "Someone has an account already."}})
@@ -317,7 +322,7 @@ def router(accounts: Accounts) -> APIRouter:
         try:
             user, token, org, _ = accounts.sign_up(req.email, req.name, req.password, req.team, client_ip(request))
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         except Refused as e:
@@ -371,7 +376,7 @@ def router(accounts: Accounts) -> APIRouter:
         except WrongPassword as e:
             raise HTTPException(401, str(e)) from None
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         log.info("user %s changed their password", cur.user.id)
@@ -426,7 +431,7 @@ def router(accounts: Accounts) -> APIRouter:
         except LinkInvalid as e:
             raise HTTPException(404, f"{e}. Ask for a new one") from None
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         except Refused as e:

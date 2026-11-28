@@ -949,6 +949,7 @@ def test_password_sign_in_is_rate_limited(pw_owner, pw_app):
         assert c.post("/v1/auth/password/login", json={"email": "ana@example.com", "password": "wrong guess!"}).status_code == 401
     res = c.post("/v1/auth/password/login", json={"email": "ana@example.com", "password": PW})
     assert res.status_code == 429 and "Wait 15 minutes" in res.json()["detail"]  # even the right password, for now
+    assert res.headers["retry-after"] == "900"  # the whole window: every try that counted is out of it by then
     with db(c) as d, d.begin():
         for row in d.exec(select(LoginAttempt)):
             row.created_at -= timedelta(minutes=16)

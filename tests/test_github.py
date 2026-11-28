@@ -249,8 +249,10 @@ def test_rate_limits_and_outages(client, gh):
                                             json={"message": "API rate limit exceeded"})
     res = connect(client)
     assert res.status_code == 429 and "resets at 22:13 UTC" in res.json()["detail"]
+    assert res.headers["retry-after"] == "1"  # that reset has passed: try again now
     gh.fail[("GET", REPO)] = httpx.Response(403, headers={"retry-after": "60"}, json={"message": "You have exceeded a secondary rate limit"})
-    assert connect(client).json()["detail"] == "GitHub's rate limit: try again in 60 seconds"
+    res = connect(client)
+    assert res.json()["detail"] == "GitHub's rate limit: try again in 60 seconds" and res.headers["retry-after"] == "60"
     gh.fail[("GET", REPO)] = httpx.Response(503, text="unavailable")
     assert connect(client).status_code == 502
 
