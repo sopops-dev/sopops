@@ -382,6 +382,22 @@ def test_open_sign_up_makes_an_owner_of_a_new_team(fresh, monkeypatch):
     assert res.status_code == 200 and res.json()["org"]["name"] == "Night Shift"
 
 
+def test_only_a_sign_up_that_made_the_account_says_so(fresh, monkeypatch):
+    c = TestClient(fresh)
+    made = with_csrf(c, c.post("/v1/auth/password/first-account", json={"email": "ana@example.com", "name": "Ana", "password": PW}))
+    assert made.status_code == 200 and made.headers["x-wake-goal"] == "main_thing_done"
+    assert c.post("/v1/org/setup", json={"team": "Northwind"}).status_code == 200
+    res = sign_up(fresh)
+    assert res.status_code == 200 and res.headers["x-wake-goal"] == "main_thing_done"
+    for failed in (sign_up(fresh), sign_up(fresh, email="cy@example.com", pw="short")):  # 409 taken, 400 password rules
+        assert failed.status_code in (400, 409) and "x-wake-goal" not in failed.headers
+    signed_in = TestClient(fresh).post("/v1/auth/password/login", json={"email": "bo@example.com", "password": PW})
+    assert signed_in.status_code == 200 and "x-wake-goal" not in signed_in.headers
+    monkeypatch.setenv("SOPOPS_OPEN_SIGNUP", "0")
+    off = sign_up(fresh, email="dee@example.com")
+    assert off.status_code == 404 and "x-wake-goal" not in off.headers
+
+
 def test_sign_up_team_names_take_a_suffix_when_taken(fresh, monkeypatch):
     first_run(fresh)
     monkeypatch.setenv("SOPOPS_OPEN_SIGNUP", "1")

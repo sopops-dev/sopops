@@ -169,6 +169,12 @@ class Accounts:
 
     def sign_in(self, profile: Profile) -> tuple[User, str]:
         """The user for this profile (found, linked or made) and a new login session's token. Raises Refused."""
+        user, token, _ = self.sign_in_or_up(profile)
+        return user, token
+
+    def sign_in_or_up(self, profile: Profile) -> tuple[User, str, bool]:
+        """`sign_in`, and whether it made the user: True only for a new account, not for one found or linked by
+        its verified email. Raises Refused."""
         if not profile.email:
             raise Refused(f"your {_label(profile.provider)} account has no verified email address. Verify one there, then sign in again")
         email = profile.email.strip().lower()
@@ -180,6 +186,7 @@ class Accounts:
             user = db.get(User, ident.user_id) if ident else None
             if user is None:
                 user = db.exec(select(User).where(User.email == email)).first()  # the same verified email links
+            made = user is None
             if user is None:
                 user = User(id=str(uuid.uuid4()), email=email, name=profile.name or email.split("@")[0], avatar_url=profile.avatar_url, created_at=now)
                 db.add(user)
@@ -200,7 +207,7 @@ class Accounts:
             if owns_teams:
                 self._mirror_orgs(db, user, profile, now)
             token = self._new_session(db, user.id, now, profile.provider, profile.refresh_token)
-        return user, token
+        return user, token, made
 
     def _mirror_orgs(self, db: Session, user: User, profile: Profile, now: datetime) -> None:
         """Make sopops's teams match the ones the provider owns: find or make each team it reports, put this person
