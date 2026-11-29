@@ -137,7 +137,7 @@ function AgentForm({ id, item }: { id: string; item?: AgentConfig }) {
           <Field id="context" name="About this agent" help="Goes first in the agent's instructions. Facts only this agent needs: the location, hours, what it doesn't offer." errors={errors}>
             <Textarea id="f-context" className="min-h-28" value={m.context} onChange={(e) => set({ context: e.target.value })} />
           </Field>
-          <Field id="blocks" name="Blocks" help="Shared instructions, procedures and groups, in order. Drag or use the arrows to reorder; open a block to read or edit it." errors={errors}>
+          <Field id="blocks" name="Blocks" help="Shared instructions, procedures and groups, in order. Drag or use the arrows to reorder. Open a block to read or edit it." errors={errors}>
             <BlockStack value={m.blocks} onChange={(blocks) => set({ blocks })} errors={errors} />
           </Field>
           <Field id="variables" name="Variables" help="Values for the {{placeholders}} in this agent's blocks. Leave one empty to use the default from Settings or a value your code passes at call start. A value passed at call start wins over both." errors={errors}>

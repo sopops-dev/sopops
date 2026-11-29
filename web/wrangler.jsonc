@@ -9,6 +9,7 @@
 // here: the route is managed with the rest of sopops.dev's Cloudflare configuration.
 {
   "name": "sopops-app",
+  "previews": {},
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
   "preview_urls": false,

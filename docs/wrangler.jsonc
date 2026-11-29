@@ -5,6 +5,7 @@
 {
   "name": "sopops-docs",
   "main": "edge/worker.js",
+  "previews": {},
   "compatibility_date": "2026-10-01",
   "build": { "command": "pnpm build:cloudflare" },
   "assets": {

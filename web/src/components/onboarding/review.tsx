@@ -280,7 +280,7 @@ function TokenPanel({ imp, kickoff, token }: { imp: ImportOut; kickoff?: Kickoff
             key={tool}
             label="Recommended settings"
             initial={tool === "claude" ? kickoff.settings_claude_code : kickoff.settings_codex}
-            help="Suggestions; edit them for your setup."
+            help="Edit these suggestions to fit your setup."
           />
         </details>
       ) : (
