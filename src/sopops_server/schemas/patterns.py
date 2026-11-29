@@ -96,7 +96,7 @@ class RulePatternOut(PatternOut):
 
 
 class PatternsResponse(BaseModel):
-    page_pattern_ids: list[str] | None = Field(None, description="The visible rows when paging rules and failure modes together.")
+    page_pattern_ids: list[str] | None = Field(None, description="Ordered ids of the recurring issues on this page when visible_rows is enabled.")
     total_patterns: int
     themes: list[str]
     procedures: list[str]
@@ -135,7 +135,7 @@ class IgnoredPatternsResponse(BaseModel):
 class ReclusterRequest(BaseModel):
     procedure: str | None = Field(None, description="Only this procedure's rules.")
     rule: str | None = Field(None, description="Only this rule (with `procedure`).")
-    force: bool = Field(False, description="Recluster even if no trigger fired (a rule still needs 8 findings).")
+    force: bool = Field(False, description="Recluster even if no trigger fired. A rule needs findings from at least two sessions.")
 
 
 class ReclusterResponse(BaseModel):

@@ -25,7 +25,9 @@ def pattern_reply(role, signature, inputs):
         for f in inputs["findings"]:
             if mode_of(f.reason):
                 modes[mode_of(f.reason)].append(f.key)
-        return {"modes": [{"name": f"Mode {x}", "description": f"Findings of kind {x}.", "findings": ks} for x, ks in sorted(modes.items()) if len(ks) >= 2]}
+        existing = {description.partition(".")[0]: key for key, description in inputs["existing_modes"].items()}
+        return {"modes": [{"existing_mode": existing.get(f"Mode {x}"), "name": f"Mode {x}", "description": f"Findings of kind {x}.", "findings": ks}
+                          for x, ks in sorted(modes.items()) if len(ks) >= 2 or f"Mode {x}" in existing]}
     if signature is GroupThemes:
         existing = [t.key for t in inputs["existing_themes"]]
         groups = defaultdict(list)

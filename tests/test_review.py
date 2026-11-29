@@ -197,7 +197,8 @@ def test_overrides_and_calibration_labels(env):
 
 
 def queue(env, *states):
-    r = env.client.get(f"{WS}/review", params={"state": list(states)} if states else None)
+    # These verdict lifecycle tests also exercise historical verdicts on pre-clustering rule containers.
+    r = env.client.get(f"{WS}/review", params={"named_only": False, "state": list(states)})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -409,7 +410,8 @@ def test_verdicts_follow_reclustering(env):
 
     def merging(role, signature, inputs):
         if signature is ClusterFindings:
-            return {"modes": [{"name": "Mixed", "description": "Both.", "findings": [f.key for f in inputs["findings"]]}]}
+            b_key = next(key for key, description in inputs["existing_modes"].items() if description.startswith("Mode B."))
+            return {"modes": [{"existing_mode": b_key, "name": "Mixed", "description": "Both.", "findings": [f.key for f in inputs["findings"]]}]}
         return original(role, signature, inputs)
 
     env.fake.responder = merging
@@ -429,7 +431,7 @@ def test_verdicts_follow_reclustering(env):
     def shrinking(role, signature, inputs):
         if signature is ClusterFindings:
             keys = [f.key for f in inputs["findings"]]
-            return {"modes": [{"name": "Some", "description": "Fewer.", "findings": keys[:3]}]}
+            return {"modes": [{"existing_mode": next(iter(inputs["existing_modes"])), "name": "Some", "description": "Fewer.", "findings": keys[:3]}]}
         return original(role, signature, inputs)
 
     verdict(env, survivor.id, "acceptable")  # confirmed: closed

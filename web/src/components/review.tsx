@@ -486,7 +486,7 @@ function ReviewCard({
           </h3>
           <span className="text-muted-foreground flex items-center gap-2 text-xs">
             {item.verdict && !!item.new_findings && <span>{plural(item.new_findings, "new finding", "new findings")} since</span>}
-            {item.verdict && <VerdictChip v={item.verdict} />}
+            {item.verdict ? <VerdictChip v={item.verdict} /> : item.kind === "sub" && <Tag>SOP deviation detected</Tag>}
             <ReviewStateChip state={item.review_state} note={item.review_note} />
             <IgnoreButton id={item.pattern_id} name={item.name} />
           </span>
@@ -840,7 +840,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
       {tab === "review" ? (
         <ReviewQueue items={queue} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       ) : tab === "all" ? (
-        <AllPatterns visibleIds={all.data?.page_pattern_ids} items={all.data?.items} loading={all.isPending} error={all.error} onRetry={() => void all.refetch()} search={{ ...search, verdict: verdictFilter }} procName={procName} />
+        <AllPatterns items={all.data?.items} loading={all.isPending} error={all.error} onRetry={() => void all.refetch()} search={{ ...search, verdict: verdictFilter }} procName={procName} />
       ) : tab === "ignored" || !stateTab ? (
         <IgnoredList
           items={ignoredPage.data?.items ?? []}
@@ -858,7 +858,6 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
 }
 
 function AllPatterns({
-  visibleIds,
   items,
   loading,
   error,
@@ -866,7 +865,6 @@ function AllPatterns({
   search,
   procName,
 }: {
-  visibleIds?: string[] | null;
   items: RulePatternOut[] | undefined;
   loading: boolean;
   error: unknown;
@@ -896,13 +894,13 @@ function AllPatterns({
   const keep = (p: PatternOut) => matchesVerdict(p.verdict ?? null, search.verdict);
   const rows = (items ?? [])
     .filter((p) => (!search.procedure || p.procedure_id === search.procedure) && (!search.theme || p.theme_name === search.theme))
-    .map((p) => ({ p, subs: p.sub_patterns.filter((s) => s.kind === "sub" && keep(s)) }))
-    .filter(({ p, subs }) => keep(p) || subs.length);
+    .map((p) => ({ p, subs: p.sub_patterns.filter((s) => isListedIssue(s) && keep(s)) }))
+    .filter(({ subs }) => subs.length > 0);
   if (!rows.length)
     return (
       <div role="status" className="bg-card text-muted-foreground rounded-lg border px-4 py-10 text-center text-sm">
         <div className="text-foreground font-semibold">No patterns {items?.length ? "match these filters" : "yet"}</div>
-        <p className="mx-auto mt-1">{items?.length ? "Try another procedure, theme or verdict." : "Patterns appear once checked sessions have findings. Each rule with findings gets one; past eight findings it's split into named patterns."}</p>
+        <p className="mx-auto mt-1">{items?.length ? "Try another procedure, theme or verdict." : "Patterns appear when the same SOP mistake is found in at least two sessions."}</p>
       </div>
     );
   // procedure → theme → rule pattern → its patterns
@@ -931,19 +929,15 @@ function AllPatterns({
                 <ul className="grid gap-1">
                   {list.map(({ p, subs }) => (
                     <li key={p.pattern_id}>
-                      {(!visibleIds || visibleIds.includes(p.pattern_id)) ? (
-                        <PatternRow p={p} depth={0} rule={p.rule} split={p.sub_patterns.some((x) => x.kind === "sub")} onIgnore={() => void ignore(p.pattern_id, p.name, true)} />
-                      ) : <div className="text-muted-foreground text-xs">{p.name}</div>}
+                      <HrefLink href={wsHref(ws, "patterns", p.pattern_id)} className="text-muted-foreground text-xs">{ruleName(p.rule?.kind, p.rule?.index)}</HrefLink>
                       {p.rule?.text && <div className="text-muted-foreground mb-0.5 line-clamp-1 text-xs"><RuleText text={p.rule.text} /></div>}
-                      {subs.length > 0 && (
-                        <ul className="ml-1 border-l pl-3">
-                          {subs.map((s) => (
-                            <li key={s.pattern_id}>
-                              <PatternRow p={s} depth={1} onIgnore={() => void ignore(s.pattern_id, s.name, true)} />
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      <ul className="ml-1 border-l pl-3">
+                        {subs.map((s) => (
+                          <li key={s.pattern_id}>
+                            <PatternRow p={s} onIgnore={() => void ignore(s.pattern_id, s.name, true)} />
+                          </li>
+                        ))}
+                      </ul>
                     </li>
                   ))}
                 </ul>
@@ -1026,19 +1020,19 @@ function IgnoredList({
   );
 }
 
-/** One pattern in a list: name, verdict, review state and counts. A rule pattern split into patterns shows no
- * state of its own: each of them has one. */
-function PatternRow({ p, depth, split, rule, onIgnore }: { p: PatternOut; depth: number; split?: boolean; rule?: RuleRef | null; onIgnore?: () => void }) {
+function isListedIssue(p: PatternOut) {
+  return p.kind === "sub" && p.status === "active" && p.total_findings >= 2 && (p.findings > 0 || (p.suppressed ?? 0) > 0);
+}
+
+function PatternRow({ p, onIgnore }: { p: PatternOut; onIgnore?: () => void }) {
   const { ws } = useWs();
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1", depth && "text-sm")}>
-      <HrefLink href={wsHref(ws, "patterns", p.pattern_id)} className={cn("min-w-0", depth === 0 && "font-semibold", p.kind === "other" && "text-muted-foreground")}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1 text-sm">
+      <HrefLink href={wsHref(ws, "patterns", p.pattern_id)} className="min-w-0">
         {p.name}
       </HrefLink>
-      {p.kind === "rule" && <RuleTag rule={rule} />}
-      {p.status === "retired" && <Tag>retired</Tag>}
       <VerdictChip v={p.verdict} />
-      {!split && <ReviewStateChip state={p.review_state} note={p.review_note} />}
+      <ReviewStateChip state={p.review_state} note={p.review_note} />
       <span className="flex-1" />
       <Hint focusable={false} tip={<TipBody head="In the last year">Sessions with a finding in it, its findings, and when it last came up.{p.suppressed ? " Suppressed findings are hidden from Insights by a verdict." : ""}</TipBody>}>
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
@@ -1051,13 +1045,13 @@ function PatternRow({ p, depth, split, rule, onIgnore }: { p: PatternOut; depth:
           variant="ghost"
           className="text-muted-foreground"
           onClick={onIgnore}
-          title={p.kind === "rule" ? "Ignore: hide this pattern and its failure modes" : "Ignore: hide this pattern"}
+          title="Hide this pattern"
           aria-label={`Ignore ${p.name}`}
         >
           <EyeOff />
         </Button>
       )}
-      {depth > 0 && p.description && <span className="text-muted-foreground basis-full truncate text-xs">{p.description}</span>}
+      {p.description && <span className="text-muted-foreground basis-full truncate text-xs">{p.description}</span>}
     </div>
   );
 }
@@ -1118,8 +1112,7 @@ export function PatternView({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  const subs = d.sub_patterns.filter((s) => s.kind === "sub");
-  const ungrouped = d.sub_patterns.filter((s) => s.kind === "other" && (s.findings || s.suppressed));
+  const subs = d.sub_patterns.filter(isListedIssue);
   const facts: [string, ReactNode][] = [
     ["Rule", <HrefLink href={wsHref(ws, "results", "procedures", d.procedure_id, "rules", d.rule_id)}>{ruleName(d.rule.kind, d.rule.index)}</HrefLink>],
     ["Kind", d.kind === "rule" ? "Every finding on the rule" : d.kind === "sub" ? `One of the ${ruleWord(d.rule.kind)}'s patterns` : "Findings that fit none of its other patterns"],
@@ -1215,22 +1208,16 @@ export function PatternView({ id }: { id: string }) {
               <Examples items={examples} procedureId={d.procedure_id} ruleId={d.rule_id} />
             </div>
           </section>
-          {(subs.length > 0 || ungrouped.length > 0) && (
+          {subs.length > 0 && (
             <section className="bg-card rounded-lg border px-4 py-3">
               <h2 className="mb-2 text-sm font-semibold">Patterns on this {ruleWord(d.rule.kind)}</h2>
               <ul>
                 {subs.map((s) => (
                   <li key={s.pattern_id}>
-                    <PatternRow p={index.get(s.pattern_id) ?? s} depth={1} />
+                    <PatternRow p={index.get(s.pattern_id) ?? s} />
                   </li>
                 ))}
               </ul>
-              {ungrouped.map((s) => (
-                <p key={s.pattern_id} className="mt-2 text-sm">
-                  <HrefLink href={wsHref(ws, "patterns", s.pattern_id)}>{plural(s.findings + (s.suppressed ?? 0), "ungrouped finding", "ungrouped findings")}</HrefLink>
-                  {" on this rule fell outside its named patterns."}
-                </p>
-              ))}
             </section>
           )}
         </div>

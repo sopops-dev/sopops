@@ -41,12 +41,12 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
     @r.get("/v1/workspaces/{workspace}/review", response_model=ReviewResponse, dependencies=OPEN, tags=["review"])
     def review_queue(response: Response, workspace: str, offset: int = Query(0, ge=0, le=2_147_483_647),
                      procedure: str | None = None, theme: str | None = None, verdict: VerdictFilter | None = None,
+                     named_only: bool = Query(True, description="Show recurring named issues. Set false to inspect historical review states on unclustered rules."),
                      regressed_first: bool = Query(False, description="Prioritize regressions before sorting by session count."), limit: int = Query(50, ge=1, le=500),
                      state: list[ReviewState] | None = Query(None, description="Review states to list (repeatable); default needs_review and regressed.")) -> dict:
-        """Active leaf patterns (a rule pattern that isn't split, else its failure modes) by review state, most
-        sessions first: by default what needs a reviewer (`needs_review`, `regressed`); `state=open` for verdicts
-        waiting for a fix, and so on. `counts` has every state."""
-        out = store.verdicts.queue(workspace_id(workspace), limit, state, offset, procedure, theme, verdict, regressed_first)
+        """Recurring named issues by review state, most sessions first. The default states are `needs_review` and
+        `regressed`. Use `state=open` for verdicts waiting for a fix. `counts` covers every state."""
+        out = store.verdicts.queue(workspace_id(workspace), limit, state, offset, procedure, theme, verdict, regressed_first, named_only)
         response.headers["X-Total-Count"] = str(out["total"])
         if offset + limit < out["total"]:
             response.headers["X-Next-Offset"] = str(offset + limit)

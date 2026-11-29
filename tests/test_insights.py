@@ -36,7 +36,7 @@ def model(role, signature, inputs):
             status, ev = "violated", [{"turn": 2, "quote": "totally safe"}]
         if key == "warning_1" and "WARN" in text:
             status, ev = "present", [{"turn": 1, "quote": "EpiPen"}]
-        rules.append({"rule": key, "reason": "fake", "status": status, "evidence": ev})
+        rules.append({"rule": key, "reason": "Called the item totally safe (mode reassurance)" if status == "violated" else "fake", "status": status, "evidence": ev})
     return {"rules": rules, "goal_reason": "g", "goal_reached": "yes"}
 
 

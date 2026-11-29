@@ -5243,7 +5243,7 @@ export type PatternsResponse = {
     /**
      * Page Pattern Ids
      *
-     * The visible rows when paging rules and failure modes together.
+     * Ordered ids of the recurring issues on this page when visible_rows is enabled.
      */
     page_pattern_ids: Array<string> | null;
     /**
@@ -6627,7 +6627,7 @@ export type ReclusterRequest = {
     /**
      * Force
      *
-     * Recluster even if no trigger fired (a rule still needs 8 findings).
+     * Recluster even if no trigger fired. A rule needs findings from at least two sessions.
      */
     force?: boolean;
 };
@@ -16753,7 +16753,7 @@ export type ListPatternsData = {
         /**
          * Visible Rows
          *
-         * Page individual rule and failure-mode rows together.
+         * Page named failure modes supported by multiple sessions, with their rules as context.
          */
         visible_rows?: boolean;
         /**
@@ -17155,6 +17155,12 @@ export type ReviewQueueData = {
          * Verdict
          */
         verdict?: 'real' | 'acceptable' | 'sop_wrong' | 'checker_wrong' | 'any' | 'has' | 'none' | null;
+        /**
+         * Named Only
+         *
+         * Show recurring named issues. Set false to inspect historical review states on unclustered rules.
+         */
+        named_only?: boolean;
         /**
          * Regressed First
          *

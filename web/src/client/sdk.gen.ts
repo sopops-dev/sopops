@@ -1476,8 +1476,8 @@ export const revokeToken = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * List Patterns
  *
- * Rule patterns (every finding on a rule) with their named failure modes, counted in the window, each with
- * its verdict and review state; `clustered_at`: the workspace's last clustering.
+ * Return rule groups with counts and verdicts in the requested window. With `visible_rows`, each page entry
+ * is a named issue supported by multiple sessions. The enclosing rule supplies context.
  */
 export const listPatterns = <ThrowOnError extends boolean = false>(options: Options<ListPatternsData, ThrowOnError>): RequestResult<ListPatternsResponses, ListPatternsErrors, ThrowOnError> => (options.client ?? client).get<ListPatternsResponses, ListPatternsErrors, ThrowOnError>({ url: '/v1/workspaces/{workspace}/patterns', ...options });
 
@@ -1537,9 +1537,8 @@ export const reclusterPatterns = <ThrowOnError extends boolean = false>(options:
 /**
  * Review Queue
  *
- * Active leaf patterns (a rule pattern that isn't split, else its failure modes) by review state, most
- * sessions first: by default what needs a reviewer (`needs_review`, `regressed`); `state=open` for verdicts
- * waiting for a fix, and so on. `counts` has every state.
+ * Recurring named issues by review state, most sessions first. The default states are `needs_review` and
+ * `regressed`. Use `state=open` for verdicts waiting for a fix. `counts` covers every state.
  */
 export const reviewQueue = <ThrowOnError extends boolean = false>(options: Options<ReviewQueueData, ThrowOnError>): RequestResult<ReviewQueueResponses, ReviewQueueErrors, ThrowOnError> => (options.client ?? client).get<ReviewQueueResponses, ReviewQueueErrors, ThrowOnError>({ url: '/v1/workspaces/{workspace}/review', ...options });
 

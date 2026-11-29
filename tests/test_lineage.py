@@ -144,7 +144,10 @@ def test_the_loop_a_fix_follows_the_reworded_rule(env):
     for rid in (old_id, new_id):  # the rule page answers for either wording
         page = env.client.get(f"{WS}/insights/procedures/{ALLERGEN}/rules/{rid}", params=window).json()
         assert (page["rule_id"], page["lineage_id"], page["reworded_in"], page["overall"]["n"]) == (new_id, old_id, release, 14)
-        assert {w["rule_id"] for w in page["wordings"]} == {old_id, new_id} and [x["pattern_id"] for x in page["patterns"]] == [never["pattern_id"]]
+        assert {w["rule_id"] for w in page["wordings"]} == {old_id, new_id}
+        assert page["patterns"] == []  # these four findings have not been clustered yet
+        family = env.client.get(f"{WS}/patterns", params={**window, "procedure": ALLERGEN, "rule": rid}).json()["items"]
+        assert [p["pattern_id"] for p in family] == [never["pattern_id"]]
         assert len(page["recent_findings"]) == 4
     cmp = env.client.get(f"{WS}/insights/releases/compare", params={**window, "a": 1, "b": release}).json()
     c = next(r for r in cmp["rules"] if r["lineage_id"] == old_id)
