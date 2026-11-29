@@ -12306,7 +12306,7 @@ export type SignUpData = {
 
 export type SignUpErrors = {
     /**
-     * Open sign-up is off.
+     * Open sign-up is off. The detail says where accounts are made instead.
      */
     404: unknown;
     /**

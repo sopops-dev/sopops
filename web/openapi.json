@@ -935,7 +935,7 @@
             }
           },
           "404": {
-            "description": "Open sign-up is off."
+            "description": "Open sign-up is off. The detail says where accounts are made instead."
           },
           "409": {
             "description": "The email has an account (sign in instead), or nobody has one yet."
