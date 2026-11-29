@@ -37,12 +37,14 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         return f.with_(start=cut) if cut is not None and f.start < cut else f
 
     @r.get("/v1/workspaces/{workspace}/patterns", response_model=PatternsResponse, dependencies=OPEN, tags=["patterns"])
-    def list_patterns(page: PageRequest, workspace: str, visible_rows: bool = Query(False, description="Page individual rule and failure-mode rows together."), theme: str | None = None, verdict: VerdictFilter | None = None, procedure: str | None = None, rule: str | None = None, f: Filters = Depends(pattern_filters)) -> dict:
-        """Rule patterns (every finding on a rule) with their named failure modes, counted in the window, each with
-        its verdict and review state; `clustered_at`: the workspace's last clustering."""
-        out = store.insights.patterns(f, procedure, rule)
-        items = out["items"]
-        total = sum(1 + sum(s["findings"] > 0 or s["kind"] == "sub" for s in p["sub_patterns"]) for p in items)
+    def list_patterns(page: PageRequest, workspace: str, visible_rows: bool = Query(False, description="Page named failure modes supported by multiple sessions, with their rules as context."), theme: str | None = None, verdict: VerdictFilter | None = None, procedure: str | None = None, rule: str | None = None, f: Filters = Depends(pattern_filters)) -> dict:
+        """Return rule groups with counts and verdicts in the requested window. With `visible_rows`, each page entry
+        is a named issue supported by multiple sessions. The enclosing rule supplies context."""
+        items = store.insights.patterns(f, procedure, rule, named_only=visible_rows)["items"]
+        if visible_rows:
+            total = sum(len(p["sub_patterns"]) for p in items)
+        else:
+            total = sum(1 + sum(s["findings"] > 0 or s["kind"] == "sub" for s in p["sub_patterns"]) for p in items)
         themes = sorted({p["theme_name"] for p in items if p["theme_name"]})
         procedures = sorted({p["procedure_id"] for p in items})
         if theme:
@@ -61,8 +63,7 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         row_ids = None
         if visible_rows:
             # A page can start inside a rule. Keep that rule as context for its children.
-            entries = [(p, row) for p in items for row in (p, *p["sub_patterns"])
-                       if (row is p or row["findings"] or row["kind"] == "sub") and keep(row)]
+            entries = [(p, row) for p in items for row in p["sub_patterns"] if keep(row)]
             groups = {}
             row_ids = []
             for parent, row in page.slice(entries):
@@ -70,8 +71,7 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
                 if pid not in groups:
                     groups[pid] = {**parent, "sub_patterns": []}
                 row_ids.append(row["pattern_id"])
-                if row is not parent:
-                    groups[pid]["sub_patterns"].append(row)
+                groups[pid]["sub_patterns"].append(row)
             rows = list(groups.values())
         else:
             if filtered:

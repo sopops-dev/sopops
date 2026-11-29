@@ -32,8 +32,8 @@ VERSIONS = {
     "check": "check-6",
     "split": "split-1",
     "locate": "locate-1",
-    "assign": "assign-2",
-    "cluster": "cluster-2",
+    "assign": "assign-3",
+    "cluster": "cluster-3",
     "name": "name-1",
     "themes": "themes-2",
     "suggest": "suggest-3",
@@ -316,14 +316,14 @@ class CheckRules(dspy.Signature):
 
 # --- patterns ------------------------------------------------------------------------------------------------------
 
-ASSIGN_INSTRUCTIONS = """You sort QA findings into known failure modes. Each finding is one conversation where an AI agent broke a rule of a procedure (SOP), with the checker's reason and quotes from the conversation. Pick the failure mode of the finding's own rule that describes what the agent did wrong, or `other` if none fits. Pick a mode only when its description matches the mechanism of the failure, not just the topic of the conversation."""
+ASSIGN_INSTRUCTIONS = """Compare each flagged finding with the SOP wording for that call, its evidence and the known failure modes. Pick a named mode only if the evidence establishes the same incorrect behavior. Check conditions, exceptions, and the caller's request. For a sequence flag, identify the required order and the turns that violated it. A correct response to a caller's question can occur at different stages. Choose other for allowed behavior, insufficient evidence or a different mechanism."""
 
 
 def assign_signature(keys: list[str], modes: dict[str, str]) -> type[dspy.Signature]:
     option = Choice[(*((k, d) for k, d in modes.items()), ("other", "None of these failure modes describes what the agent did wrong."))]
     fields: dict[str, Any] = {
-        "rule": (str, dspy.InputField(desc="The rule the findings broke")),
-        "findings": (dict[str, dict[str, Any]], dspy.InputField(desc="The findings, by key: status, reason and quotes")),
+        "rule": (str, dspy.InputField(desc="The SOP rule under review")),
+        "findings": (dict[str, dict[str, Any]], dspy.InputField(desc="Candidate findings keyed by call, with the applicable rule, checker reasoning and observed evidence")),
     }
     for k in keys:
         fields[k] = (option, dspy.OutputField(desc=f"The failure mode of finding {k}."))
@@ -331,7 +331,7 @@ def assign_signature(keys: list[str], modes: dict[str, str]) -> type[dspy.Signat
 
 
 def assign_question(key: str) -> dict[str, Any]:
-    return {"instructions": {"question": f"Which failure mode describes what the agent did wrong in `inputs.findings.{key}` (how it broke `inputs.rule`)? Match the mechanism of the failure, not the topic of the conversation."}}
+    return {"instructions": {"question": f"Which mode is supported by the evidence in `inputs.findings.{key}` under the rule as written? Choose other when the behavior was allowed, the evidence is ambiguous, or no mode fits. For a timing issue, verify the required order against the observed turns."}}
 
 
 class FindingIn(BaseModel):
@@ -339,29 +339,30 @@ class FindingIn(BaseModel):
     status: str
     reason: str
     quotes: list[str]
+    rule: str = Field(description="The rule wording used for this session.")
+    turns: list[str] = Field(description="Numbered conversation excerpts surrounding the evidence.")
+    sequence: list[str] = Field(description="For an ordering flag, the steps involved and when they occurred.")
 
 
 class FailureMode(BaseModel):
+    existing_mode: str | None = Field(None, description="Key from existing_modes for the same issue, or null for a newly discovered one.")
     name: str = Field(description="At most 8 words: what the agent did.")
     description: str = Field(description="One or two sentences.")
     findings: list[str] = Field(description="Keys of the findings in this mode.")
 
 
 class ClusterFindings(dspy.Signature):
-    """You review QA findings from conversations between an AI agent (voice call or text chat) and users. Every finding is one conversation where the agent broke the same rule of a procedure (SOP): a step it skipped or did differently, a "never" rule it broke, or a warning sign it didn't act on. Each finding has the checker's reason and quotes from the conversation.
+    """Review candidate findings on one SOP rule. Judge the behavior in each call using its own rule wording, checker reason, quotes and observed turns. Only group evidence-backed violations. Leave out compliant actions, duplicates within a call, ambiguous evidence, and findings explained by an exception. For example, if the caller already declined add-ons, proceeding with their order can be correct.
 
-    Your job: split these findings into the distinct ways the agent failed this rule (failure modes), so that a person fixing the agent can see what to change.
+    For a timing flag, identify the sequence the SOP required in that situation and the turns that violated it. A generic out-of-order flag is insufficient. For any alleged omission, absence from a short excerpt alone is insufficient.
 
-    - Group by what the agent actually did wrong (the mechanism), not by the topic of the conversation, the item, or the user. Two findings belong together when the same fix to the agent's instructions would address both.
-    - Give at most 5 failure modes. Fewer is better when the findings really are one failure: if they all fail the same way, return one mode.
-    - A mode needs at least 2 findings. Findings that fit no mode stay unassigned; don't force them in.
-    - Name each mode in at most 8 words, as what the agent did, in plain words (for example "Pitched the add-on in several sentences", "Never asked for the caller's name"). Don't repeat the rule's text as the name, and don't use rule numbers.
-    - Describe each mode in one or two sentences: what the agent does, and when it happens.
-    - Write names and descriptions in English, whatever the conversations' language.
-    - List each finding by its key in at most one mode.
+    First match supported findings to existing_modes when the same change in behavior would address them. Return their existing_mode key. Then examine the remaining findings for new failure modes. A new mode requires the same specific mistake in at least two different conversations. Leave isolated findings unassigned. Return an empty list when nothing qualifies.
+
+    Return at most five distinct modes. Assign each finding key at most once. Name each mode in at most eight English words describing what the agent did. In one or two sentences explain what went wrong, the relevant condition, and what the SOP required instead. Use evidence from the included findings only.
     """
 
-    rule: str = dspy.InputField(desc="The rule the findings broke")
+    rule: str = dspy.InputField(desc="The rule under review.")
+    existing_modes: dict[str, str] = dspy.InputField(desc="Known named modes on this rule, by key.")
     findings: list[FindingIn] = dspy.InputField()
     modes: list[FailureMode] = dspy.OutputField(desc="At most 5")
 

@@ -11,6 +11,7 @@
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
-    "vitepress": "1.6.4"
+    "vitepress": "1.6.4",
+    "wrangler": "4.169.1"
   }
 }

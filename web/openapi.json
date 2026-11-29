@@ -8400,7 +8400,7 @@
           "patterns"
         ],
         "summary": "List Patterns",
-        "description": "Rule patterns (every finding on a rule) with their named failure modes, counted in the window, each with\nits verdict and review state; `clustered_at`: the workspace's last clustering.",
+        "description": "Return rule groups with counts and verdicts in the requested window. With `visible_rows`, each page entry\nis a named issue supported by multiple sessions. The enclosing rule supplies context.",
         "operationId": "list_patterns",
         "parameters": [
           {
@@ -8418,11 +8418,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Page individual rule and failure-mode rows together.",
+              "description": "Page named failure modes supported by multiple sessions, with their rules as context.",
               "default": false,
               "title": "Visible Rows"
             },
-            "description": "Page individual rule and failure-mode rows together."
+            "description": "Page named failure modes supported by multiple sessions, with their rules as context."
           },
           {
             "name": "theme",
@@ -9429,7 +9429,7 @@
           "review"
         ],
         "summary": "Review Queue",
-        "description": "Active leaf patterns (a rule pattern that isn't split, else its failure modes) by review state, most\nsessions first: by default what needs a reviewer (`needs_review`, `regressed`); `state=open` for verdicts\nwaiting for a fix, and so on. `counts` has every state.",
+        "description": "Recurring named issues by review state, most sessions first. The default states are `needs_review` and\n`regressed`. Use `state=open` for verdicts waiting for a fix. `counts` covers every state.",
         "operationId": "review_queue",
         "parameters": [
           {
@@ -9514,6 +9514,18 @@
               ],
               "title": "Verdict"
             }
+          },
+          {
+            "name": "named_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Show recurring named issues. Set false to inspect historical review states on unclustered rules.",
+              "default": true,
+              "title": "Named Only"
+            },
+            "description": "Show recurring named issues. Set false to inspect historical review states on unclustered rules."
           },
           {
             "name": "regressed_first",
@@ -25670,7 +25682,7 @@
               }
             ],
             "title": "Page Pattern Ids",
-            "description": "The visible rows when paging rules and failure modes together."
+            "description": "Ordered ids of the recurring issues on this page when visible_rows is enabled."
           },
           "total_patterns": {
             "type": "integer",
@@ -28048,7 +28060,7 @@
           "force": {
             "type": "boolean",
             "title": "Force",
-            "description": "Recluster even if no trigger fired (a rule still needs 8 findings).",
+            "description": "Recluster even if no trigger fired. A rule needs findings from at least two sessions.",
             "default": false
           }
         },

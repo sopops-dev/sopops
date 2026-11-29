@@ -449,10 +449,10 @@ class Verdicts:
         return out("fixing", f"Release {release} is live: {n} of {FIXED_MIN_N} sessions so far.", release, n)
 
     def queue(self, ws: str, limit: int = 50, states: Iterable[str] | None = None, offset: int = 0,
-              procedure: str | None = None, theme: str | None = None, verdict: str | None = None, regressed_first: bool = False) -> dict[str, Any]:
-        """Every active leaf pattern (a rule pattern that isn't split, else its sub-patterns and `other`) with findings,
+              procedure: str | None = None, theme: str | None = None, verdict: str | None = None, regressed_first: bool = False, named_only: bool = True) -> dict[str, Any]:
+        """Every active leaf pattern (a rule pattern that isn't split, else its named sub-patterns) with findings,
         in the review states asked for (default `QUEUE_STATES`), most sessions first; `counts` has every state."""
-        from .patterns import hidden  # patterns imports this module
+        from .patterns import hidden, is_recurring_issue  # patterns imports this module
 
         want = set(states or QUEUE_STATES)
         with self._db() as db:
@@ -460,7 +460,9 @@ class Verdicts:
             gone = hidden(pats)  # ignored ones aren't reviewed
             split = {p.parent_id for p in pats if p.kind == "sub"}
             pats = [p for p in pats if p.id not in gone]
-            leaves = [p for p in pats if p.finding_count and ((p.kind == "rule" and p.id not in split) or (p.kind != "rule" and p.parent_id in split))]
+            leaves = [p for p in pats if p.finding_count and ((p.kind == "rule" and p.id not in split) or (p.kind == "sub" and p.parent_id in split))]
+            if named_only:
+                leaves = [p for p in leaves if is_recurring_issue(p)]
             verdicts = effective(db, ws, leaves)
             counts = dict.fromkeys(REVIEW_STATES, 0)
             theme_ids = set(db.exec(select(Theme.id).where(Theme.workspace_id == ws, Theme.name == theme))) if theme else set()
@@ -606,16 +608,23 @@ class Verdicts:
         return out
 
 
-def _with_order(db: Session, rows: list[tuple[Finding, RuleResult, datetime]]) -> list[dict[str, Any]]:
-    """The examples, each out-of-order one with every step of its session's procedure (`order`), so a page can show
-    the agent's order against the procedure's."""
-    keys = {(f.session_id, r.procedure_id) for f, r, _ in rows if r.status == "out_of_order"}
+def procedure_step_turns(db: Session, keys: set[tuple[str, str]], *, verified_only: bool = False) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    """The SOP steps and observed evidence turns for each (session, procedure) requested."""
     steps: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     if keys:
         R = RuleResult
         for x in db.exec(select(R).where(R.session_id.in_({sid for sid, _ in keys}), R.kind == "step")):
             if (x.session_id, x.procedure_id) in keys:
-                steps[(x.session_id, x.procedure_id)].append({"index": x.index, "text": x.rule_text, "status": x.status, "turn": first_turn(x.evidence or [])})
+                evidence = [e for e in (x.evidence or []) if not verified_only or not e.get("approximate")]
+                steps[(x.session_id, x.procedure_id)].append({"index": x.index, "text": x.rule_text, "status": x.status, "turn": first_turn(evidence)})
+    return steps
+
+
+def _with_order(db: Session, rows: list[tuple[Finding, RuleResult, datetime]]) -> list[dict[str, Any]]:
+    """The examples, each out-of-order one with every step of its session's procedure (`order`), so a page can show
+    the agent's order against the procedure's."""
+    keys = {(f.session_id, r.procedure_id) for f, r, _ in rows if r.status == "out_of_order"}
+    steps = procedure_step_turns(db, keys)
     return [{**_example(f, r, at), "order": sorted(steps[(f.session_id, r.procedure_id)], key=lambda x: x["index"]) if r.status == "out_of_order" else None}
             for f, r, at in rows]
 

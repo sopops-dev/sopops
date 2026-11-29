@@ -13,8 +13,11 @@ def test_pattern_pages(client, endpoint, monkeypatch):
     now = datetime.now(timezone.utc)
     with Session(client.app.state.store.engine) as db:
         for i in range(7):
-            db.add(Pattern(id=str(i), workspace_id="demo", procedure_id="a" if i % 2 else "b", rule_id=str(i),
-                           kind="rule", name="Same name", finding_count=1, session_count=1, created_at=now, updated_at=now))
+            procedure = "a" if i % 2 else "b"
+            db.add(Pattern(id=f"rule-{i}", workspace_id="demo", procedure_id=procedure, rule_id=str(i),
+                           kind="rule", name="Same rule", finding_count=2, session_count=2, created_at=now, updated_at=now))
+            db.add(Pattern(id=str(i), parent_id=f"rule-{i}", workspace_id="demo", procedure_id=procedure, rule_id=str(i),
+                           kind="sub", name="Same name", finding_count=2, session_count=2, created_at=now, updated_at=now))
         db.commit()
     # These patterns have no call transcripts. Supply the window counts that make them visible.
     monkeypatch.setattr(client.app.state.store.insights, "_pattern_window_counts",
@@ -40,7 +43,7 @@ def test_pattern_page_splits_a_rule_across_pages(client, monkeypatch):
         for pid in ids:
             db.add(Pattern(id=pid, workspace_id="demo", procedure_id="a", rule_id="rule",
                            parent_id=None if pid == "parent" else "parent",
-                           kind="rule" if pid == "parent" else "sub", name=pid, created_at=now, updated_at=now))
+                           kind="rule" if pid == "parent" else "sub", name=pid, session_count=2, finding_count=2, created_at=now, updated_at=now))
         db.commit()
     monkeypatch.setattr(client.app.state.store.insights, "_pattern_window_counts",
                         lambda db, f, procedure_id=None, suppressed=False: {} if suppressed else {pid: (1, 1) for pid in ids})
@@ -50,9 +53,9 @@ def test_pattern_page_splits_a_rule_across_pages(client, monkeypatch):
     last = client.get(url, params={**params, "offset": first.headers["X-Next-Offset"]})
     first_ids = first.json()["page_pattern_ids"]
     last_ids = last.json()["page_pattern_ids"]
-    assert first.headers["X-Total-Count"] == "13"
-    assert len(first_ids) == 10 and len(last_ids) == 3
-    assert set(first_ids + last_ids) == set(ids)
+    assert first.headers["X-Total-Count"] == "12"
+    assert len(first_ids) == 10 and len(last_ids) == 2
+    assert set(first_ids + last_ids) == set(ids[1:])
     group, = last.json()["items"]
     assert group["pattern_id"] == "parent"
     assert [p["pattern_id"] for p in group["sub_patterns"]] == last_ids

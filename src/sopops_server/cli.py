@@ -109,7 +109,7 @@ def recluster(argv: list[str]) -> None:
     parser.add_argument("--workspace", "-w", help="Only this workspace (default: all).")
     parser.add_argument("--procedure", help="Only this procedure's rules (with --force).")
     parser.add_argument("--rule", help="Only this rule (with --procedure).")
-    parser.add_argument("--force", action="store_true", help="Recluster even where no trigger fired (rules still need 8 findings).")
+    parser.add_argument("--force", action="store_true", help="Recluster rules with findings from at least two sessions even if no trigger fired.")
     parser.add_argument("--database-url", default=database_url())
     args = parser.parse_args(argv)
     if args.rule and not args.procedure:
