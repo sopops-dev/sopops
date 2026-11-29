@@ -730,8 +730,11 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
   const inScope = (i: ReviewItem) => (!search.procedure || i.procedure_id === search.procedure) && (!search.theme || i.theme_name === search.theme);
   const fresh = reviewItems.filter(inScope).filter((i) => sticky.current.has(i.pattern_id) || matchesVerdict(i.verdict, verdictFilter));
   const freshIds = new Set(fresh.map((i) => i.pattern_id));
+  // An ignored pattern (or a failure mode of an ignored rule pattern) leaves at once, even if this visit has shown it.
+  const ignoredIds = new Set((ignoredRes.data?.items ?? []).map((i) => i.pattern_id));
+  const kept = [...sticky.current.values()].filter((i) => !freshIds.has(i.pattern_id) && !ignoredIds.has(i.pattern_id) && !(i.parent_id && ignoredIds.has(i.parent_id)));
   // Came-back patterns first, then the most sessions.
-  const queue = [...fresh, ...[...sticky.current.values()].filter((i) => !freshIds.has(i.pattern_id))].sort(
+  const queue = [...fresh, ...kept].sort(
     (a, b) => Number(b.review_state === "regressed") - Number(a.review_state === "regressed") || b.sessions - a.sessions,
   );
   // Remember what's shown, so a verdict doesn't make its card vanish mid-review when the queue refetches.
