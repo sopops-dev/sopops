@@ -42,6 +42,9 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         its verdict and review state; `clustered_at`: the workspace's last clustering."""
         out = store.insights.patterns(f, procedure, rule)
         items = out["items"]
+        if visible_rows:
+            # Ungrouped findings remain in the rule's totals and detail, but don't form a pattern of their own.
+            items = [{**p, "sub_patterns": [s for s in p["sub_patterns"] if s["kind"] == "sub"]} for p in items]
         total = sum(1 + sum(s["findings"] > 0 or s["kind"] == "sub" for s in p["sub_patterns"]) for p in items)
         themes = sorted({p["theme_name"] for p in items if p["theme_name"]})
         procedures = sorted({p["procedure_id"] for p in items})
@@ -62,7 +65,7 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         if visible_rows:
             # A page can start inside a rule. Keep that rule as context for its children.
             entries = [(p, row) for p in items for row in (p, *p["sub_patterns"])
-                       if (row is p or row["findings"] or row["kind"] == "sub") and keep(row)]
+                       if keep(row)]
             groups = {}
             row_ids = []
             for parent, row in page.slice(entries):

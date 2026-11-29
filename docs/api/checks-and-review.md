@@ -147,6 +147,7 @@ A finding's `pattern_id` is its most specific pattern.
 | Shown | The UI puts "Step 3" or "Never rule 2" beside the name. Its `description`, and `rule.text`, are the rule as sessions ran it most recently. |
 | Split | At 8 findings the reasoning model splits them into at most 5 named patterns, plus an `other` sub-pattern. |
 | Assigned | New findings on a split rule go to one of its patterns, or to `other`, by a decision (Jev, or the fast model). |
+| Ungrouped findings | Count toward the rule and remain accessible from its detail page. The review queue and the numbered Patterns list (`visible_rows=true`) show named failure modes and omit the `other` group. |
 | Reclustered | Split again when 25 findings arrived since the last clustering, or when `other` holds more than 25% of its findings with at least 5 new since, plus a daily cron. |
 | Themed | The reasoning model groups a procedure's rule patterns by the phase of the session where they happen (opening, taking the order, closing), in session order. Existing theme names and ids are kept whenever they still fit. |
 
@@ -391,7 +392,7 @@ A procedure with fewer than 5 labeled sessions, or no rule with 3 labeled failur
 | `POST /v1/workspaces/{ws}/suggestions/{id}/rewrite` | `{reviewer?, guidance?}`. A new suggestion against the procedure as it is now; without `guidance` it keeps the old one's. Returns it, `generating`. `409` unless it's proposed. |
 | `POST /v1/workspaces/{ws}/suggestions/{id}/dismiss` | `{note?, reviewer?}`. |
 
-**`GET /review`** returns `{items, total, counts, clustered_at}`: active leaf patterns (a rule pattern that isn't split, else its sub-patterns and `other`) in the review states asked for, most sessions first, with `counts` per state. Query: `state` (repeatable; default `needs_review` and `regressed`) and `limit` (default 50, at most 500).
+**`GET /review`** returns `{items, total, counts, clustered_at}`: active leaf patterns (a rule pattern that isn't split, else its named failure modes) in the review states asked for, most sessions first, with `counts` per state. Query: `state` (repeatable; default `needs_review` and `regressed`) and `limit` (default 50, at most 500).
 
 | Item field | |
 |---|---|

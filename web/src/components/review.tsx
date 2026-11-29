@@ -497,6 +497,7 @@ function ReviewCard({
           <HrefLink href={detail}>Read more</HrefLink>
         </p>
       </header>
+      {item.kind === "sub" && item.description && <p className="text-sm">{item.description}</p>}
       <PatternFacts proc={proc} theme={item.theme_name} rule={item.rule} examples={item.examples.map(exOf)} procedureId={item.procedure_id} ruleId={item.rule_id} orderHref={detail} />
       <div className="border-t pt-3">
         <VerdictPicker current={item.verdict?.verdict} onPick={onPick} noteRef={noteRef} keysRef={keysRef} ruleKind={item.rule?.kind} />
@@ -895,7 +896,7 @@ function AllPatterns({
   const keep = (p: PatternOut) => matchesVerdict(p.verdict ?? null, search.verdict);
   const rows = (items ?? [])
     .filter((p) => (!search.procedure || p.procedure_id === search.procedure) && (!search.theme || p.theme_name === search.theme))
-    .map((p) => ({ p, subs: p.sub_patterns.filter((s) => (s.findings > 0 || s.kind === "sub") && keep(s)) }))
+    .map((p) => ({ p, subs: p.sub_patterns.filter((s) => s.kind === "sub" && keep(s)) }))
     .filter(({ p, subs }) => keep(p) || subs.length);
   if (!rows.length)
     return (
@@ -1000,9 +1001,9 @@ function IgnoredList({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <HrefLink href={wsHref(ws, "patterns", p.pattern_id)} className={cn("min-w-0 font-semibold", p.kind === "other" && "text-muted-foreground")}>
-                {p.name}
+                {p.kind === "other" ? "Ungrouped findings" : p.name}
               </HrefLink>
-              {p.kind === "rule" ? <RuleTag rule={p.rule} /> : <Tag>failure mode</Tag>}
+              {p.kind === "sub" ? <Tag>failure mode</Tag> : <RuleTag rule={p.rule} />}
               {p.status === "retired" && <Tag>retired</Tag>}
             </div>
             <div className="text-muted-foreground mt-0.5 text-xs">
@@ -1117,7 +1118,8 @@ export function PatternView({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  const subs = d.sub_patterns.filter((s) => s.findings > 0 || s.kind === "sub");
+  const subs = d.sub_patterns.filter((s) => s.kind === "sub");
+  const ungrouped = d.sub_patterns.filter((s) => s.kind === "other" && (s.findings || s.suppressed));
   const facts: [string, ReactNode][] = [
     ["Rule", <HrefLink href={wsHref(ws, "results", "procedures", d.procedure_id, "rules", d.rule_id)}>{ruleName(d.rule.kind, d.rule.index)}</HrefLink>],
     ["Kind", d.kind === "rule" ? "Every finding on the rule" : d.kind === "sub" ? `One of the ${ruleWord(d.rule.kind)}'s patterns` : "Findings that fit none of its other patterns"],
@@ -1155,7 +1157,7 @@ export function PatternView({ id }: { id: string }) {
           </span>
         }
       >
-        {d.name}
+        {d.kind === "other" ? "Ungrouped findings" : d.name}
       </PageTitle>
       <p className="text-muted-foreground -mt-1 mb-3 text-sm tabular-nums">
         In {plural(d.sessions, "session", "sessions")} · first seen {when(d.first_seen) || "—"} · last seen {when(d.last_seen) || "—"}
@@ -1213,7 +1215,7 @@ export function PatternView({ id }: { id: string }) {
               <Examples items={examples} procedureId={d.procedure_id} ruleId={d.rule_id} />
             </div>
           </section>
-          {subs.length > 0 && (
+          {(subs.length > 0 || ungrouped.length > 0) && (
             <section className="bg-card rounded-lg border px-4 py-3">
               <h2 className="mb-2 text-sm font-semibold">Patterns on this {ruleWord(d.rule.kind)}</h2>
               <ul>
@@ -1223,6 +1225,12 @@ export function PatternView({ id }: { id: string }) {
                   </li>
                 ))}
               </ul>
+              {ungrouped.map((s) => (
+                <p key={s.pattern_id} className="mt-2 text-sm">
+                  <HrefLink href={wsHref(ws, "patterns", s.pattern_id)}>{plural(s.findings + (s.suppressed ?? 0), "ungrouped finding", "ungrouped findings")}</HrefLink>
+                  {" on this rule fell outside its named patterns."}
+                </p>
+              ))}
             </section>
           )}
         </div>

@@ -249,6 +249,23 @@ def test_pattern_api_and_recluster_endpoint(env):
     assert r.status_code == 200 and r.json()["reclustered"] == [rules[0]["rule_id"]]
 
 
+def test_ungrouped_findings_stay_on_rule_but_are_not_separate_pattern_rows(env):
+    for mode in "AAAABBBBC":
+        env.send(mode)
+    pats = by_name(env.store)
+    other = pats["Other"]
+    page = env.client.get(f"{WS}/patterns", params={"visible_rows": True, "limit": 10}).json()
+    assert set(page["page_pattern_ids"]) == {pats[name].id for name in (NEVER_1, "Mode A", "Mode B")}
+    assert page["total_patterns"] == 3
+    assert page["items"][0]["findings"] == 9
+    review = env.client.get(f"{WS}/review").json()
+    assert review["counts"]["needs_review"] == review["total"] == 2
+    assert {i["pattern_id"] for i in review["items"]} == {pats["Mode A"].id, pats["Mode B"].id}
+    rule = env.client.get(f"{WS}/patterns/{pats[NEVER_1].id}").json()
+    assert next(s for s in rule["sub_patterns"] if s["kind"] == "other")["findings"] == 1
+    assert len(env.client.get(f"{WS}/patterns/{other.id}").json()["session_ids"]) == 1
+
+
 def test_ignored_patterns_are_hidden_until_restored(env):
     for mode in "AAAABBBB":
         env.send(mode)
