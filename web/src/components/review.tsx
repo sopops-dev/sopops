@@ -2,10 +2,10 @@
 // fixing, fixed, all), one pattern's page with where its fix stands, and the
 // "wrong?" control on a single finding.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Download, Keyboard, Loader2, RefreshCw, RotateCcw, Sparkles, Undo2, X, Check } from "lucide-react";
+import { ChevronRight, Download, EyeOff, Keyboard, Loader2, RefreshCw, RotateCcw, Sparkles, Undo2, X, Check } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { type PatternOut, type RulePatternOut, type RuleRef, call, q, refresh, sdk } from "@/lib/api";
+import { type IgnoredPatternOut, type PatternOut, type RulePatternOut, type RuleRef, call, q, refresh, sdk } from "@/lib/api";
 import { ruleName, sessionsHref } from "@/lib/insights";
 import { plural, when } from "@/lib/kinds";
 import {
@@ -674,15 +674,39 @@ const TABS: { tab: PatternsTab; label: string; help: string; badge: string }[] =
   { tab: "fixing", label: "Fixing", help: "Real mistakes and wrong SOPs with a fix applied or in a pull request, waiting to go live and for 10 sessions on it. Acceptable and Checker is wrong close instead: under All patterns, and Checker is wrong also on Fine tune.", badge: "Fixes waiting for a release and 10 sessions on it" },
   { tab: "fixed", label: "Fixed", help: "Real mistakes and wrong SOPs whose fix held: 10 sessions on the new release with no findings. Acceptable and Checker is wrong close instead, under All patterns.", badge: "Fixes that held" },
   { tab: "all", label: "All patterns", help: "Every pattern, by procedure and theme, with its verdict and state.", badge: "Every pattern" },
+  {
+    tab: "ignored",
+    label: "Ignored",
+    help: "Patterns someone ignored. They're left out of the other tabs, the review queue and Insights callouts, while their findings still count. Restore one to bring it back.",
+    badge: "Ignored patterns",
+  },
 ];
+
+/** Ignore a pattern, or bring it back, with a toast that undoes it. */
+function useIgnore() {
+  const { ws } = useWs();
+  const qc = useQueryClient();
+  const run = async (id: string, name: string, ignore: boolean, undo = true): Promise<void> => {
+    try {
+      await (ignore ? review.ignore(ws, id, author()) : review.restore(ws, id));
+      await refresh(qc, ws);
+      toast.success(ignore ? `Ignored “${name}”.` : `Restored “${name}”.`, undo ? { action: { label: "Undo", onClick: () => void run(id, name, !ignore, false) } } : undefined);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return run;
+}
 
 export function PatternsView({ search, onSearch }: { search: PatternsSearch; onSearch: (s: PatternsSearch) => void }) {
   const { ws, cfg } = useWs();
   const qc = useQueryClient();
   const tab: PatternsTab = search.tab ?? "review";
   const reviewRes = useQuery(rq.review(ws));
-  const stateRes = useQuery({ ...rq.review(ws, tab === "all" || tab === "review" ? undefined : TAB_STATES[tab]), enabled: tab !== "all" && tab !== "review" });
+  const stateTab = tab === "open" || tab === "fixing" || tab === "fixed" ? tab : null;
+  const stateRes = useQuery({ ...rq.review(ws, stateTab ? TAB_STATES[stateTab] : undefined), enabled: stateTab != null });
   const all = useQuery(q.patterns(ws));
+  const ignoredRes = useQuery(rq.ignored(ws));
   const [reclustering, setReclustering] = useState(false);
   // Cards shown on this visit stay put (collapsed once decided), even after the queue drops them.
   const sticky = useRef(new Map<string, ReviewItem>());
@@ -692,7 +716,15 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
   const reviewItems = useMemo(() => reviewRes.data?.items ?? [], [reviewRes.data]);
   const counts = reviewRes.data?.counts ?? stateRes.data?.counts;
   const countOf = (t: PatternsTab): number | null =>
-    t === "all" ? (all.data ? all.data.items.reduce((n, p) => n + 1 + p.sub_patterns.filter((s) => s.findings > 0 || s.kind === "sub").length, 0) : null) : counts ? TAB_STATES[t].reduce((n, st) => n + (counts[st] ?? 0), 0) : null;
+    t === "all"
+      ? all.data
+        ? all.data.items.reduce((n, p) => n + 1 + p.sub_patterns.filter((s) => s.findings > 0 || s.kind === "sub").length, 0)
+        : null
+      : t === "ignored"
+        ? (ignoredRes.data?.items.length ?? null)
+        : counts
+          ? TAB_STATES[t].reduce((n, st) => n + (counts[st] ?? 0), 0)
+          : null;
   const procName = (id: string) => cfg.procedures.find((p) => p.id === id)?.name ?? id;
 
   const themes = useMemo(() => {
@@ -702,9 +734,13 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
     return [...names].sort();
   }, [reviewItems, all.data]);
   const procedures = useMemo(() => {
-    const ids = new Set<string>([...reviewItems.map((i) => i.procedure_id), ...(all.data?.items ?? []).map((p) => p.procedure_id)]);
+    const ids = new Set<string>([
+      ...reviewItems.map((i) => i.procedure_id),
+      ...(all.data?.items ?? []).map((p) => p.procedure_id),
+      ...(ignoredRes.data?.items ?? []).map((p) => p.procedure_id),
+    ]);
     return [...ids].map((id) => [id, procName(id)] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
-  }, [reviewItems, all.data, cfg]);
+  }, [reviewItems, all.data, ignoredRes.data, cfg]);
 
   const inScope = (i: ReviewItem) => (!search.procedure || i.procedure_id === search.procedure) && (!search.theme || i.theme_name === search.theme);
   const fresh = reviewItems.filter(inScope).filter((i) => sticky.current.has(i.pattern_id) || matchesVerdict(i.verdict, verdictFilter));
@@ -791,7 +827,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterSelect label="Procedure" value={search.procedure} options={procedures} onChange={(v) => set({ procedure: v })} />
-        <FilterSelect label="Theme" value={search.theme} options={themes.map((t) => [t, t] as [string, string])} onChange={(v) => set({ theme: v })} />
+        {tab !== "ignored" && <FilterSelect label="Theme" value={search.theme} options={themes.map((t) => [t, t] as [string, string])} onChange={(v) => set({ theme: v })} />}
         {withVerdictFilter && (
           <FilterSelect<NonNullable<PatternsSearch["verdict"]>>
             label="Verdict"
@@ -812,8 +848,16 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
         <ReviewQueue items={queue} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       ) : tab === "all" ? (
         <AllPatterns items={all.data?.items} loading={all.isPending} error={all.error} onRetry={() => void all.refetch()} search={{ ...search, verdict: verdictFilter }} procName={procName} />
+      ) : tab === "ignored" || !stateTab ? (
+        <IgnoredList
+          items={(ignoredRes.data?.items ?? []).filter((p) => !search.procedure || p.procedure_id === search.procedure)}
+          loading={ignoredRes.isPending}
+          error={ignoredRes.error}
+          onRetry={() => void ignoredRes.refetch()}
+          procName={procName}
+        />
       ) : (
-        <StateList tab={tab} items={(stateRes.data?.items ?? []).filter(inScope)} loading={stateRes.isPending} error={stateRes.error} onRetry={() => void stateRes.refetch()} />
+        <StateList tab={stateTab} items={(stateRes.data?.items ?? []).filter(inScope)} loading={stateRes.isPending} error={stateRes.error} onRetry={() => void stateRes.refetch()} />
       )}
     </Page>
   );
@@ -835,6 +879,7 @@ function AllPatterns({
   procName: (id: string) => string;
 }) {
   const { ws } = useWs();
+  const ignore = useIgnore();
   if (loading)
     return (
       <div className="bg-card grid gap-2 rounded-lg border p-4" aria-busy>
@@ -890,13 +935,13 @@ function AllPatterns({
                 <ul className="grid gap-1">
                   {list.map(({ p, subs }) => (
                     <li key={p.pattern_id}>
-                      <PatternRow p={p} depth={0} rule={p.rule} split={p.sub_patterns.some((x) => x.kind === "sub")} />
+                      <PatternRow p={p} depth={0} rule={p.rule} split={p.sub_patterns.some((x) => x.kind === "sub")} onIgnore={() => void ignore(p.pattern_id, p.name, true)} />
                       {p.rule?.text && <div className="text-muted-foreground mb-0.5 line-clamp-1 text-xs"><RuleText text={p.rule.text} /></div>}
                       {subs.length > 0 && (
                         <ul className="ml-1 border-l pl-3">
                           {subs.map((s) => (
                             <li key={s.pattern_id}>
-                              <PatternRow p={s} depth={1} />
+                              <PatternRow p={s} depth={1} onIgnore={() => void ignore(s.pattern_id, s.name, true)} />
                             </li>
                           ))}
                         </ul>
@@ -912,9 +957,80 @@ function AllPatterns({
   );
 }
 
+function IgnoredList({
+  items,
+  loading,
+  error,
+  onRetry,
+  procName,
+}: {
+  items: IgnoredPatternOut[];
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  procName: (id: string) => string;
+}) {
+  const { ws } = useWs();
+  const ignore = useIgnore();
+  if (loading)
+    return (
+      <div className="bg-card grid gap-2 rounded-lg border p-4" aria-busy>
+        {[0, 1, 2].map((i) => (
+          <Skel key={i} className="h-6" />
+        ))}
+      </div>
+    );
+  if (error)
+    return (
+      <Banner tone="err">
+        Couldn't load the ignored patterns. {error instanceof Error ? error.message : ""}{" "}
+        <Button size="xs" variant="outline" onClick={onRetry}>
+          Try again
+        </Button>
+      </Banner>
+    );
+  if (!items.length)
+    return (
+      <div role="status" className="bg-card text-muted-foreground rounded-lg border px-4 py-10 text-center text-sm">
+        <div className="text-foreground font-semibold">Nothing ignored</div>
+        <p className="mx-auto mt-1">Ignore a pattern from All patterns or its own page to hide it everywhere. It shows up here so anyone can bring it back.</p>
+      </div>
+    );
+  return (
+    <ul className="bg-card divide-y rounded-lg border">
+      {items.map((p) => (
+        <li key={p.pattern_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <HrefLink href={wsHref(ws, "patterns", p.pattern_id)} className={cn("min-w-0 font-semibold", p.kind === "other" && "text-muted-foreground")}>
+                {p.name}
+              </HrefLink>
+              {p.kind === "rule" ? <RuleTag rule={p.rule} /> : <Tag>failure mode</Tag>}
+              {p.status === "retired" && <Tag>retired</Tag>}
+            </div>
+            <div className="text-muted-foreground mt-0.5 text-xs">
+              {procName(p.procedure_id)}
+              {p.parent_name && ` · ${p.parent_name}`}
+              {p.kind === "rule" && " · with its failure modes"}
+            </div>
+            <div className="text-muted-foreground mt-0.5 text-xs tabular-nums">
+              Ignored {p.ignored_by ? `by ${p.ignored_by} ` : ""}
+              {ago(p.ignored_at)} · {plural(p.sessions, "session", "sessions")} · {plural(p.findings, "finding", "findings")}
+              {p.last_seen && ` · last seen ${ago(p.last_seen)}`}
+            </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => void ignore(p.pattern_id, p.name, false)}>
+            <RotateCcw /> Restore
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** One pattern in a list: name, verdict, review state and counts. A rule pattern split into patterns shows no
  * state of its own: each of them has one. */
-function PatternRow({ p, depth, split, rule }: { p: PatternOut; depth: number; split?: boolean; rule?: RuleRef | null }) {
+function PatternRow({ p, depth, split, rule, onIgnore }: { p: PatternOut; depth: number; split?: boolean; rule?: RuleRef | null; onIgnore?: () => void }) {
   const { ws } = useWs();
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1", depth && "text-sm")}>
@@ -931,6 +1047,18 @@ function PatternRow({ p, depth, split, rule }: { p: PatternOut; depth: number; s
           {p.sessions} sessions · {p.findings} findings{p.suppressed ? ` · ${p.suppressed} suppressed` : ""} · {ago(p.last_seen)}
         </span>
       </Hint>
+      {onIgnore && (
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          className="text-muted-foreground"
+          onClick={onIgnore}
+          title={p.kind === "rule" ? "Ignore: hide this pattern and its failure modes" : "Ignore: hide this pattern"}
+          aria-label={`Ignore ${p.name}`}
+        >
+          <EyeOff />
+        </Button>
+      )}
       {depth > 0 && p.description && <span className="text-muted-foreground basis-full truncate text-xs">{p.description}</span>}
     </div>
   );
@@ -948,6 +1076,7 @@ export function PatternView({ id }: { id: string }) {
   const [error, setError] = useState<unknown>(null);
   const d = res.data;
   const { index } = usePatternIndex(ws);
+  const ignore = useIgnore();
   if (res.isPending)
     return (
       <Page wide>
@@ -964,6 +1093,7 @@ export function PatternView({ id }: { id: string }) {
       </Page>
     );
   const proc = cfg.procedures.find((p) => p.id === d.procedure_id)?.name ?? d.procedure_id;
+  const ignoredHere = d.ignored_at != null;
   const item = queue.data?.items.find((i) => i.pattern_id === id);
   const verdict = d.verdict ?? null;
   const history = d.verdict_history;
@@ -1014,6 +1144,17 @@ export function PatternView({ id }: { id: string }) {
             {d.kind === "rule" && <RuleTag rule={d.rule} className="text-sm" />}
             <VerdictChip v={verdict} className="text-sm" />
             {!split && <ReviewStateChip state={d.review_state} note={d.review_note} className="text-sm" />}
+            {ignoredHere ? (
+              <Button size="sm" variant="outline" onClick={() => void ignore(id, d.name, false)}>
+                <RotateCcw /> Restore
+              </Button>
+            ) : (
+              !d.ignored_with_rule && (
+                <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => void ignore(id, d.name, true)} title="Hide it from the patterns lists, the review queue and Insights callouts">
+                  <EyeOff /> Ignore
+                </Button>
+              )
+            )}
           </span>
         }
       >
@@ -1023,6 +1164,21 @@ export function PatternView({ id }: { id: string }) {
         In {plural(d.sessions, "session", "sessions")} · first seen {when(d.first_seen) || "—"} · last seen {when(d.last_seen) || "—"}
       </p>
       {d.kind !== "rule" && d.description && <p className="mb-4 text-sm">{d.description}</p>}
+      {(ignoredHere || d.ignored_with_rule) && (
+        <Banner tone="info" className="mb-3">
+          {ignoredHere ? (
+            <>
+              Ignored{d.ignored_by ? ` by ${d.ignored_by}` : ""} {ago(d.ignored_at)}: hidden from the patterns lists, the review queue and Insights callouts
+              {d.kind === "rule" ? ", with its failure modes" : ""}. Its findings still count. Restore it to bring it back.
+            </>
+          ) : (
+            <>
+              Hidden because its rule pattern is ignored.{" "}
+              {d.parent_id && <HrefLink href={wsHref(ws, "patterns", d.parent_id)}>Open the rule pattern</HrefLink>}
+            </>
+          )}
+        </Banner>
+      )}
       <RewordedNote reason={d.review_reason} className="mb-3" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">

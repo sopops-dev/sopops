@@ -48,6 +48,7 @@ from sqlmodel import Session, and_, case, func, or_, select
 
 from . import lineage
 from . import tags as tag_lib
+from .patterns import hidden as ignored_ids
 from .orm import Finding, Pattern, ProcedureCheck, PromptText, RuleResult, SessionRecord, Theme, Workspace
 from .pipeline.procedures import agent_variables, fill
 from .pipeline.rollup import SEVERITY
@@ -418,9 +419,10 @@ class Insights:
             q = q.where(F.procedure_id == pid)
         return _memo(db, ("pattern_counts", f, pid, suppressed), lambda: {p: (n, s) for p, n, s in db.exec(q.group_by(F.pattern_id)).all()})
 
-    def _patterns(self, db: Session, f: Filters, procedure_id: str | None, rule_id: str | None = None) -> list[dict[str, Any]]:
+    def _patterns(self, db: Session, f: Filters, procedure_id: str | None, rule_id: str | None = None, ignored: bool = False) -> list[dict[str, Any]]:
         """Rule patterns with their sub-patterns, counts in the window (all-time counts alongside), and `rule`: the rule
-        as sessions ran it most recently (its lineage's current wording), which is also a rule pattern's description."""
+        as sessions ran it most recently (its lineage's current wording), which is also a rule pattern's description.
+        Ignored patterns are left out (an ignored failure mode doesn't count toward its rule's numbers), unless `ignored`."""
         P = Pattern
         q = select(P).where(P.workspace_id == f.workspace)
         if procedure_id:
@@ -428,6 +430,9 @@ class Insights:
         if rule_id:  # any wording of the rule: its pattern is keyed by the lineage id
             q = q.where(P.rule_id.in_(lineage.expand(db, f.workspace, rule_id, procedure_id)[0]))
         pats = list(db.exec(q))
+        if not ignored:
+            gone = ignored_ids(pats)
+            pats = [p for p in pats if p.id not in gone]
         counts = self._pattern_window_counts(db, f, procedure_id)
         hidden = self._pattern_window_counts(db, f, procedure_id, suppressed=True)
         theme_names = dict(db.exec(select(Theme.id, Theme.name).where(Theme.workspace_id == f.workspace)).all())
@@ -590,6 +595,8 @@ class Insights:
         # whole family (findings wait in its "other" until they're clustered); a named sub-pattern counts on its own.
         now, before = self._pattern_window_counts(db, f, procedure_id), self._pattern_window_counts(db, f.prior(), procedure_id)
         pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == f.workspace, Pattern.procedure_id == procedure_id)).all())
+        gone = ignored_ids(pats)  # an ignored pattern isn't called out
+        pats = [p for p in pats if p.id not in gone]
         family = {p.id: [p.id] + [c.id for c in pats if c.parent_id == p.id] for p in pats if p.kind == "rule"}
         count = lambda counts, ids: sum(counts.get(i, (0, 0))[0] for i in ids)  # noqa: E731
         rising = [(p, count(now, family[p.id] if p.kind == "rule" else [p.id]), count(before, family[p.id] if p.kind == "rule" else [p.id]))
@@ -1093,11 +1100,13 @@ class Insights:
             if p is None or p.workspace_id != f.workspace:
                 return None
             rule_pid = p.parent_id or p.id
-            family = self._patterns(db, f.with_(procedure=None), p.procedure_id, p.rule_id)
+            family = self._patterns(db, f.with_(procedure=None), p.procedure_id, p.rule_id, ignored=True)
             rule = next((x for x in family if x["pattern_id"] == rule_pid), None)
             me = rule if p.kind == "rule" else next((x for x in (rule or {}).get("sub_patterns", []) if x["pattern_id"] == p.id), None)
             if me is None:
                 me = _pattern_out(p, 0, 0)
+            parent = db.get(Pattern, p.parent_id) if p.parent_id else None
+            me = {**me, "ignored_with_rule": bool(parent and parent.ignored_at)}
             ids = [p.id] + ([x["pattern_id"] for x in rule["sub_patterns"]] if p.kind == "rule" and rule else [])
             rows = db.exec(
                 f.sessions(select(F.pattern_id, F.session_id, R.evidence, R.status, S.started_at).join(R, R.id == F.rule_result_id).join(S, S.id == F.session_id))
@@ -1107,6 +1116,22 @@ class Insights:
             t = self._rule_texts(db, f, p.procedure_id).get((p.procedure_id, p.rule_id), {})
         return {**me, "rule": {"kind": t.get("kind"), "index": t.get("index"), "text": t.get("text")}, "sub_patterns": (rule or {}).get("sub_patterns", []) if p.kind == "rule" else [],
                 "examples": _examples(got, examples), "session_ids": list(dict.fromkeys(g[0] for g in got))}
+
+    def ignored_patterns(self, workspace: str) -> list[dict[str, Any]]:
+        """Ignored patterns, most recently ignored first, with their rule and (a failure mode's) rule pattern."""
+        pats = self.store.patterns.ignored(workspace)
+        f = Filters.make(workspace, "365d")
+        with self._db() as db:
+            parents = {p.id: p for p in db.exec(select(Pattern).where(Pattern.id.in_({p.parent_id for p in pats if p.parent_id})))} if pats else {}
+            texts: dict[tuple[str, str], dict[str, Any]] = {}
+            for pid in {p.procedure_id for p in pats}:
+                texts.update(self._rule_texts(db, f, pid))
+        out = []
+        for p in pats:
+            t = texts.get((p.procedure_id, p.rule_id), {})
+            out.append({**_pattern_out(p, p.finding_count, p.session_count), "rule": {"kind": t.get("kind"), "index": t.get("index"), "text": t.get("text")},
+                        "parent_name": parents[p.parent_id].name if p.parent_id in parents else None})
+        return out
 
     def releases(self, workspace: str) -> list[int]:
         with self._db() as db:
@@ -1153,7 +1178,8 @@ def _procedure_cell(v: dict[str, Any], mine: list[tuple]) -> dict[str, Any]:
 def _pattern_out(p: Pattern, findings: int, sessions: int) -> dict[str, Any]:
     return {"pattern_id": p.id, "procedure_id": p.procedure_id, "rule_id": p.rule_id, "parent_id": p.parent_id, "kind": p.kind, "name": p.name,
             "description": p.description, "theme_id": p.theme_id, "status": p.status, "findings": findings, "sessions": sessions,
-            "total_findings": p.finding_count, "first_seen": _utc(p.first_seen), "last_seen": _utc(p.last_seen), "clustered_at": _utc(p.clustered_at)}
+            "total_findings": p.finding_count, "first_seen": _utc(p.first_seen), "last_seen": _utc(p.last_seen), "clustered_at": _utc(p.clustered_at),
+            "ignored_at": _utc(p.ignored_at), "ignored_by": p.ignored_by}
 
 
 def _examples(rows: list, k: int) -> list[dict[str, Any]]:

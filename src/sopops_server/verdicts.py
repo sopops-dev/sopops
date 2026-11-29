@@ -447,10 +447,14 @@ class Verdicts:
     def queue(self, ws: str, limit: int = 50, states: Iterable[str] | None = None) -> dict[str, Any]:
         """Every active leaf pattern (a rule pattern that isn't split, else its sub-patterns and `other`) with findings,
         in the review states asked for (default `QUEUE_STATES`), most sessions first; `counts` has every state."""
+        from .patterns import hidden  # patterns imports this module
+
         want = set(states or QUEUE_STATES)
         with self._db() as db:
             pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == ws, Pattern.status == "active")))
+            gone = hidden(pats)  # ignored ones aren't reviewed
             split = {p.parent_id for p in pats if p.kind == "sub"}
+            pats = [p for p in pats if p.id not in gone]
             leaves = [p for p in pats if p.finding_count and ((p.kind == "rule" and p.id not in split) or (p.kind != "rule" and p.parent_id in split))]
             verdicts = effective(db, ws, leaves)
             counts = dict.fromkeys(REVIEW_STATES, 0)

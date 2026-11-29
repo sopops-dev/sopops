@@ -24,6 +24,10 @@
   started longer ago than that is left out of patterns. It isn't assigned (no model call), clustering doesn't see it,
   and counts leave it out. The daily pass refreshes counts so findings age out; the patterns API counts no further back.
 
+- A pattern can be **ignored** (`ignore`, `restore`): it's left off the patterns page, the review queue and Insights
+  callouts (an ignored rule pattern takes its failure modes with it), and listed under `ignored`. Clustering goes on as
+  before, so a restored pattern is up to date; a retired failure mode's ignore carries over like its verdict.
+
 A finding's `pattern_id` is its most specific pattern: its sub-pattern once the rule is split, else the rule pattern.
 Each function takes an `AI` (tests pass a fake) and is plain, so it runs inline and as a Hatchet task.
 """
@@ -56,6 +60,8 @@ from .ai.signatures import (
     ThemeIn,
 )
 from .orm import Finding, Pattern, ProcedureCheck, RuleResult, SessionRecord, Suggestion, Theme, Verdict
+from .auth import actor
+from .errors import NotFound
 from .verdicts import carry_over, refresh_findings
 
 if TYPE_CHECKING:
@@ -532,6 +538,11 @@ class Patterns:
                     if best[0] >= MATCH_JACCARD:
                         carried.append((p.id, successor[best[1]]))
             carry_over(db, ws, carried, now)
+            for old_id, new_id in carried:  # an ignored failure mode stays ignored under its successor
+                was, nxt = by_id[old_id], db.get(Pattern, new_id)
+                if was.ignored_at is not None and nxt is not None and nxt.ignored_at is None:
+                    nxt.ignored_at, nxt.ignored_by = now, was.ignored_by
+                    db.add(nxt)
             other = next((p for p in old if p.kind == "other"), None)
             if other is None:
                 other = Pattern(id=_id(), workspace_id=ws, procedure_id=rp.procedure_id, rule_id=rp.rule_id, parent_id=rp.id, kind="other",
@@ -546,6 +557,30 @@ class Patterns:
             refresh_counts(db, rp)
             rp.clustered_count, rp.clustered_at, rp.model, rp.prompt_version = rp.finding_count, now, model, version
             db.add(rp)
+
+    # --- ignoring --------------------------------------------------------------------------------------------------
+
+    def ignore(self, ws: str, pattern_id: str, by: str | None = None) -> Pattern:
+        """Hide a pattern (already ignored: unchanged). `by` is who, unless someone is signed in."""
+        a = actor.get()
+        with self._db() as db, db.begin():
+            p = _owned(db, ws, pattern_id)
+            if p.ignored_at is None:
+                p.ignored_at, p.ignored_by = _now(), ((a.name or a.email) if a else by) or None
+                db.add(p)
+        return p
+
+    def restore(self, ws: str, pattern_id: str) -> Pattern:
+        with self._db() as db, db.begin():
+            p = _owned(db, ws, pattern_id)
+            p.ignored_at = p.ignored_by = None
+            db.add(p)
+        return p
+
+    def ignored(self, ws: str) -> list[Pattern]:
+        """Ignored patterns, most recently ignored first."""
+        with self._db() as db:
+            return list(db.exec(select(Pattern).where(Pattern.workspace_id == ws, Pattern.ignored_at.is_not(None)).order_by(Pattern.ignored_at.desc(), Pattern.id)))
 
     # --- themes ----------------------------------------------------------------------------------------------------
 
@@ -640,6 +675,20 @@ def _rule_pattern(db: Session, ws: str, procedure_id: str, lineage_id: str, view
         if created is not None:
             created.append(p.id)
     return p
+
+
+def _owned(db: Session, ws: str, pattern_id: str) -> Pattern:
+    p = db.get(Pattern, pattern_id)
+    if p is None or p.workspace_id != ws:
+        raise NotFound(f"no pattern '{pattern_id}'")
+    return p
+
+
+def hidden(pats: list[Pattern], parents: dict[str, Pattern] | None = None) -> set[str]:
+    """Ids of the patterns an ignore hides: ignored ones, and the failure modes of an ignored rule pattern (`parents`:
+    rule patterns not in `pats`, by id)."""
+    by_id = {**(parents or {}), **{p.id: p for p in pats}}
+    return {p.id for p in pats if p.ignored_at is not None or (p.parent_id and (q := by_id.get(p.parent_id)) is not None and q.ignored_at is not None)}
 
 
 def named_by_model(p: Pattern, texts: list[str]) -> bool:

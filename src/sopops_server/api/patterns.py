@@ -12,6 +12,8 @@ from ..jobs import Jobs
 from ..patterns import ttl_cutoff
 from ..schemas import (
     Channel,
+    IgnoredPatternsResponse,
+    IgnoreIn,
     PatternDetail,
     PatternsResponse,
     ReclusterRequest,
@@ -38,6 +40,24 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         out = store.insights.patterns(f, procedure, rule)
         store.verdicts.annotate(f.workspace, [x for p in out["items"] for x in (p, *p["sub_patterns"])])
         return {**out, "clustered_at": store.verdicts.clustered_at(f.workspace)}
+
+    @r.get("/v1/workspaces/{workspace}/patterns/ignored", response_model=IgnoredPatternsResponse, dependencies=OPEN, tags=["patterns"])
+    def list_ignored_patterns(workspace: str) -> dict:
+        """Ignored patterns, most recently ignored first, to bring one back."""
+        return {"items": store.insights.ignored_patterns(workspace_id(workspace))}
+
+    @r.post("/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore", response_model=PatternDetail, dependencies=OPEN, tags=["patterns"])
+    def ignore_pattern(workspace: str, pattern_id: str, req: IgnoreIn | None = None, f: Filters = Depends(pattern_filters)) -> dict:
+        """Hide a pattern from the patterns list, the review queue and Insights callouts (a rule pattern hides its
+        failure modes too). Its findings still come in and count toward rates; restore it to see it again."""
+        store.patterns.ignore(f.workspace, pattern_id, (req or IgnoreIn()).by)
+        return get_pattern(workspace, pattern_id, f)
+
+    @r.delete("/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore", response_model=PatternDetail, dependencies=OPEN, tags=["patterns"])
+    def restore_pattern(workspace: str, pattern_id: str, f: Filters = Depends(pattern_filters)) -> dict:
+        """Bring an ignored pattern back."""
+        store.patterns.restore(f.workspace, pattern_id)
+        return get_pattern(workspace, pattern_id, f)
 
     @r.get("/v1/workspaces/{workspace}/patterns/{pattern_id}", response_model=PatternDetail, dependencies=OPEN, tags=["patterns"])
     def get_pattern(workspace: str, pattern_id: str, f: Filters = Depends(pattern_filters)) -> dict:

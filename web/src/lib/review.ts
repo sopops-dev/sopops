@@ -87,8 +87,9 @@ export const STATUS_HELP: Record<RuleStatus, string> = {
 export const statusPhrase = (s: RuleStatus) => (s === "not_applicable" ? "not applicable" : RULE_STATUS[s].label);
 
 /** The Patterns page's tabs, and the review states each lists. */
-export type PatternsTab = "review" | "open" | "fixing" | "fixed" | "all";
-export const TAB_STATES: Record<Exclude<PatternsTab, "all">, ReviewState[]> = {
+export type PatternsTab = "review" | "open" | "fixing" | "fixed" | "all" | "ignored";
+export type StateTab = Exclude<PatternsTab, "all" | "ignored">;
+export const TAB_STATES: Record<StateTab, ReviewState[]> = {
   review: ["needs_review", "regressed"],
   open: ["open"],
   fixing: ["fixing"],
@@ -103,6 +104,8 @@ export const rq = {
   review: (ws: string, states?: ReviewState[]) =>
     queryOptions({ queryKey: ["ws", ws, "review", states ?? null], queryFn: () => call(sdk.reviewQueue({ path: path(ws), query: { limit: 200, state: states } })) }),
   pattern: (ws: string, id: string) => queryOptions({ queryKey: ["ws", ws, "pattern", id], queryFn: () => call(sdk.getPattern({ path: { ...path(ws), pattern_id: id } })) }),
+  /** Patterns someone ignored, most recently first. */
+  ignored: (ws: string) => queryOptions({ queryKey: ["ws", ws, "patterns-ignored"], queryFn: () => call(sdk.listIgnoredPatterns({ path: path(ws) })) }),
   suggestions: (ws: string, status?: SuggestionStatus) =>
     queryOptions({ queryKey: ["ws", ws, "suggestions", status ?? null], queryFn: () => call(sdk.listSuggestions({ path: path(ws), query: { status } })) }),
   suggestion: (ws: string, id: string) => queryOptions({ queryKey: ["ws", ws, "suggestion", id], queryFn: () => call(sdk.getSuggestion({ path: { ...path(ws), suggestion_id: id } })) }),
@@ -112,6 +115,9 @@ export const rq = {
 };
 
 export const review = {
+  /** Hide a pattern from the lists, the review queue and Insights callouts; `by` when nobody is signed in. */
+  ignore: (ws: string, id: string, by: string | null) => call(sdk.ignorePattern({ path: { ...path(ws), pattern_id: id }, body: { by } })),
+  restore: (ws: string, id: string) => call(sdk.restorePattern({ path: { ...path(ws), pattern_id: id } })),
   /** `keepalive` lets a verdict still waiting out its undo go out as the page closes. */
   verdict: (ws: string, id: string, body: VerdictIn, keepalive = false) =>
     call(sdk.setVerdict({ path: { ...path(ws), pattern_id: id }, body, ...(keepalive ? { keepalive: true } : {}) })),

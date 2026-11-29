@@ -80,6 +80,8 @@ class PatternOut(BaseModel):
     review_state: ReviewState | None = Field(None, description=f"On the patterns list and a pattern's page. {REVIEW_STATE_HELP}")
     review_reason: ReviewReason | None = Field(None, description=REVIEW_REASON_HELP)
     review_note: str | None = None
+    ignored_at: datetime | None = Field(None, description="When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.")
+    ignored_by: str | None = None
 
 
 class RuleRef(BaseModel):
@@ -100,6 +102,7 @@ class PatternsResponse(BaseModel):
 
 class PatternDetail(PatternOut):
     rule: RuleRef
+    ignored_with_rule: bool = Field(False, description="A failure mode whose rule pattern is ignored: hidden along with it.")
     sub_patterns: list[PatternOut]
     verdict_history: list[VerdictOut] = Field(default_factory=list, description="Its own verdicts, newest first.")
     suppressed_count: int = Field(0, description="Suppressed findings, all time.")
@@ -108,6 +111,19 @@ class PatternDetail(PatternOut):
     fix_sessions: int | None = Field(None, description="Fixing (release live) and fixed: sessions checked on the procedure on the fix's release or later.")
     fix_sessions_needed: int | None = Field(None, description="With fix_sessions: how many it takes, with no finding in the pattern, to count as fixed.")
     review_examples: list[ReviewExample] = Field(default_factory=list, description="Its most recent findings (suppressed ones last), as the review queue shows them.")
+
+
+class IgnoreIn(BaseModel):
+    by: str | None = Field(None, description="Who ignored it, when nobody is signed in (free text).")
+
+
+class IgnoredPatternOut(PatternOut):
+    rule: RuleRef | None = None
+    parent_name: str | None = Field(None, description="A failure mode's rule pattern.")
+
+
+class IgnoredPatternsResponse(BaseModel):
+    items: list[IgnoredPatternOut] = Field(description="Most recently ignored first; `findings` and `sessions` are all time (within the findings TTL).")
 
 
 class ReclusterRequest(BaseModel):

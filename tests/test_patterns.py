@@ -249,6 +249,45 @@ def test_pattern_api_and_recluster_endpoint(env):
     assert r.status_code == 200 and r.json()["reclustered"] == [rules[0]["rule_id"]]
 
 
+def test_ignored_patterns_are_hidden_until_restored(env):
+    for mode in "AAAABBBB":
+        env.send(mode)
+    items = lambda: env.client.get(f"{WS}/patterns", params={"procedure": ALLERGEN}).json()["items"]  # noqa: E731
+    queue = lambda: {i["name"] for i in env.client.get(f"{WS}/review").json()["items"]}  # noqa: E731
+    ignored = lambda: [(i["name"], i["parent_name"], i["ignored_by"]) for i in env.client.get(f"{WS}/patterns/ignored").json()["items"]]  # noqa: E731
+    (rule,) = items()
+    a = next(s for s in rule["sub_patterns"] if s["name"] == "Mode A")
+    assert "Mode A" in queue() and rule["findings"] == 8
+
+    # a failure mode: off its rule's list (and its numbers) and the review queue, listed as ignored
+    r = env.client.post(f"{WS}/patterns/{a['pattern_id']}/ignore", json={"by": "Sam"})
+    assert r.status_code == 200 and r.json()["ignored_by"] == "Sam" and r.json()["ignored_at"]
+    (rule,) = items()
+    assert {s["name"] for s in rule["sub_patterns"]} == {"Mode B", "Other"} and rule["findings"] == 4
+    assert "Mode A" not in queue() and "Mode B" in queue()
+    assert ignored() == [("Mode A", NEVER_1, "Sam")]
+    # its own page still shows it, with its numbers
+    one = env.client.get(f"{WS}/patterns/{a['pattern_id']}").json()
+    assert one["ignored_by"] == "Sam" and one["findings"] == 4 and not one["ignored_with_rule"]
+
+    # an ignored mode stays ignored when a recluster keeps it (same id) or retires it into a successor
+    assert env.store.patterns.recluster("demo", ALLERGEN, rule["rule_id"], env.fake, force=True)
+    assert ignored() == [("Mode A", NEVER_1, "Sam")]
+
+    # restored: back everywhere
+    assert env.client.delete(f"{WS}/patterns/{a['pattern_id']}/ignore").json()["ignored_at"] is None
+    assert "Mode A" in queue() and ignored() == []
+
+    # the rule pattern: its failure modes go with it
+    env.client.post(f"{WS}/patterns/{rule['pattern_id']}/ignore")
+    assert items() == [] and queue() == set()
+    assert [n for n, *_ in ignored()] == [NEVER_1]
+    assert env.client.get(f"{WS}/patterns/{a['pattern_id']}").json()["ignored_with_rule"]
+    env.client.delete(f"{WS}/patterns/{rule['pattern_id']}/ignore")
+    assert len(items()) == 1 and "Mode A" in queue()
+    assert env.client.post(f"{WS}/patterns/nope/ignore").status_code == 404
+
+
 def test_findings_past_the_ttl_age_out_of_patterns(env, monkeypatch):
     for _ in range(4):
         env.send("A")

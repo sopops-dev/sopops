@@ -61,6 +61,7 @@ async function answer(request: Request): Promise<Response> {
     const { status, data } = (await r.json()) as { status: number; data: unknown };
     return status === 204 ? new Response(null, { status }) : json(status, data);
   }
+  if (request.method === "GET" && url.pathname.endsWith("/patterns/ignored")) return json(200, { items: [] }); // recorded before patterns could be ignored
   if (request.method === "GET") return json(404, { detail: "that isn't part of this demo" });
   // An editor's live preview isn't a save: no toast while someone types, just why the preview stopped.
   if (url.pathname.endsWith("/preview")) return json(403, { detail: "the demo can't build edited instructions. Sign up to try it on your own agents" });

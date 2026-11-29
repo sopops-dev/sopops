@@ -2732,6 +2732,169 @@ export type HttpValidationError = {
 };
 
 /**
+ * IgnoreIn
+ */
+export type IgnoreIn = {
+    /**
+     * By
+     *
+     * Who ignored it, when nobody is signed in (free text).
+     */
+    by?: string | null;
+};
+
+/**
+ * IgnoredPatternOut
+ */
+export type IgnoredPatternOut = {
+    /**
+     * Pattern Id
+     */
+    pattern_id: string;
+    /**
+     * Procedure Id
+     */
+    procedure_id: string;
+    /**
+     * Rule Id
+     */
+    rule_id: string;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
+    /**
+     * Kind
+     *
+     * `rule`: every finding on a rule; `sub`: a named failure mode of it; `other`: findings that fit none.
+     */
+    kind: 'rule' | 'sub' | 'other';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Theme Id
+     */
+    theme_id: string | null;
+    /**
+     * Status
+     */
+    status: 'active' | 'retired';
+    /**
+     * Findings
+     *
+     * Findings in the window.
+     */
+    findings: number;
+    /**
+     * Sessions
+     *
+     * Sessions with a finding in the window.
+     */
+    sessions: number;
+    /**
+     * Total Findings
+     *
+     * All time.
+     */
+    total_findings: number;
+    /**
+     * Suppressed
+     *
+     * Suppressed findings in the window (not in `findings` or `sessions`).
+     */
+    suppressed: number;
+    /**
+     * First Seen
+     */
+    first_seen: string | null;
+    /**
+     * Last Seen
+     */
+    last_seen: string | null;
+    /**
+     * Theme Name
+     */
+    theme_name: string | null;
+    /**
+     * Examples
+     */
+    examples: Array<ExampleOut>;
+    /**
+     * Session Ids
+     *
+     * In the report: the most recent sessions (up to 12).
+     */
+    session_ids: Array<string>;
+    /**
+     * Need Attention Pct
+     *
+     * In the report: sessions in it that need attention / all that do.
+     */
+    need_attention_pct: number | null;
+    /**
+     * Clustered At
+     *
+     * Rule patterns: the last clustering. Sub-patterns: the last recluster that changed their findings materially.
+     */
+    clustered_at: string | null;
+    /**
+     * Its current verdict (its rule pattern's, when it has none of its own). On the patterns list and a pattern's page.
+     */
+    verdict: VerdictOut | null;
+    /**
+     * Review State
+     *
+     * On the patterns list and a pattern's page. `needs_review`: no verdict, a verdict carried over by a recluster, or one older than a recluster that changed its findings. `open`: real or sop_wrong with no suggestion applied. `fixing`: a suggestion applied (draft or pull request), waiting for its release to be live and for enough sessions on it. `fixed`: no findings in 10 sessions on that release or later. `regressed`: findings came back on such sessions. `closed`: acceptable or checker_wrong.
+     */
+    review_state: 'needs_review' | 'open' | 'fixing' | 'fixed' | 'regressed' | 'closed' | null;
+    /**
+     * Review Reason
+     *
+     * Why it needs review: `no_verdict`; `carried_over` (by a recluster); `reclustered` (its findings changed since the verdict); `reworded` (the rule was reworded after an acceptable or checker_wrong verdict); `came_back` (regressed). Null otherwise.
+     */
+    review_reason: 'no_verdict' | 'carried_over' | 'reclustered' | 'reworded' | 'came_back' | null;
+    /**
+     * Review Note
+     */
+    review_note: string | null;
+    /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
+    rule: RuleRef | null;
+    /**
+     * Parent Name
+     *
+     * A failure mode's rule pattern.
+     */
+    parent_name: string | null;
+};
+
+/**
+ * IgnoredPatternsResponse
+ */
+export type IgnoredPatternsResponse = {
+    /**
+     * Items
+     *
+     * Most recently ignored first; `findings` and `sessions` are all time (within the findings TTL).
+     */
+    items: Array<IgnoredPatternOut>;
+};
+
+/**
  * ImportOut
  */
 export type ImportOut = {
@@ -4864,7 +5027,23 @@ export type PatternDetail = {
      * Review Note
      */
     review_note: string | null;
+    /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
     rule: RuleRef;
+    /**
+     * Ignored With Rule
+     *
+     * A failure mode whose rule pattern is ignored: hidden along with it.
+     */
+    ignored_with_rule: boolean;
     /**
      * Sub Patterns
      */
@@ -5033,6 +5212,16 @@ export type PatternOut = {
      * Review Note
      */
     review_note: string | null;
+    /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
 };
 
 /**
@@ -7952,6 +8141,16 @@ export type RulePatternOut = {
      * Review Note
      */
     review_note: string | null;
+    /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
     /**
      * Sub Patterns
      */
@@ -16211,6 +16410,173 @@ export type ListPatternsResponses = {
 };
 
 export type ListPatternsResponse = ListPatternsResponses[keyof ListPatternsResponses];
+
+export type ListIgnoredPatternsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/patterns/ignored';
+};
+
+export type ListIgnoredPatternsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListIgnoredPatternsError = ListIgnoredPatternsErrors[keyof ListIgnoredPatternsErrors];
+
+export type ListIgnoredPatternsResponses = {
+    /**
+     * Successful Response
+     */
+    200: IgnoredPatternsResponse;
+};
+
+export type ListIgnoredPatternsResponse = ListIgnoredPatternsResponses[keyof ListIgnoredPatternsResponses];
+
+export type RestorePatternData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Pattern Id
+         */
+        pattern_id: string;
+    };
+    query?: {
+        /**
+         * Window
+         *
+         * Default 365d.
+         */
+        window?: string | null;
+        /**
+         * Start
+         */
+        start?: string | null;
+        /**
+         * End
+         */
+        end?: string | null;
+        /**
+         * Agent
+         */
+        agent?: string | null;
+        /**
+         * Release
+         */
+        release?: Array<number> | null;
+        /**
+         * Channel
+         */
+        channel?: 'voice' | 'text' | null;
+        /**
+         * Tag
+         *
+         * Only sessions with this tag. Repeat for every one.
+         */
+        tag?: Array<string> | null;
+    };
+    url: '/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore';
+};
+
+export type RestorePatternErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RestorePatternError = RestorePatternErrors[keyof RestorePatternErrors];
+
+export type RestorePatternResponses = {
+    /**
+     * Successful Response
+     */
+    200: PatternDetail;
+};
+
+export type RestorePatternResponse = RestorePatternResponses[keyof RestorePatternResponses];
+
+export type IgnorePatternData = {
+    /**
+     * Req
+     */
+    body?: IgnoreIn | null;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Pattern Id
+         */
+        pattern_id: string;
+    };
+    query?: {
+        /**
+         * Window
+         *
+         * Default 365d.
+         */
+        window?: string | null;
+        /**
+         * Start
+         */
+        start?: string | null;
+        /**
+         * End
+         */
+        end?: string | null;
+        /**
+         * Agent
+         */
+        agent?: string | null;
+        /**
+         * Release
+         */
+        release?: Array<number> | null;
+        /**
+         * Channel
+         */
+        channel?: 'voice' | 'text' | null;
+        /**
+         * Tag
+         *
+         * Only sessions with this tag. Repeat for every one.
+         */
+        tag?: Array<string> | null;
+    };
+    url: '/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore';
+};
+
+export type IgnorePatternErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type IgnorePatternError = IgnorePatternErrors[keyof IgnorePatternErrors];
+
+export type IgnorePatternResponses = {
+    /**
+     * Successful Response
+     */
+    200: PatternDetail;
+};
+
+export type IgnorePatternResponse = IgnorePatternResponses[keyof IgnorePatternResponses];
 
 export type GetPatternData = {
     body?: never;

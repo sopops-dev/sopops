@@ -7689,6 +7689,424 @@
         }
       }
     },
+    "/v1/workspaces/{workspace}/patterns/ignored": {
+      "get": {
+        "tags": [
+          "patterns"
+        ],
+        "summary": "List Ignored Patterns",
+        "description": "Ignored patterns, most recently ignored first, to bring one back.",
+        "operationId": "list_ignored_patterns",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IgnoredPatternsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore": {
+      "post": {
+        "tags": [
+          "patterns"
+        ],
+        "summary": "Ignore Pattern",
+        "description": "Hide a pattern from the patterns list, the review queue and Insights callouts (a rule pattern hides its\nfailure modes too). Its findings still come in and count toward rates; restore it to see it again.",
+        "operationId": "ignore_pattern",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pattern Id"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default 365d.",
+              "title": "Window"
+            },
+            "description": "Default 365d."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Release"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "voice",
+                    "text"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sessions with this tag. Repeat for every one.",
+              "title": "Tag"
+            },
+            "description": "Only sessions with this tag. Repeat for every one."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/IgnoreIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatternDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "patterns"
+        ],
+        "summary": "Restore Pattern",
+        "description": "Bring an ignored pattern back.",
+        "operationId": "restore_pattern",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pattern Id"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default 365d.",
+              "title": "Window"
+            },
+            "description": "Default 365d."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Release"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "voice",
+                    "text"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sessions with this tag. Repeat for every one.",
+              "title": "Tag"
+            },
+            "description": "Only sessions with this tag. Repeat for every one."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatternDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace}/patterns/{pattern_id}": {
       "get": {
         "tags": [
@@ -19303,6 +19721,347 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "IgnoreIn": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Who ignored it, when nobody is signed in (free text)."
+          }
+        },
+        "type": "object",
+        "title": "IgnoreIn"
+      },
+      "IgnoredPatternOut": {
+        "properties": {
+          "pattern_id": {
+            "type": "string",
+            "title": "Pattern Id"
+          },
+          "procedure_id": {
+            "type": "string",
+            "title": "Procedure Id"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "sub",
+              "other"
+            ],
+            "title": "Kind",
+            "description": "`rule`: every finding on a rule; `sub`: a named failure mode of it; `other`: findings that fit none."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "theme_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "title": "Status"
+          },
+          "findings": {
+            "type": "integer",
+            "title": "Findings",
+            "description": "Findings in the window."
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Sessions with a finding in the window."
+          },
+          "total_findings": {
+            "type": "integer",
+            "title": "Total Findings",
+            "description": "All time."
+          },
+          "suppressed": {
+            "type": "integer",
+            "title": "Suppressed",
+            "description": "Suppressed findings in the window (not in `findings` or `sessions`).",
+            "default": 0
+          },
+          "first_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "theme_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Name"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleOut"
+            },
+            "type": "array",
+            "title": "Examples"
+          },
+          "session_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Session Ids",
+            "description": "In the report: the most recent sessions (up to 12)."
+          },
+          "need_attention_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need Attention Pct",
+            "description": "In the report: sessions in it that need attention / all that do."
+          },
+          "clustered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clustered At",
+            "description": "Rule patterns: the last clustering. Sub-patterns: the last recluster that changed their findings materially."
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its current verdict (its rule pattern's, when it has none of its own). On the patterns list and a pattern's page."
+          },
+          "review_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "needs_review",
+                  "open",
+                  "fixing",
+                  "fixed",
+                  "regressed",
+                  "closed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review State",
+            "description": "On the patterns list and a pattern's page. `needs_review`: no verdict, a verdict carried over by a recluster, or one older than a recluster that changed its findings. `open`: real or sop_wrong with no suggestion applied. `fixing`: a suggestion applied (draft or pull request), waiting for its release to be live and for enough sessions on it. `fixed`: no findings in 10 sessions on that release or later. `regressed`: findings came back on such sessions. `closed`: acceptable or checker_wrong."
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_verdict",
+                  "carried_over",
+                  "reclustered",
+                  "reworded",
+                  "came_back"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason",
+            "description": "Why it needs review: `no_verdict`; `carried_over` (by a recluster); `reclustered` (its findings changed since the verdict); `reworded` (the rule was reworded after an acceptable or checker_wrong verdict); `came_back` (regressed). Null otherwise."
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Name",
+            "description": "A failure mode's rule pattern."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_id",
+          "procedure_id",
+          "rule_id",
+          "parent_id",
+          "kind",
+          "name",
+          "description",
+          "theme_id",
+          "status",
+          "findings",
+          "sessions",
+          "total_findings",
+          "suppressed",
+          "first_seen",
+          "last_seen",
+          "theme_name",
+          "examples",
+          "session_ids",
+          "need_attention_pct",
+          "clustered_at",
+          "verdict",
+          "review_state",
+          "review_reason",
+          "review_note",
+          "ignored_at",
+          "ignored_by",
+          "rule",
+          "parent_name"
+        ],
+        "title": "IgnoredPatternOut"
+      },
+      "IgnoredPatternsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IgnoredPatternOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Most recently ignored first; `findings` and `sessions` are all time (within the findings TTL)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "IgnoredPatternsResponse"
+      },
       "ImportOut": {
         "properties": {
           "id": {
@@ -22819,8 +23578,38 @@
             ],
             "title": "Review Note"
           },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
+          },
           "rule": {
             "$ref": "#/components/schemas/RuleRef"
+          },
+          "ignored_with_rule": {
+            "type": "boolean",
+            "title": "Ignored With Rule",
+            "description": "A failure mode whose rule pattern is ignored: hidden along with it.",
+            "default": false
           },
           "sub_patterns": {
             "items": {
@@ -22922,7 +23711,10 @@
           "review_state",
           "review_reason",
           "review_note",
+          "ignored_at",
+          "ignored_by",
           "rule",
+          "ignored_with_rule",
           "sub_patterns",
           "verdict_history",
           "suppressed_count",
@@ -23159,6 +23951,30 @@
               }
             ],
             "title": "Review Note"
+          },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
           }
         },
         "type": "object",
@@ -23186,7 +24002,9 @@
           "verdict",
           "review_state",
           "review_reason",
-          "review_note"
+          "review_note",
+          "ignored_at",
+          "ignored_by"
         ],
         "title": "PatternOut"
       },
@@ -28283,6 +29101,30 @@
             ],
             "title": "Review Note"
           },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
+          },
           "sub_patterns": {
             "items": {
               "$ref": "#/components/schemas/PatternOut"
@@ -28327,6 +29169,8 @@
           "review_state",
           "review_reason",
           "review_note",
+          "ignored_at",
+          "ignored_by",
           "sub_patterns",
           "rule"
         ],
