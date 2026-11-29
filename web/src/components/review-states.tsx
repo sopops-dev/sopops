@@ -11,7 +11,7 @@ import { useWs, wsHref } from "@/lib/workspace";
 import { Banner, Note, RuleText } from "./bits";
 import { HrefLink } from "./href-link";
 import { Hint, Skel, TipBody } from "./insights/kit";
-import { AskThenWrite, ConflictTag, ReviewStateChip, SuggestionState, SuggestionStatusTag, VerdictChip, ago } from "./review-bits";
+import { AskThenWrite, ConflictTag, IgnoreButton, ReviewStateChip, SuggestionState, SuggestionStatusTag, VerdictChip, ago } from "./review-bits";
 import { Button } from "./ui/button";
 
 /** Sessions so far toward a fix holding (once its release is live). */
@@ -89,6 +89,7 @@ function StateCard({ item }: { item: ReviewItem }) {
           <span className="ml-auto flex items-center gap-2">
             <VerdictChip v={v} />
             <ReviewStateChip state={item.review_state} note={item.review_note} />
+            <IgnoreButton id={item.pattern_id} name={item.name} />
           </span>
         </div>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">

@@ -1,15 +1,17 @@
 // Small pieces every page that shows patterns shares: verdict and review-state chips, suggestion status tags, the
 // "suggestion being written" line, the "what should the fix do?" ask before one is written, and one lookup of every pattern's verdict and state from GET …/patterns.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, PencilLine, Sparkles } from "lucide-react";
+import { EyeOff, Loader2, PencilLine, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { type PatternOut, type RuleRef, q } from "@/lib/api";
+import { toast } from "sonner";
+import { type PatternOut, type RuleRef, q, refresh } from "@/lib/api";
 import { ruleName } from "@/lib/insights";
 import { when } from "@/lib/kinds";
 import { REVIEW_STATE, type ReviewState, type SuggestionSummary, VERDICT, type VerdictOut, review, rq, writing } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { wsHref, useWs } from "@/lib/workspace";
 import { ErrorBanner, Note, RuleText, Tag } from "./bits";
+import { author } from "./form";
 import { HrefLink } from "./href-link";
 import { Hint, TipBody } from "./insights/kit";
 import { Button } from "./ui/button";
@@ -253,4 +255,30 @@ export function usePatternIndex(ws: string) {
     return m;
   }, [res.data]);
   return { index, loading: res.isPending, clusteredAt: res.data?.clustered_at ?? null };
+}
+
+/** Ignore a pattern, or bring it back, with a toast that undoes it. */
+export function useIgnore() {
+  const { ws } = useWs();
+  const qc = useQueryClient();
+  const run = async (id: string, name: string, ignore: boolean, undo = true): Promise<void> => {
+    try {
+      await (ignore ? review.ignore(ws, id, author()) : review.restore(ws, id));
+      await refresh(qc, ws);
+      toast.success(ignore ? `Ignored “${name}”.` : `Restored “${name}”.`, undo ? { action: { label: "Undo", onClick: () => void run(id, name, !ignore, false) } } : undefined);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return run;
+}
+
+/** "Ignore" on a pattern's card: hides it from the lists, the review queue and Insights callouts. */
+export function IgnoreButton({ id, name, className }: { id: string; name: string; className?: string }) {
+  const ignore = useIgnore();
+  return (
+    <Button size="xs" variant="ghost" className={cn("text-muted-foreground", className)} onClick={() => void ignore(id, name, true)} title="Hide it from the patterns lists, the review queue and Insights callouts. Bring it back from the Ignored tab.">
+      <EyeOff /> Ignore
+    </Button>
+  );
 }

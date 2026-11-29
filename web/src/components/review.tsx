@@ -39,7 +39,7 @@ import { author } from "./form";
 import { HrefLink } from "./href-link";
 import { Hint, Skel, TipBody } from "./insights/kit";
 import { Page } from "./item-shell";
-import { AskThenWrite, ConflictTag, ReviewStateChip, RewordedNote, RuleTag, SuggestionState, SuggestionStatusTag, VerdictChip, ago, usePatternIndex } from "./review-bits";
+import { AskThenWrite, ConflictTag, IgnoreButton, ReviewStateChip, RewordedNote, RuleTag, SuggestionState, SuggestionStatusTag, VerdictChip, ago, useIgnore, usePatternIndex } from "./review-bits";
 import { FixTimeline, StateList } from "./review-states";
 import { FilterSelect } from "./sessions";
 import { Button } from "./ui/button";
@@ -487,6 +487,7 @@ function ReviewCard({
             {item.verdict && !!item.new_findings && <span>{plural(item.new_findings, "new finding", "new findings")} since</span>}
             {item.verdict && <VerdictChip v={item.verdict} />}
             <ReviewStateChip state={item.review_state} note={item.review_note} />
+            <IgnoreButton id={item.pattern_id} name={item.name} />
           </span>
         </div>
         <p className="text-muted-foreground text-xs tabular-nums">
@@ -681,22 +682,6 @@ const TABS: { tab: PatternsTab; label: string; help: string; badge: string }[] =
     badge: "Ignored patterns",
   },
 ];
-
-/** Ignore a pattern, or bring it back, with a toast that undoes it. */
-function useIgnore() {
-  const { ws } = useWs();
-  const qc = useQueryClient();
-  const run = async (id: string, name: string, ignore: boolean, undo = true): Promise<void> => {
-    try {
-      await (ignore ? review.ignore(ws, id, author()) : review.restore(ws, id));
-      await refresh(qc, ws);
-      toast.success(ignore ? `Ignored “${name}”.` : `Restored “${name}”.`, undo ? { action: { label: "Undo", onClick: () => void run(id, name, !ignore, false) } } : undefined);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
-    }
-  };
-  return run;
-}
 
 export function PatternsView({ search, onSearch }: { search: PatternsSearch; onSearch: (s: PatternsSearch) => void }) {
   const { ws, cfg } = useWs();
