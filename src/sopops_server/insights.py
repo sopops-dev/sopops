@@ -42,7 +42,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from sqlmodel import Session, and_, case, func, or_, select
 
@@ -234,6 +234,23 @@ UNSUPPRESSED = RuleResult.id.not_in(select(Finding.rule_result_id).where(Finding
 # --- the queries -------------------------------------------------------------------------------------------------------
 
 
+def _memo(db: Session, key: tuple, make: Callable[[], Any]) -> Any:
+    """`make()` once per database session: a view asks for the same checks, rule rows and rule texts many times (the
+    current and prior window, every procedure's ladder and callouts), and each is a scan of the window's sessions."""
+    memo = db.info.setdefault("insights_memo", {})
+    if key not in memo:
+        memo[key] = make()
+    return memo[key]
+
+
+def _lineages(db: Session, ws: str, procedure_id: str | None) -> dict[tuple[str, str], str]:
+    return _memo(db, ("lineages", ws, procedure_id), lambda: lineage.lineages(db, ws, procedure_id))
+
+
+def _wordings(db: Session, ws: str, procedure_id: str | None) -> dict[tuple[str, str], list]:
+    return _memo(db, ("wordings", ws, procedure_id), lambda: lineage.wordings(db, ws, procedure_id))
+
+
 class Insights:
     def __init__(self, store: Store):
         self.store = store
@@ -251,7 +268,7 @@ class Insights:
         q = f.sessions(q).where(ELIGIBLE, PC.result.is_not(None))
         if f.procedure:
             q = q.where(PC.procedure_id == f.procedure)
-        return list(db.exec(q))
+        return _memo(db, ("checks", f), lambda: list(db.exec(q)))
 
     def _counts(self, db: Session, f: Filters) -> dict[str, int]:
         """Sessions by status in the window, with the procedure filter meaning "the router considered it"."""
@@ -338,8 +355,8 @@ class Insights:
         pid = procedure_id or f.procedure
         if pid:
             q = q.where(R.procedure_id == pid)
-        lins = lineage.lineages(db, f.workspace, pid)
-        return [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:]) for r in db.exec(q.group_by(*cols[:-1])).all()]
+        lins = _lineages(db, f.workspace, pid)
+        return _memo(db, ("rule_rows", f, pid, by), lambda: [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:]) for r in db.exec(q.group_by(*cols[:-1])).all()])
 
     @staticmethod
     def _rule_stats(rows: Iterable[tuple]) -> dict[str, Any]:
@@ -366,9 +383,12 @@ class Insights:
         """{(procedure id, lineage id): the rule as sessions ran it most recently (`rule_id`, kind, index, text), how
         many wordings it has had, each with the release that published it (`history`), and `reworded_in`}. Filtered
         to one agent, the text has that agent's values for its `{{placeholders}}`; across agents it keeps them."""
+        return _memo(db, ("rule_texts", f, procedure_id), lambda: self._rule_texts_now(db, f, procedure_id))
+
+    def _rule_texts_now(self, db: Session, f: Filters, procedure_id: str | None) -> dict[tuple[str, str], dict[str, Any]]:
         values = self._variables(db, f)
         out: dict[tuple[str, str], dict[str, Any]] = {}
-        for key, group in lineage.wordings(db, f.workspace, procedure_id).items():
+        for key, group in _wordings(db, f.workspace, procedure_id).items():
             cur = lineage.current(group)
             out[key] = {"rule_id": cur.rule_id, "kind": cur.kind, "index": cur.index, "option": cur.option, "option_of": cur.option_of, "text": fill(cur.text, values),
                         "text_hash": cur.text_hash, "wordings": len(group),
@@ -381,8 +401,12 @@ class Insights:
         agent, release = agent or f.agent, None
         if f.version is not None:
             agent, release = agent or f.version[0], f.version[1]
-        release = release or db.exec(select(Workspace.current_release).where(Workspace.workspace == f.workspace)).first()
-        return agent_variables(self.store, f.workspace, release, agent, known=True) if agent and release is not None else {}
+        if not agent:
+            return {}
+        release = release or _memo(db, ("current_release", f.workspace), lambda: db.exec(select(Workspace.current_release).where(Workspace.workspace == f.workspace)).first())
+        if release is None:
+            return {}
+        return _memo(db, ("variables", f.workspace, release, agent), lambda: agent_variables(self.store, f.workspace, release, agent, known=True))
 
     def _pattern_window_counts(self, db: Session, f: Filters, procedure_id: str | None = None, suppressed: bool = False) -> dict[str, tuple[int, int]]:
         """{pattern_id: (findings, sessions)} for findings of sessions in the window (only suppressed ones with `suppressed`)."""
@@ -392,7 +416,7 @@ class Insights:
         pid = procedure_id or f.procedure
         if pid:
             q = q.where(F.procedure_id == pid)
-        return {p: (n, s) for p, n, s in db.exec(q.group_by(F.pattern_id)).all()}
+        return _memo(db, ("pattern_counts", f, pid, suppressed), lambda: {p: (n, s) for p, n, s in db.exec(q.group_by(F.pattern_id)).all()})
 
     def _patterns(self, db: Session, f: Filters, procedure_id: str | None, rule_id: str | None = None) -> list[dict[str, Any]]:
         """Rule patterns with their sub-patterns, counts in the window (all-time counts alongside), and `rule`: the rule
@@ -767,7 +791,7 @@ class Insights:
         q = f.sessions(select(R.rule_id, R.status, PC.result, func.count(R.id)).join(S, S.id == R.session_id).join(PC, and_(PC.session_id == R.session_id, PC.procedure_id == R.procedure_id)))
         q = q.where(ELIGIBLE, UNSUPPRESSED, R.procedure_id == procedure_id, R.kind == "warning", PC.result.in_(MEASURABLE)).group_by(R.rule_id, R.status, PC.result)
         c: dict[str, Counter] = defaultdict(Counter)
-        lins = lineage.lineages(db, f.workspace, procedure_id)
+        lins = _lineages(db, f.workspace, procedure_id)
         for rid, status, result, n in db.exec(q).all():
             side = "present" if status in WARNING_PRESENT else "absent"
             lid = lins.get((procedure_id, rid), rid)
@@ -814,7 +838,7 @@ class Insights:
         S, R, F = SessionRecord, RuleResult, Finding
         with self._db() as db:
             lid = lineage.lineage_of(db, f.workspace, procedure_id, rule_id)
-            seen = lineage.wordings(db, f.workspace, procedure_id).get((procedure_id, lid), [])
+            seen = _wordings(db, f.workspace, procedure_id).get((procedure_id, lid), [])
             cur = lineage.current(seen) if seen else None
             values = self._variables(db, f)
             wordings = [{**w.out(), "text": fill(w.text, values), "text_hash": w.text_hash, "first_seen": w.first_seen, "last_seen": w.last_seen, "results": w.results} for w in seen]
@@ -864,7 +888,7 @@ class Insights:
             rows_a = self._rule_rows(db, f.with_(releases=(a,)), f.procedure) if a is not None else []
             rows_b = self._rule_rows(db, f.with_(releases=(b,)), f.procedure) if b is not None else []
             # which wording (rule id) of each lineage each release ran; a different one on B: reworded
-            lins = lineage.lineages(db, f.workspace, f.procedure)
+            lins = _lineages(db, f.workspace, f.procedure)
             ran: dict[tuple[str, str, int], set[str]] = defaultdict(set)
             for pid, rid, rel in db.exec(f.sessions(select(R.procedure_id, R.rule_id, S.release_id).join(S, S.id == R.session_id))
                                          .where(S.release_id.in_([x for x in (a, b) if x is not None])).distinct()).all():
