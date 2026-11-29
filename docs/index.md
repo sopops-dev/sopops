@@ -21,8 +21,24 @@ Vapi; see [Connect your agent](connect.md).
 
 ## First request
 
-Send one session with a workspace token that has the `ingest` scope. Make
-the token in Settings → Access → Tokens, in the
+Send one session with a workspace token that has the `ingest` scope.
+
+**An agent** gets one with a [device sign-in](api/teams-and-access.md#device-sign-in):
+it asks for a code, a person approves it in the app, and its poll gets the
+token. On your own sopops, use its address instead of `https://sopops.dev/api`.
+
+```sh
+curl -s -X POST -H "Content-Type: application/json" \
+  https://sopops.dev/api/v1/auth/device -d '{"client_name": "My agent"}'
+# Give the person verification_uri_complete. They sign in (or sign up), check
+# the code and approve. Then poll every `interval` seconds:
+curl -s -X POST -H "Content-Type: application/json" \
+  https://sopops.dev/api/v1/auth/device/token -d '{"device_code": "..."}'
+# 400 authorization_pending until they approve; then
+# {"token": ..., "api_url": ...}: SOPOPS_TOKEN and SOPOPS_URL below.
+```
+
+**A person** makes the token in Settings → Access → Tokens, in the
 [hosted app](https://sopops.dev/app) or your own sopops
 ([quickstart](quickstart.md)). The page shows it once, with `SOPOPS_URL` and
 `SOPOPS_TOKEN` to export.

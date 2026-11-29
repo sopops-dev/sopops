@@ -25,8 +25,9 @@ import { appPath, assignApp } from "@/lib/paths";
 const OPEN_PAGES = ["/sign-in", "/sign-up", "/welcome", "/set-password", "/invite", "/join"];
 
 /** Pages that need a login but no team. Support staff belong to no customer team by design, so the page where they
- *  start a support session has to open before the "ask your team" gate. The server still checks they are staff. */
-const NO_TEAM_PAGES = ["/support"];
+ *  start a support session has to open before the "ask your team" gate. The server still checks they are staff. The
+ *  device sign-in page says itself that there's no workspace yet, and keeps the agent's code while they set one up. */
+const NO_TEAM_PAGES = ["/support", "/device"];
 
 /**
  * With sign-in on: send people who aren't signed in to the sign-in page, and people in no org to "ask an owner".

@@ -167,12 +167,16 @@ def client_ip(request: Request) -> str | None:
 
 def browser_sign_up(request: Request) -> str:
     """Where a person makes an account, for a sopops whose sign-up happens at a provider's page (an agent can't fill it
-    in): the start of that flow and what comes after. Empty when no provider signs people in that way."""
+    in): the device sign-in, which gets an agent a token once a person signs up and approves it, and the start of the
+    browser's own flow. Empty when no provider signs people in that way."""
     p = next((p for p in providers.configured() if p.redirects), None)
     if p is None:
         return ""
-    return (f". Accounts here are made in a browser: a person opens {login_url(request, p.id)} to sign up (the provider "
-            "verifies their email), then makes an API token for the workspace in Settings › Access")
+    api = urls.public_api_url(request)
+    return (f". Accounts here are made by a person in a browser (the provider verifies their email). For an agent, start a device "
+            f"sign-in: POST {api}/v1/auth/device, give the person its verification_uri_complete (they sign up or sign in there, then "
+            f"approve), and poll POST {api}/v1/auth/device/token for an ingest token. Or a person opens {login_url(request, p.id)} to "
+            "sign up, then makes an API token for the workspace in Settings › Access")
 
 
 def mark_signed_up(response: Response) -> None:

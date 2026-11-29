@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CallReviewRouteImport } from './routes/call-review'
+import { Route as DeviceRouteImport } from './routes/device'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
@@ -79,6 +80,11 @@ const IndexRoute = IndexRouteImport.update({
 const CallReviewRoute = CallReviewRouteImport.update({
   id: '/call-review',
   path: '/call-review',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeviceRoute = DeviceRouteImport.update({
+  id: '/device',
+  path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteRoute = InviteRouteImport.update({
@@ -383,6 +389,7 @@ const WWsResultsProceduresIdRulesRuleIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/call-review': typeof CallReviewRoute
+  '/device': typeof DeviceRoute
   '/invite': typeof InviteRoute
   '/join': typeof JoinRoute
   '/set-password': typeof SetPasswordRoute
@@ -446,6 +453,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/call-review': typeof CallReviewRoute
+  '/device': typeof DeviceRoute
   '/invite': typeof InviteRoute
   '/join': typeof JoinRoute
   '/set-password': typeof SetPasswordRoute
@@ -508,6 +516,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/call-review': typeof CallReviewRoute
+  '/device': typeof DeviceRoute
   '/invite': typeof InviteRoute
   '/join': typeof JoinRoute
   '/set-password': typeof SetPasswordRoute
@@ -573,6 +582,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/call-review'
+    | '/device'
     | '/invite'
     | '/join'
     | '/set-password'
@@ -636,6 +646,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/call-review'
+    | '/device'
     | '/invite'
     | '/join'
     | '/set-password'
@@ -697,6 +708,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/call-review'
+    | '/device'
     | '/invite'
     | '/join'
     | '/set-password'
@@ -761,6 +773,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CallReviewRoute: typeof CallReviewRoute
+  DeviceRoute: typeof DeviceRoute
   InviteRoute: typeof InviteRoute
   JoinRoute: typeof JoinRoute
   SetPasswordRoute: typeof SetPasswordRoute
@@ -785,6 +798,13 @@ declare module '@tanstack/react-router' {
       path: '/call-review'
       fullPath: '/call-review'
       preLoaderRoute: typeof CallReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/device': {
+      id: '/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite': {
@@ -1327,6 +1347,7 @@ const WWsRouteWithChildren = WWsRoute._addFileChildren(WWsRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CallReviewRoute: CallReviewRoute,
+  DeviceRoute: DeviceRoute,
   InviteRoute: InviteRoute,
   JoinRoute: JoinRoute,
   SetPasswordRoute: SetPasswordRoute,

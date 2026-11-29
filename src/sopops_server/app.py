@@ -20,6 +20,7 @@ from .api import (
     auth,
     capture,
     config,
+    device,
     errors,
     files,
     github,
@@ -99,6 +100,7 @@ def create_app(store: Store, jobs: Jobs | None = None) -> FastAPI:
 
     for r in (
         auth.router(app.state.accounts),
+        device.router(store, app.state.accounts),
         stateless.router(store),
         files.router(store),
         config.router(store),

@@ -18,11 +18,11 @@ With sign-in on, each endpoint is one of these kinds. The table is `ROUTES` in `
 
 | Kind | Needs | Endpoints |
 |---|---|---|
-| open | nothing | `/v1/auth/session`, `/v1/auth/login/{provider}`, `/v1/auth/callback/{provider}`, `POST /v1/auth/invites/lookup`, `POST /v1/auth/invites/join`, `POST /v1/auth/password/{login,first-account,link,set}`, `POST /v1/auth/sign-up`, `POST /v1/auth/join/lookup`, `POST /v1/auth/join`, `/healthz`, `/docs`, `/openapi.json`, the web UI's files |
+| open | nothing | `/v1/auth/session`, `/v1/auth/login/{provider}`, `/v1/auth/callback/{provider}`, `POST /v1/auth/invites/lookup`, `POST /v1/auth/invites/join`, `POST /v1/auth/password/{login,first-account,link,set}`, `POST /v1/auth/sign-up`, `POST /v1/auth/join/lookup`, `POST /v1/auth/join`, `POST /v1/auth/device`, `POST /v1/auth/device/token`, `/healthz`, `/docs`, `/openapi.json`, the web UI's files |
 | token | the endpoint's own token, no login | `POST /v1/workspaces/{ws}/sessions` (and `/v1/workspaces/{ws}/sessions/open`, `/v1/workspaces/{ws}/sessions/{platform}/{external_id}/events`, `/v1/workspaces/{ws}/sessions/{platform}/{external_id}/close`): `ingest`. `POST /v1/workspaces/{ws}/runtime/served`: `runtime`. `/v1/onboarding/{session,kickoff,guide,extraction,project,progress,proposal,pull-request,pull-request/open,fidelity}`: `onboarding:write` |
 | webhook | the sender's signature or secret, no login | `POST /v1/github/webhook`, `/v1/workspaces/{ws}/capture/livekit/webhook`, `/v1/workspaces/{ws}/capture/elevenlabs/post-call`, `/v1/workspaces/{ws}/runtime/elevenlabs/conversation-init`, `/v1/workspaces/{ws}/runtime/vapi/assistant-request` |
 | token or session | a `runtime` token, or a login session | `GET /v1/workspaces/{ws}/agents/{agent}`, `/v1/workspaces/{ws}/agents/{agent}/prompt`, `/v1/workspaces/{ws}/agents/{agent}/sops/{id}`. With sign-in on these always need one, even before the workspace has a runtime token |
-| signed in | a login session, with or without an org | `POST /v1/auth/logout`, `PUT /v1/auth/org`, `POST /v1/auth/invites/accept`, `POST /v1/auth/join/accept`, `POST /v1/auth/password/change` |
+| signed in | a login session, with or without an org | `POST /v1/auth/logout`, `PUT /v1/auth/org`, `POST /v1/auth/invites/accept`, `POST /v1/auth/join/accept`, `POST /v1/auth/password/change`, `POST /v1/auth/device/{lookup,approve,deny}` |
 | admin | a login session as an owner or admin | `PATCH /v1/org`, `POST /v1/org/members`, `PATCH/DELETE /v1/org/members/{user_id}`, `POST /v1/org/members/{user_id}/password-link`, `GET/POST /v1/org/invites`, `POST /v1/org/invites/{id}/resend`, `DELETE /v1/org/invites/{id}`, `POST /v1/org/setup`, `GET/POST/DELETE /v1/org/join-link`, `POST /v1/github/app/manifest` and its callback, `/v1/workspaces/{ws}/capture/{platform}/backfill` and its preview |
 | session | a login session as a member of the workspace's org | everything else, including `POST /v1/orgs` and `PATCH /v1/org/platforms` |
 
@@ -54,7 +54,7 @@ A new workspace goes into the org you're working in.
 | `POST /v1/auth/password/change` | `{current_password, password}` → `204`. `401` if the current password is wrong; `400` for an account with no password. The user's other login sessions end. |
 | `POST /v1/auth/logout` | Ends the session (`204`) and clears the cookies. |
 | `PUT /v1/auth/org` | `{org_id}`: work in another org you're in. |
-| `POST /v1/auth/sign-up` | `{name?, email, password, team}` → `{...session, next}`. Works only with `SOPOPS_OPEN_SIGNUP` on (else `404`). It makes the account and a new team it owns, with its one workspace, and works in it. `409` for an email that has an account (sign in instead), for one an open invite or a team's email domains are waiting for, and on a fresh install (use `first-account`). It counts against the password rate limits (`429`). Where sign-up happens at a provider's page instead (sopops.dev), the `404` detail gives that page's URL: a person signs up in a browser, then makes an API token in Settings › Access. |
+| `POST /v1/auth/sign-up` | `{name?, email, password, team}` → `{...session, next}`. Works only with `SOPOPS_OPEN_SIGNUP` on (else `404`). It makes the account and a new team it owns, with its one workspace, and works in it. `409` for an email that has an account (sign in instead), for one an open invite or a team's email domains are waiting for, and on a fresh install (use `first-account`). It counts against the password rate limits (`429`). Where sign-up happens at a provider's page instead (sopops.dev), the `404` detail points an agent to the [device sign-in](#device-sign-in) and gives that page's URL: a person signs up in a browser, then approves the agent's token or makes one in Settings › Access. |
 
 ```sh
 curl -s "$SOPOPS_URL/v1/auth/session"
@@ -84,6 +84,64 @@ curl -s "$SOPOPS_URL/v1/auth/session"
 | `platforms` | `{selected, shown}` for the org you're working in (with sign-in off, the first org's). `selected` is what the team picked (`livekit`, `elevenlabs`, `vapi`, `other`), null until someone picks. `shown` is the platforms the UI shows: all three when none was picked. |
 
 A response that made an account (`/v1/auth/sign-up`, `/v1/auth/password/first-account`, or a provider's callback that made a new user rather than finding or linking one) carries `x-wake-goal: main_thing_done`. sopops.dev's edge reports it as a sign-up and strips it; nothing in sopops reads it, and no error carries it.
+
+## Device sign-in
+
+How an agent gets a workspace token without driving a browser itself ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)'s device flow). The agent asks for a code, a person approves it in the app, and the agent's poll gets a token.
+
+1. The agent calls `POST /v1/auth/device` and shows the person `verification_uri_complete` (or `verification_uri` and `user_code`).
+2. The person opens it (the app's `/device` page), signs in the usual way, which on sopops.dev makes their account if they have none (the sign-in provider verifies the email), checks the code matches the agent's, picks a workspace and approves or denies.
+3. The agent polls `POST /v1/auth/device/token` every `interval` seconds until it gets the token or an error that isn't `authorization_pending` or `slow_down`.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /v1/auth/device` | Open. `{client_name?}` → `{device_code, user_code, verification_uri, verification_uri_complete, interval, expires_in}`. `user_code` is `XXXX-XXXX` (consonants only, no 0/O or 1/I); `device_code` is secret, stored as a hash. Both expire in 10 minutes (`expires_in: 600`); `interval` is 5. `client_name` is shown to the person and names the token: letters, digits, spaces and `.-_:/()@+`, up to 64 characters (anything else is dropped). `429` with `Retry-After` past 10 starts per client in 15 minutes. |
+| `POST /v1/auth/device/token` | Open. `{device_code}` → `{token, scopes: ["ingest"], workspace, api_url}` once approved, and only once: the code is used up. `api_url` is the workspace's API address, the `SOPOPS_URL` that Settings › Access shows. Otherwise `400 {error, detail, interval?}`, below. |
+| `POST /v1/auth/device/lookup` | Signed in. `{user_code}` → `{user_code, client_name, expires_at, scopes, workspaces: [{workspace, org_name}]}`: the workspaces you can make tokens in (empty until your team has one). `404` once it's expired, decided or used. |
+| `POST /v1/auth/device/approve` | Signed in. `{user_code, workspace}` → `{status: "approved", client_name, workspace}`. You must be able to make tokens in that workspace, the same rule as `POST /v1/workspaces/{ws}/tokens` (a member of its team): else `403`. |
+| `POST /v1/auth/device/deny` | Signed in. `{user_code}` → `{status: "denied", ...}`. |
+
+The approve and deny endpoints need the CSRF header like every cookie write. With sign-in off, anyone can approve, as anyone can make a token.
+
+| `error` (`400`) | Do |
+|---|---|
+| `authorization_pending` | Wait `interval` seconds (also in `Retry-After`) and poll again. |
+| `slow_down` | Polled sooner than `interval`. The interval is now 5 seconds longer; wait that long between polls. |
+| `expired_token` | Nobody approved it in 10 minutes. Start again. |
+| `access_denied` | The person denied it. Stop. |
+| `invalid_grant` | An unknown device code, or one whose token was already given out. Start again. |
+
+The token is a normal workspace token with the `ingest` scope, named after `client_name`, made by the person who approved it. It's listed and revoked in Settings › Access like any other.
+
+```sh
+curl -s -X POST -H "Content-Type: application/json" \
+  https://sopops.dev/api/v1/auth/device -d '{"client_name": "Claude Code"}'
+```
+
+```json
+{
+  "device_code": "kz1Q...",
+  "user_code": "BDFH-KLMN",
+  "verification_uri": "https://sopops.dev/app/device",
+  "verification_uri_complete": "https://sopops.dev/app/device?code=BDFH-KLMN",
+  "interval": 5,
+  "expires_in": 600
+}
+```
+
+```sh
+curl -s -X POST -H "Content-Type: application/json" \
+  https://sopops.dev/api/v1/auth/device/token -d '{"device_code": "kz1Q..."}'
+```
+
+```json
+{
+  "token": "sopops_...",
+  "scopes": ["ingest"],
+  "workspace": "harbor-lane",
+  "api_url": "https://sopops.dev/api/v1/workspaces/harbor-lane"
+}
+```
 
 ## Join a team
 

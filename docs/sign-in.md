@@ -8,7 +8,7 @@ sopops ships three ways to sign in, and runs with none of them until one is set 
 | GitHub | `SOPOPS_GITHUB_OAUTH_CLIENT_ID`, `SOPOPS_GITHUB_OAUTH_CLIENT_SECRET` | OAuth with `state` and PKCE. |
 | Google | `SOPOPS_GOOGLE_CLIENT_ID`, `SOPOPS_GOOGLE_CLIENT_SECRET` | OAuth with `state` and PKCE. |
 
-Set up GitHub or Google and sign-in is on. Passwords are offered whenever it is on, so `SOPOPS_AUTH_REQUIRED=true` alone is a sopops people sign in to with passwords and nothing else. Agents, webhooks and coding agents keep using workspace tokens and webhook secrets.
+Set up GitHub or Google and sign-in is on. Passwords are offered whenever it is on, so `SOPOPS_AUTH_REQUIRED=true` alone is a sopops people sign in to with passwords and nothing else. Agents, webhooks and coding agents keep using workspace tokens and webhook secrets. An agent can get its own `ingest` token by a [device sign-in](api/teams-and-access.md#device-sign-in): it asks for a code, and a person signed in here approves it on the app's `/device` page.
 
 sopops never sends email. Invites, join links and password resets are links you copy and send yourself. A self-hosted sopops is for your own team, so the simplest way to give it single sign-on is to [put it behind Cloudflare Zero Trust](#put-sopops-behind-cloudflare-zero-trust).
 
@@ -188,6 +188,7 @@ A self-hosted sopops is for people inside your company. Cloudflare Access puts y
 | `/v1/workspaces/*/agents/*` | Agents fetching their instructions (a `runtime` token) |
 | `/v1/github/webhook` | GitHub |
 | `/v1/workspaces/*/config/*`, `/v1/onboarding/*` | Coding agents with a `config` or onboarding token, if you use them from outside |
+| `/v1/auth/device`, `/v1/auth/device/token` | Agents starting and polling a device sign-in, if they run outside Access (the person approves on `/device`, behind Access) |
 
 A wildcard covers the segments below it but not the parent path, which is why `sessions` is listed twice. Where the caller can send extra headers (your own scripts, say), a service token with a Service Auth policy instead of Bypass keeps Access checking and logging those requests.
 

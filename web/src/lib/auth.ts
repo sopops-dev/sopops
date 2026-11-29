@@ -29,7 +29,7 @@ export function useSignOut(to = "/sign-in") {
 export const signInHref = (provider: string, next: string) =>
   apiUrl(`/v1/auth/login/${encodeURIComponent(provider)}?next=${encodeURIComponent(next)}`);
 
-// An invite or join link's token waits here while its holder signs in, so it never goes in a URL the server logs.
+// An invite or join link's token (or a device sign-in's code) waits here while its holder signs in, so it never goes in a URL the server logs.
 function pending(key: string) {
   return {
     get: () => {
@@ -51,3 +51,4 @@ function pending(key: string) {
 }
 export const pendingInvite = pending("sopops.invite");
 export const pendingJoin = pending("sopops.join");
+export const pendingDevice = pending("sopops.device");

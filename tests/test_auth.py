@@ -503,9 +503,9 @@ def url(path: str) -> str:
 EXPECTED = {
     access.OPEN: {"spa", "healthz", "openapi", "swagger_ui_html", "swagger_ui_redirect", "redoc_html", "auth_session", "sign_in", "auth_callback",
                   "lookup_invite", "password_login", "first_account", "join_with_password",
-                  "lookup_password_link", "set_password", "lookup_join_link", "join_with_link", "onboarding_skill", "sign_up"},
+                  "lookup_password_link", "set_password", "lookup_join_link", "join_with_link", "onboarding_skill", "sign_up", "device_start", "device_token"},
     access.SIGNED_IN: {"sign_out", "accept_invite", "switch_org", "change_password", "accept_join_link", "create_team", "start_support_session",
-                       "end_support_session", "get_support_state", "list_support_teams"},
+                       "end_support_session", "get_support_state", "list_support_teams", "device_lookup", "device_approve", "device_deny"},
     access.TOKEN: {"ingest_session", "open_session", "append_session_events", "close_session", "record_served", "onboarding_session",
                    "onboarding_progress", "onboarding_push", "onboarding_pull_request", "onboarding_open_pull_request", "onboarding_check",
                    "onboarding_kickoff", "onboarding_guide", "onboarding_extraction", "onboarding_project"},

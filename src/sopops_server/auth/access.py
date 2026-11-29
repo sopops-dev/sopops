@@ -73,8 +73,11 @@ ROUTES: dict[str, str] = {
     "password_login": OPEN, "first_account": OPEN, "sign_up": OPEN, "join_with_password": OPEN, "lookup_password_link": OPEN,
     "set_password": OPEN, "lookup_join_link": OPEN, "join_with_link": OPEN,
     "onboarding_skill": OPEN,  # SKILL.md, the same text the repo publishes
+    "device_start": OPEN, "device_token": OPEN,  # device sign-in (sopops_server.device): the agent's side, before it has a token
     # signed in, with or without a membership
     "sign_out": SIGNED_IN, "accept_invite": SIGNED_IN, "switch_org": SIGNED_IN, "change_password": SIGNED_IN, "accept_join_link": SIGNED_IN,
+    # the person's side of a device sign-in: the workspace is in the body, so the route checks it (`may_make_tokens`)
+    "device_lookup": SIGNED_IN, "device_approve": SIGNED_IN, "device_deny": SIGNED_IN,
     # tokens: ingest (sessions), runtime (served calls), onboarding (a coding agent through sopops-mcp)
     "ingest_session": TOKEN, "open_session": TOKEN, "append_session_events": TOKEN, "close_session": TOKEN,
     "record_served": TOKEN,
@@ -196,6 +199,16 @@ async def guard(request: Request) -> None:
             raise Forbidden("only the org's owners and admins can do that")
     actor.current.set(actor.Actor(user_id=cur.user.id, name=cur.user.name, email=cur.user.email, org_id=org,
                                   role=cur.memberships.get(org) if org else None))
+
+
+def may_make_tokens(accounts: Accounts, cur: Current | None, workspace: str) -> bool:
+    """Whether this login may make tokens in `workspace`, for a route that gets the workspace in its body rather than
+    its path: the guard's rule for `create_token` (a `session` route), for a workspace that exists. With sign-in off,
+    anyone; signed in, a member of the workspace's org (any role), which leaves the demo workspace to its own team."""
+    if not mode.required():
+        return True
+    owner = accounts.workspace_org(workspace)
+    return cur is not None and owner is not None and owner in cur.memberships
 
 
 def signed_in(request: Request) -> Current | None:

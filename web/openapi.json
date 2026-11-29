@@ -935,7 +935,7 @@
             }
           },
           "404": {
-            "description": "Open sign-up is off."
+            "description": "Open sign-up is off. The detail says where accounts are made instead."
           },
           "409": {
             "description": "The email has an account (sign in instead), or nobody has one yet."
@@ -2033,6 +2033,248 @@
           },
           "502": {
             "description": "The provider wouldn't withdraw it."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/device": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Device Start",
+        "description": "Start a device sign-in: how an agent gets a workspace token without a browser of its own.\n\nShow the person `verification_uri_complete` (or `verification_uri` and `user_code`). They sign in to sopops\nthere (making an account if they need one), check the code matches, pick a workspace and approve. Meanwhile\npoll `POST /v1/auth/device/token` with `device_code` every `interval` seconds; it answers with the token once\nthey approve. The codes last 10 minutes. 10 starts per client in 15 minutes, then 429.",
+        "operationId": "device_start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviceStartIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceStarted"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many started from this client; see Retry-After."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/device/token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Device Token",
+        "description": "Poll a device sign-in. Once the person approves: a new workspace token with the `ingest` scope, shown once,\nand the workspace's API address to send sessions to (`api_url`, the `SOPOPS_URL` that Settings \u203a Access shows).\nThe device code is used up then. Until then, 400 with `error`: `authorization_pending` (wait `interval`\nseconds and poll again), `slow_down` (polled too soon; the new `interval` is longer), `expired_token`,\n`access_denied` or `invalid_grant` (unknown or used already). The token is named after `client_name` and\nrevoked in Settings \u203a Access like any other.",
+        "operationId": "device_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceTokenOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No token (yet): `error` says why and `detail` what to do. `authorization_pending` and `slow_down` carry `interval`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/device/lookup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Device Lookup",
+        "description": "The device sign-in waiting with this code, for the approval page: what the agent called itself, when the\ncode expires, what the token could do, and the workspaces you can make tokens in.",
+        "operationId": "device_lookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceInfo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No device sign-in is waiting with that code."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/device/approve": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Device Approve",
+        "description": "Approve a device sign-in for a workspace you can make tokens in. The agent's next poll gets the token, which\nis made in your name.",
+        "operationId": "device_approve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDecided"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You can't make tokens in that workspace."
+          },
+          "404": {
+            "description": "No device sign-in is waiting with that code."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/device/deny": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Device Deny",
+        "description": "Deny a device sign-in: the agent's next poll answers `access_denied`, and the code is done.",
+        "operationId": "device_deny",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDecided"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No device sign-in is waiting with that code."
           },
           "422": {
             "description": "Validation Error",
@@ -17762,6 +18004,294 @@
           "mode"
         ],
         "title": "DeliveryIn"
+      },
+      "DeviceApproveIn": {
+        "properties": {
+          "user_code": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "User Code",
+            "description": "The code the agent showed (`XXXX-XXXX`; case, spaces and dashes don't matter)."
+          },
+          "workspace": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Workspace",
+            "description": "The workspace the token is for. You must be able to make tokens there."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_code",
+          "workspace"
+        ],
+        "title": "DeviceApproveIn"
+      },
+      "DeviceCodeIn": {
+        "properties": {
+          "user_code": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "User Code",
+            "description": "The code the agent showed (`XXXX-XXXX`; case, spaces and dashes don't matter)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_code"
+        ],
+        "title": "DeviceCodeIn"
+      },
+      "DeviceDecided": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "denied"
+            ],
+            "title": "Status"
+          },
+          "client_name": {
+            "type": "string",
+            "title": "Client Name"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace",
+            "description": "Where the token goes, when approved."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "client_name",
+          "workspace"
+        ],
+        "title": "DeviceDecided"
+      },
+      "DeviceError": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "authorization_pending",
+              "slow_down",
+              "expired_token",
+              "access_denied",
+              "invalid_grant"
+            ],
+            "title": "Error",
+            "description": "RFC 8628's error codes. `authorization_pending`: wait `interval` seconds and poll again. `slow_down`: the same, with the new, longer `interval`. `expired_token`: start again. `access_denied`: the person said no. `invalid_grant`: an unknown device code, or one already used."
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "What happened and what to do next, in a sentence."
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval",
+            "description": "With `authorization_pending` and `slow_down`: seconds to wait before polling again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "detail",
+          "interval"
+        ],
+        "title": "DeviceError"
+      },
+      "DeviceInfo": {
+        "properties": {
+          "user_code": {
+            "type": "string",
+            "title": "User Code",
+            "description": "As `XXXX-XXXX`, to compare with what the agent shows."
+          },
+          "client_name": {
+            "type": "string",
+            "title": "Client Name",
+            "description": "What the agent called itself. Anyone can send any name: the code is what to check."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "What the token can do once approved."
+          },
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceWorkspace"
+            },
+            "type": "array",
+            "title": "Workspaces",
+            "description": "Where you can make tokens: the choices for `workspace`. Empty until your team has a workspace."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_code",
+          "client_name",
+          "expires_at",
+          "scopes",
+          "workspaces"
+        ],
+        "title": "DeviceInfo"
+      },
+      "DeviceStartIn": {
+        "properties": {
+          "client_name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Client Name",
+            "description": "What to call this agent, shown to the person approving and used as the token's name: letters, digits, spaces and `.-_:/()@+`, up to 64 characters (anything else is dropped).",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "DeviceStartIn"
+      },
+      "DeviceStarted": {
+        "properties": {
+          "device_code": {
+            "type": "string",
+            "title": "Device Code",
+            "description": "Secret: send it to `POST /v1/auth/device/token` to poll. Never show it to the person."
+          },
+          "user_code": {
+            "type": "string",
+            "title": "User Code",
+            "description": "Show this to the person (`XXXX-XXXX`): they check it matches on the approval page."
+          },
+          "verification_uri": {
+            "type": "string",
+            "title": "Verification Uri",
+            "description": "Where the person approves: the sopops app's `/device` page."
+          },
+          "verification_uri_complete": {
+            "type": "string",
+            "title": "Verification Uri Complete",
+            "description": "The same page with the code filled in: the link to give the person."
+          },
+          "interval": {
+            "type": "integer",
+            "title": "Interval",
+            "description": "Seconds to wait between polls. Polling sooner answers `slow_down`."
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Seconds until the codes expire (10 minutes)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "interval",
+          "expires_in"
+        ],
+        "title": "DeviceStarted"
+      },
+      "DeviceTokenIn": {
+        "properties": {
+          "device_code": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Device Code",
+            "description": "From `POST /v1/auth/device`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_code"
+        ],
+        "title": "DeviceTokenIn"
+      },
+      "DeviceTokenOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "A workspace token with the `ingest` scope, shown once. Send it as `Authorization: Bearer <token>`."
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace",
+            "description": "The workspace the person picked."
+          },
+          "api_url": {
+            "type": "string",
+            "title": "Api Url",
+            "description": "The workspace's API address (`SOPOPS_URL`): send sessions to `<api_url>/sessions`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "scopes",
+          "workspace",
+          "api_url"
+        ],
+        "title": "DeviceTokenOut"
+      },
+      "DeviceWorkspace": {
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "org_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Name",
+            "description": "The team it belongs to (null with sign-in off)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace",
+          "org_name"
+        ],
+        "title": "DeviceWorkspace"
       },
       "Disagreement": {
         "properties": {

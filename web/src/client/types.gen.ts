@@ -1850,6 +1850,224 @@ export type DeliveryIn = {
 };
 
 /**
+ * DeviceApproveIn
+ */
+export type DeviceApproveIn = {
+    /**
+     * User Code
+     *
+     * The code the agent showed (`XXXX-XXXX`; case, spaces and dashes don't matter).
+     */
+    user_code: string;
+    /**
+     * Workspace
+     *
+     * The workspace the token is for. You must be able to make tokens there.
+     */
+    workspace: string;
+};
+
+/**
+ * DeviceCodeIn
+ */
+export type DeviceCodeIn = {
+    /**
+     * User Code
+     *
+     * The code the agent showed (`XXXX-XXXX`; case, spaces and dashes don't matter).
+     */
+    user_code: string;
+};
+
+/**
+ * DeviceDecided
+ */
+export type DeviceDecided = {
+    /**
+     * Status
+     */
+    status: 'approved' | 'denied';
+    /**
+     * Client Name
+     */
+    client_name: string;
+    /**
+     * Workspace
+     *
+     * Where the token goes, when approved.
+     */
+    workspace: string | null;
+};
+
+/**
+ * DeviceError
+ */
+export type DeviceError = {
+    /**
+     * Error
+     *
+     * RFC 8628's error codes. `authorization_pending`: wait `interval` seconds and poll again. `slow_down`: the same, with the new, longer `interval`. `expired_token`: start again. `access_denied`: the person said no. `invalid_grant`: an unknown device code, or one already used.
+     */
+    error: 'authorization_pending' | 'slow_down' | 'expired_token' | 'access_denied' | 'invalid_grant';
+    /**
+     * Detail
+     *
+     * What happened and what to do next, in a sentence.
+     */
+    detail: string;
+    /**
+     * Interval
+     *
+     * With `authorization_pending` and `slow_down`: seconds to wait before polling again.
+     */
+    interval: number | null;
+};
+
+/**
+ * DeviceInfo
+ */
+export type DeviceInfo = {
+    /**
+     * User Code
+     *
+     * As `XXXX-XXXX`, to compare with what the agent shows.
+     */
+    user_code: string;
+    /**
+     * Client Name
+     *
+     * What the agent called itself. Anyone can send any name: the code is what to check.
+     */
+    client_name: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Scopes
+     *
+     * What the token can do once approved.
+     */
+    scopes: Array<string>;
+    /**
+     * Workspaces
+     *
+     * Where you can make tokens: the choices for `workspace`. Empty until your team has a workspace.
+     */
+    workspaces: Array<DeviceWorkspace>;
+};
+
+/**
+ * DeviceStartIn
+ */
+export type DeviceStartIn = {
+    /**
+     * Client Name
+     *
+     * What to call this agent, shown to the person approving and used as the token's name: letters, digits, spaces and `.-_:/()@+`, up to 64 characters (anything else is dropped).
+     */
+    client_name?: string;
+};
+
+/**
+ * DeviceStarted
+ */
+export type DeviceStarted = {
+    /**
+     * Device Code
+     *
+     * Secret: send it to `POST /v1/auth/device/token` to poll. Never show it to the person.
+     */
+    device_code: string;
+    /**
+     * User Code
+     *
+     * Show this to the person (`XXXX-XXXX`): they check it matches on the approval page.
+     */
+    user_code: string;
+    /**
+     * Verification Uri
+     *
+     * Where the person approves: the sopops app's `/device` page.
+     */
+    verification_uri: string;
+    /**
+     * Verification Uri Complete
+     *
+     * The same page with the code filled in: the link to give the person.
+     */
+    verification_uri_complete: string;
+    /**
+     * Interval
+     *
+     * Seconds to wait between polls. Polling sooner answers `slow_down`.
+     */
+    interval: number;
+    /**
+     * Expires In
+     *
+     * Seconds until the codes expire (10 minutes).
+     */
+    expires_in: number;
+};
+
+/**
+ * DeviceTokenIn
+ */
+export type DeviceTokenIn = {
+    /**
+     * Device Code
+     *
+     * From `POST /v1/auth/device`.
+     */
+    device_code: string;
+};
+
+/**
+ * DeviceTokenOut
+ */
+export type DeviceTokenOut = {
+    /**
+     * Token
+     *
+     * A workspace token with the `ingest` scope, shown once. Send it as `Authorization: Bearer <token>`.
+     */
+    token: string;
+    /**
+     * Scopes
+     */
+    scopes: Array<string>;
+    /**
+     * Workspace
+     *
+     * The workspace the person picked.
+     */
+    workspace: string;
+    /**
+     * Api Url
+     *
+     * The workspace's API address (`SOPOPS_URL`): send sessions to `<api_url>/sessions`.
+     */
+    api_url: string;
+};
+
+/**
+ * DeviceWorkspace
+ */
+export type DeviceWorkspace = {
+    /**
+     * Workspace
+     */
+    workspace: string;
+    /**
+     * Org Name
+     *
+     * The team it belongs to (null with sign-in off).
+     */
+    org_name: string | null;
+};
+
+/**
  * Disagreement
  */
 export type Disagreement = {
@@ -12306,7 +12524,7 @@ export type SignUpData = {
 
 export type SignUpErrors = {
     /**
-     * Open sign-up is off.
+     * Open sign-up is off. The detail says where accounts are made instead.
      */
     404: unknown;
     /**
@@ -13079,6 +13297,158 @@ export type RevokeInviteResponses = {
 };
 
 export type RevokeInviteResponse = RevokeInviteResponses[keyof RevokeInviteResponses];
+
+export type DeviceStartData = {
+    /**
+     * Req
+     */
+    body?: DeviceStartIn | null;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/device';
+};
+
+export type DeviceStartErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too many started from this client; see Retry-After.
+     */
+    429: unknown;
+};
+
+export type DeviceStartError = DeviceStartErrors[keyof DeviceStartErrors];
+
+export type DeviceStartResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeviceStarted;
+};
+
+export type DeviceStartResponse = DeviceStartResponses[keyof DeviceStartResponses];
+
+export type DeviceTokenData = {
+    body: DeviceTokenIn;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/device/token';
+};
+
+export type DeviceTokenErrors = {
+    /**
+     * No token (yet): `error` says why and `detail` what to do. `authorization_pending` and `slow_down` carry `interval`.
+     */
+    400: DeviceError;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeviceTokenError = DeviceTokenErrors[keyof DeviceTokenErrors];
+
+export type DeviceTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeviceTokenOut;
+};
+
+export type DeviceTokenResponse = DeviceTokenResponses[keyof DeviceTokenResponses];
+
+export type DeviceLookupData = {
+    body: DeviceCodeIn;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/device/lookup';
+};
+
+export type DeviceLookupErrors = {
+    /**
+     * No device sign-in is waiting with that code.
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeviceLookupError = DeviceLookupErrors[keyof DeviceLookupErrors];
+
+export type DeviceLookupResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeviceInfo;
+};
+
+export type DeviceLookupResponse = DeviceLookupResponses[keyof DeviceLookupResponses];
+
+export type DeviceApproveData = {
+    body: DeviceApproveIn;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/device/approve';
+};
+
+export type DeviceApproveErrors = {
+    /**
+     * You can't make tokens in that workspace.
+     */
+    403: unknown;
+    /**
+     * No device sign-in is waiting with that code.
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeviceApproveError = DeviceApproveErrors[keyof DeviceApproveErrors];
+
+export type DeviceApproveResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeviceDecided;
+};
+
+export type DeviceApproveResponse = DeviceApproveResponses[keyof DeviceApproveResponses];
+
+export type DeviceDenyData = {
+    body: DeviceCodeIn;
+    path?: never;
+    query?: never;
+    url: '/v1/auth/device/deny';
+};
+
+export type DeviceDenyErrors = {
+    /**
+     * No device sign-in is waiting with that code.
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeviceDenyError = DeviceDenyErrors[keyof DeviceDenyErrors];
+
+export type DeviceDenyResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeviceDecided;
+};
+
+export type DeviceDenyResponse = DeviceDenyResponses[keyof DeviceDenyResponses];
 
 export type ValidateData = {
     body: FilesRequest;
