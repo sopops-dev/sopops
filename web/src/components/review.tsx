@@ -65,7 +65,7 @@ export function VerdictLegend({ className }: { className?: string }) {
   const rule = ASK.rule("step");
   const row = (keys: string, answer: string, v?: Verdict, sub?: boolean) => (
     <div key={keys} className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1", sub && "pl-6")}>
-      <dt className="shrink-0">
+      <dt className="max-w-full">
         <kbd className="text-muted-foreground mr-2 rounded border px-1 font-mono text-sm">{keys.split(" ").pop()}</kbd>
         <span className="font-medium">{answer}</span>
         {v && <span className={cn("ml-2 rounded-full px-2 py-px text-xs font-medium", VERDICT[v].tone)}>{VERDICT[v].label}</span>}
@@ -394,7 +394,7 @@ function PatternFacts({
 
 type Decision = { verdict: Verdict; note: string; phase: "waiting" | "sending" | "sent" | "error"; suggestion?: SuggestionSummary | null; error?: unknown };
 
-const expandedReviewFrame = "bg-card border-foreground rounded-lg border p-4";
+const expandedReviewFrame = "bg-card border-foreground min-w-0 rounded-lg border p-4";
 const compactReviewFrame = "bg-card grid w-full grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border px-4 py-2.5 sm:grid-cols-[0.5rem_minmax(0,1fr)_auto_auto]";
 
 /** The pattern you're on in the queue: what happened, the labelled facts and the two questions. The others are a row. */
@@ -473,7 +473,7 @@ function ReviewCard({
       </button>
     );
   return (
-    <article ref={measureExpanded} data-card={item.pattern_id} tabIndex={-1} onFocus={onFocus} aria-label={item.name} className={cn(expandedReviewFrame, "grid scroll-mt-20 gap-4 outline-none")}>
+    <article ref={measureExpanded} data-card={item.pattern_id} tabIndex={-1} onFocus={onFocus} aria-label={item.name} className={cn(expandedReviewFrame, "grid scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-4 outline-none")}>
       {item.review_state === "regressed" && (
         <div className="bg-err-soft text-err flex items-start gap-2 rounded-md px-2 py-2 text-sm font-medium" role="note">
           <RotateCcw className="mt-0.5 size-3.5 shrink-0" />
@@ -485,12 +485,12 @@ function ReviewCard({
       <RewordedNote reason={item.review_reason} />
       <header className="grid gap-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="min-w-0 flex-1 text-lg font-semibold">
+          <h3 className="min-w-0 basis-full text-lg font-semibold sm:flex-1">
             <HrefLink href={detail} className="text-foreground">
               {item.name}
             </HrefLink>
           </h3>
-          <span className="text-muted-foreground flex items-center gap-2 text-xs">
+          <span className="text-muted-foreground flex max-w-full flex-wrap items-center gap-2 text-xs">
             {item.verdict && !!item.new_findings && <span>{plural(item.new_findings, "new finding", "new findings")} since</span>}
             {item.verdict ? <VerdictChip v={item.verdict} /> : item.kind === "sub" && <Tag>SOP deviation detected</Tag>}
             <ReviewStateChip state={item.review_state} note={item.review_note} />
