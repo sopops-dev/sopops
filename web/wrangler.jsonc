@@ -14,6 +14,7 @@
   "preview_urls": false,
   // VITE_SOPOPS_DEMO_URL: the demo (wrangler.demo.jsonc) is at sopops.dev/demo/, so the app's tour links open it.
   "build": { "command": "VITE_SOPOPS_DEMO_URL=/demo/ pnpm build:cloudflare" },
+  "previews": {},
   "assets": {
     "directory": "./dist-cloudflare",
     "not_found_handling": "single-page-application",

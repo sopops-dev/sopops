@@ -7,6 +7,7 @@
   "main": "edge/worker.js",
   "compatibility_date": "2026-10-01",
   "build": { "command": "pnpm build:cloudflare" },
+  "previews": {},
   "assets": {
     "binding": "ASSETS",
     "run_worker_first": true,
