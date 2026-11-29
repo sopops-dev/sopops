@@ -54,7 +54,7 @@ A new workspace goes into the org you're working in.
 | `POST /v1/auth/password/change` | `{current_password, password}` → `204`. `401` if the current password is wrong; `400` for an account with no password. The user's other login sessions end. |
 | `POST /v1/auth/logout` | Ends the session (`204`) and clears the cookies. |
 | `PUT /v1/auth/org` | `{org_id}`: work in another org you're in. |
-| `POST /v1/auth/sign-up` | `{name?, email, password, team}` → `{...session, next}`. Works only with `SOPOPS_OPEN_SIGNUP` on (else `404`). It makes the account and a new team it owns, with its one workspace, and works in it. `409` for an email that has an account (sign in instead), for one an open invite or a team's email domains are waiting for, and on a fresh install (use `first-account`). It counts against the password rate limits (`429`). |
+| `POST /v1/auth/sign-up` | `{name?, email, password, team}` → `{...session, next}`. Works only with `SOPOPS_OPEN_SIGNUP` on (else `404`). It makes the account and a new team it owns, with its one workspace, and works in it. `409` for an email that has an account (sign in instead), for one an open invite or a team's email domains are waiting for, and on a fresh install (use `first-account`). It counts against the password rate limits (`429`). Where sign-up happens at a provider's page instead (sopops.dev), the `404` detail gives that page's URL: a person signs up in a browser, then makes an API token in Settings › Access. |
 
 ```sh
 curl -s "$SOPOPS_URL/v1/auth/session"
@@ -82,6 +82,8 @@ curl -s "$SOPOPS_URL/v1/auth/session"
 | `first_account` | Nobody has an account yet. |
 | `open_signup` | `SOPOPS_OPEN_SIGNUP` is on, so anyone can sign up at `POST /v1/auth/sign-up`. |
 | `platforms` | `{selected, shown}` for the org you're working in (with sign-in off, the first org's). `selected` is what the team picked (`livekit`, `elevenlabs`, `vapi`, `other`), null until someone picks. `shown` is the platforms the UI shows: all three when none was picked. |
+
+A response that made an account (`/v1/auth/sign-up`, `/v1/auth/password/first-account`, or a provider's callback that made a new user rather than finding or linking one) carries `x-wake-goal: main_thing_done`. sopops.dev's edge reports it as a sign-up and strips it; nothing in sopops reads it, and no error carries it.
 
 ## Join a team
 
