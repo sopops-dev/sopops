@@ -41,7 +41,12 @@ With sign-in off, only tokens guard anything, so keep sopops on a private networ
 | Status | Body |
 |---|---|
 | `404`, `409` | `{"detail": "..."}` |
+| `404`, no such endpoint | `{"error": "no_such_endpoint", "detail", "nearest": [{"methods", "path", "url"}], "docs", "openapi"}` |
+| `405`, wrong method | `{"error": "method_not_allowed", "detail", "allowed_methods", "docs", "openapi"}`, and an `Allow` header |
+| `422`, request doesn't match the schema | `{"error": "invalid_request", "message", "detail": [{"loc", "msg", ...}], "openapi"}`. `message` names each field to change |
 | `422` from sop | `{"valid": false, "issues": [...]}` |
+| `429` | `{"detail": "..."}`, and a `Retry-After` header in seconds |
+| `500` | `{"error": "internal_error", "detail": "..."}`. Nothing in the request needs to change; session ingest is safe to resend |
 
 ```json
 {

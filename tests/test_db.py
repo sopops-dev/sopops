@@ -44,6 +44,6 @@ def test_ui_routes_fall_back_to_the_app_and_api_404s_stay_json(client):
     page = client.get("/w/demo/agents/tonys-pizza")
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
     missing = client.get("/v1/nothing-here")
-    assert missing.status_code == 404 and missing.json() == {"detail": "Not Found"}
+    assert missing.status_code == 404 and missing.json()["error"] == "no_such_endpoint"
     assert client.get("/v1/workspaces").status_code == 200
     assert client.get("/openapi.json").json()["paths"]["/v1/workspaces"]["get"]["operationId"] == "list_workspaces"

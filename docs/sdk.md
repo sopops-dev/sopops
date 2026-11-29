@@ -19,7 +19,7 @@ Python needs 3.10 or later and httpx, and the LiveKit adapter is the `livekit` e
 
 | Variable | Read by | Value |
 |---|---|---|
-| `SOPOPS_URL` | the `SopOps` constructor | The workspace's API URL, `https://app.sopops.dev/v1/workspaces/<id>`. With no `url` and no variable, the constructor raises. |
+| `SOPOPS_URL` | the `SopOps` constructor | The workspace's API URL, `https://sopops.dev/api/v1/workspaces/<id>`. With no `url` and no variable, the constructor raises. |
 | `SOPOPS_TOKEN` | the `SopOps` constructor | A workspace token. `SOPOPS_INGEST_TOKEN` is read when it isn't set. |
 | `SOPOPS_CACHE_DIR` | Python's `SopOps`, TypeScript's `FileCache` | Where the last good instructions are kept. Default `~/.cache/sopops`. |
 

@@ -21,8 +21,8 @@ Edit what agents are told: agents, shared instructions, procedures, groups and s
 | `/v1/workspaces/{ws}/config/procedures[/{id}]` | Procedures (SOPs). Fields below. Deleting one takes it out of every agent and group. |
 | `/v1/workspaces/{ws}/config/groups[/{id}]` | Groups, kept in `sop.yaml`: `{id, blocks}`. Deleting one lists its blocks in its place wherever it was used, so no agent's instructions change. |
 | `GET/PUT /v1/workspaces/{ws}/config/settings` | `{variables, procedures_heading}`. |
-| `GET /v1/workspaces/{ws}/config/{kind}/{id}/history` | Every version, newest first. Groups and settings list only the versions of `sop.yaml` that changed them. |
-| `GET /v1/workspaces/{ws}/config/{kind}/{id}/versions/{n}` | An older version, as fields. One that set `locked` is read the way `sop migrate` converts it. One saved in the v0.0.8 format comes back with `legacy: true` and its `content`. |
+| `GET /v1/workspaces/{ws}/config/{kind}/{id}/history` | Every version, newest first. Groups and settings list only the versions of `sop.yaml` that changed them. Settings have no `{id}`: `config/settings/history`. |
+| `GET /v1/workspaces/{ws}/config/{kind}/{id}/versions/{n}` | An older version, as fields (settings: `config/settings/versions/{n}`). One that set `locked` is read the way `sop migrate` converts it. One saved in the v0.0.8 format comes back with `legacy: true` and its `content`. |
 
 ```sh
 curl -s -X PUT -H "Content-Type: application/json" \
