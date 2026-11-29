@@ -451,7 +451,7 @@ export function Rail() {
   const { pathname } = useLocation();
   const needsReview = useNeedsReview(ws);
   const fineTune = useQuery({ ...q.features(), retry: false }).data?.features.includes("fine_tune") ?? true; // no tag until it's known
-  const proposed = useQuery({ ...rq.suggestions(ws, "proposed"), retry: false, enabled: !legacy }).data?.items.length ?? null;
+  const proposed = useQuery({ ...rq.proposedCount(ws), retry: false, enabled: !legacy }).data ?? null;
   const collapsed = useRailCollapsed();
   useJumpKeys(ws);
   const label = legacy ? "Team files" : ws;

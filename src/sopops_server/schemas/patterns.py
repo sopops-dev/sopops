@@ -96,6 +96,10 @@ class RulePatternOut(PatternOut):
 
 
 class PatternsResponse(BaseModel):
+    page_pattern_ids: list[str] | None = Field(None, description="The visible rows when paging rules and failure modes together.")
+    total_patterns: int
+    themes: list[str]
+    procedures: list[str]
     items: list[RulePatternOut]
     clustered_at: datetime | None = Field(None, description="The workspace's last clustering of any rule.")
 
@@ -123,6 +127,8 @@ class IgnoredPatternOut(PatternOut):
 
 
 class IgnoredPatternsResponse(BaseModel):
+    pattern_ids: list[str] = Field(default_factory=list, description="Ignored IDs when summary metadata is requested.")
+    procedures: list[str] = Field(default_factory=list, description="Procedures with ignored patterns when summary metadata is requested.")
     items: list[IgnoredPatternOut] = Field(description="Most recently ignored first; `findings` and `sessions` are all time (within the findings TTL).")
 
 

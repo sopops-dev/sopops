@@ -2,7 +2,7 @@
 // suggestions a verdict leads to.
 import { queryOptions } from "@tanstack/react-query";
 import type { AgentPromptChange, CalibrateIn, OrderStep, OverrideIn, ReviewExample, ReviewItem, RuleLabelIn, RuleResultOut, SuggestionSummary, VerdictIn } from "@/client/types.gen";
-import { call, sdk } from "./api";
+import { allPages, call, sdk } from "./api";
 import { apiUrl } from "./paths";
 
 export type Verdict = VerdictIn["verdict"];
@@ -105,13 +105,17 @@ export const rq = {
     queryOptions({ queryKey: ["ws", ws, "review", states ?? null], queryFn: () => call(sdk.reviewQueue({ path: path(ws), query: { limit: 200, state: states } })) }),
   pattern: (ws: string, id: string) => queryOptions({ queryKey: ["ws", ws, "pattern", id], queryFn: () => call(sdk.getPattern({ path: { ...path(ws), pattern_id: id } })) }),
   /** Patterns someone ignored, most recently first. */
-  ignored: (ws: string) => queryOptions({ queryKey: ["ws", ws, "patterns-ignored"], queryFn: () => call(sdk.listIgnoredPatterns({ path: path(ws) })) }),
+  ignored: (ws: string) => queryOptions({ queryKey: ["ws", ws, "patterns-ignored"], queryFn: () => call(sdk.listIgnoredPatterns({ path: path(ws), query: { summary_only: true } })) }),
   suggestions: (ws: string, status?: SuggestionStatus) =>
-    queryOptions({ queryKey: ["ws", ws, "suggestions", status ?? null], queryFn: () => call(sdk.listSuggestions({ path: path(ws), query: { status } })) }),
+    queryOptions({ queryKey: ["ws", ws, "suggestions", status ?? null], queryFn: () => allPages((page) => sdk.listSuggestions({ path: path(ws), query: { ...page, status: status ? [status] : undefined } }), (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) })) }),
+  proposedCount: (ws: string) => queryOptions({ queryKey: ["ws", ws, "suggestions", "count", "proposed"],
+    queryFn: async () => (await call(sdk.listSuggestions({ path: path(ws), query: { status: ["proposed"], limit: 1 } }))).total }),
+  reviewCount: (ws: string) => queryOptions({ queryKey: ["ws", ws, "review", "count"],
+    queryFn: () => call(sdk.reviewQueue({ path: path(ws), query: { limit: 1 } })) }),
   suggestion: (ws: string, id: string) => queryOptions({ queryKey: ["ws", ws, "suggestion", id], queryFn: () => call(sdk.getSuggestion({ path: { ...path(ws), suggestion_id: id } })) }),
   /** Rule results with no finding, sampled for a reviewer to check, close calls first. */
   /** The current spot-check batch (the first is drawn on the first visit). Filtered and grouped on the page. */
-  spotChecks: (ws: string) => queryOptions({ queryKey: ["ws", ws, "spot-checks"], queryFn: () => call(sdk.spotChecks({ path: path(ws) })) }),
+  spotChecks: (ws: string) => queryOptions({ queryKey: ["ws", ws, "spot-checks"], queryFn: () => call(sdk.spotChecks({ path: path(ws), query: { limit: 1, include_choices: true } })) }),
 };
 
 export const review = {

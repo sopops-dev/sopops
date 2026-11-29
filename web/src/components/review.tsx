@@ -1,11 +1,12 @@
 // Patterns: every cluster (themes, rule patterns, the patterns they split into) in tabs by review state (needs review, open,
 // fixing, fixed, all), one pattern's page with where its fix stands, and the
 // "wrong?" control on a single finding.
+import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Download, EyeOff, Keyboard, Loader2, RefreshCw, RotateCcw, Sparkles, Undo2, X, Check } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { type IgnoredPatternOut, type PatternOut, type RulePatternOut, type RuleRef, call, q, refresh, sdk } from "@/lib/api";
+import { type IgnoredPatternOut, type PatternOut, type RulePatternOut, type RuleRef, call, refresh, sdk } from "@/lib/api";
 import { ruleName, sessionsHref } from "@/lib/insights";
 import { plural, when } from "@/lib/kinds";
 import {
@@ -665,7 +666,7 @@ const matchesVerdict = (v: VerdictOut | null, f: PatternsSearch["verdict"]) => !
 
 /** Patterns needing a look: no verdict yet, or a fix that didn't hold. */
 export function useNeedsReview(ws: string) {
-  const res = useQuery({ ...rq.review(ws), retry: false });
+  const res = useQuery({ ...rq.reviewCount(ws), retry: false });
   return res.data ? (res.data.total ?? res.data.items.length) : null;
 }
 
@@ -687,11 +688,19 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
   const { ws, cfg } = useWs();
   const qc = useQueryClient();
   const tab: PatternsTab = search.tab ?? "review";
-  const reviewRes = useQuery(rq.review(ws));
+  const states = tab === "all" || tab === "ignored" ? undefined : TAB_STATES[tab];
+  const filters = { procedure: search.procedure, theme: search.theme, verdict: tab === "all" || tab === "review" ? search.verdict : undefined };
+  const reviewRes = useTablePage(["ws", ws, "review", states, filters], (page) =>
+    sdk.reviewQueue({ path: { workspace: ws }, query: { ...page, ...filters, state: states, regressed_first: tab === "review" } }), tab !== "all" && tab !== "ignored");
+  const all = useTablePage(["ws", ws, "patterns", filters], (page) =>
+    sdk.listPatterns({ path: { workspace: ws }, query: { ...page, ...filters, visible_rows: true } }), tab === "all");
+  const summary = useQuery({ queryKey: ["ws", ws, "patterns", "summary"], queryFn: () =>
+    call(sdk.listPatterns({ path: { workspace: ws }, query: { limit: 1, visible_rows: true } })) });
+  const reviewCounts = useQuery({ ...rq.reviewCount(ws), enabled: tab === "all" || tab === "ignored" });
   const stateTab = tab === "open" || tab === "fixing" || tab === "fixed" ? tab : null;
-  const stateRes = useQuery({ ...rq.review(ws, stateTab ? TAB_STATES[stateTab] : undefined), enabled: stateTab != null });
-  const all = useQuery(q.patterns(ws));
   const ignoredRes = useQuery(rq.ignored(ws));
+  const ignoredPage = useTablePage(["ws", ws, "ignored", search.procedure], (page) =>
+    sdk.listIgnoredPatterns({ path: { workspace: ws }, query: { ...page, procedure: search.procedure } }), tab === "ignored");
   const [reclustering, setReclustering] = useState(false);
   // Cards shown on this visit stay put (collapsed once decided), even after the queue drops them.
   const sticky = useRef(new Map<string, ReviewItem>());
@@ -699,53 +708,48 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
   const withVerdictFilter = tab === "review" || tab === "all";
 
   const reviewItems = useMemo(() => reviewRes.data?.items ?? [], [reviewRes.data]);
-  const counts = reviewRes.data?.counts ?? stateRes.data?.counts;
+  const counts = reviewRes.data?.counts ?? reviewCounts.data?.counts;
   const countOf = (t: PatternsTab): number | null =>
-    t === "all"
-      ? all.data
-        ? all.data.items.reduce((n, p) => n + 1 + p.sub_patterns.filter((s) => s.findings > 0 || s.kind === "sub").length, 0)
-        : null
-      : t === "ignored"
-        ? (ignoredRes.data?.items.length ?? null)
-        : counts
-          ? TAB_STATES[t].reduce((n, st) => n + (counts[st] ?? 0), 0)
-          : null;
+    t === "all" ? (summary.data?.total_patterns ?? null) : t === "ignored" ? ignoredRes.data?.pattern_ids?.length ?? null : counts ? TAB_STATES[t].reduce((n, st) => n + (counts[st] ?? 0), 0) : null;
   const procName = (id: string) => cfg.procedures.find((p) => p.id === id)?.name ?? id;
 
   const themes = useMemo(() => {
     const names = new Set<string>();
     for (const i of reviewItems) if (i.theme_name) names.add(i.theme_name);
-    for (const p of all.data?.items ?? []) if (p.theme_name) names.add(p.theme_name);
+    for (const name of summary.data?.themes ?? []) names.add(name);
     return [...names].sort();
-  }, [reviewItems, all.data]);
+  }, [reviewItems, summary.data]);
   const procedures = useMemo(() => {
     const ids = new Set<string>([
       ...reviewItems.map((i) => i.procedure_id),
-      ...(all.data?.items ?? []).map((p) => p.procedure_id),
-      ...(ignoredRes.data?.items ?? []).map((p) => p.procedure_id),
+      ...(summary.data?.procedures ?? []),
+      ...(ignoredRes.data?.procedures ?? []),
     ]);
     return [...ids].map((id) => [id, procName(id)] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
-  }, [reviewItems, all.data, ignoredRes.data, cfg]);
+  }, [reviewItems, summary.data, ignoredRes.data, cfg]);
 
   const inScope = (i: ReviewItem) => (!search.procedure || i.procedure_id === search.procedure) && (!search.theme || i.theme_name === search.theme);
+  const scope = JSON.stringify([ws, tab, filters, reviewRes.offset]);
+  const previousScope = useRef(scope);
+  if (previousScope.current !== scope) {
+    sticky.current.clear();
+    previousScope.current = scope;
+  }
   const fresh = reviewItems.filter(inScope).filter((i) => sticky.current.has(i.pattern_id) || matchesVerdict(i.verdict, verdictFilter));
   const freshIds = new Set(fresh.map((i) => i.pattern_id));
   // An ignored pattern (or a failure mode of an ignored rule pattern) leaves at once, even if this visit has shown it.
-  const ignoredIds = new Set((ignoredRes.data?.items ?? []).map((i) => i.pattern_id));
+  const ignoredIds = new Set(ignoredRes.data?.pattern_ids ?? []);
   const kept = [...sticky.current.values()].filter((i) => !freshIds.has(i.pattern_id) && !ignoredIds.has(i.pattern_id) && !(i.parent_id && ignoredIds.has(i.parent_id)));
   // Came-back patterns first, then the most sessions.
-  const queue = [...fresh, ...kept].sort(
+  const queue = [...kept, ...fresh.slice(0, Math.max(0, reviewRes.pageSize - kept.length))].sort(
     (a, b) => Number(b.review_state === "regressed") - Number(a.review_state === "regressed") || b.sessions - a.sessions,
   );
   // Remember what's shown, so a verdict doesn't make its card vanish mid-review when the queue refetches.
   useEffect(() => {
-    sticky.current.clear();
-  }, [tab, search.procedure, search.theme, search.verdict]);
-  useEffect(() => {
-    if (tab === "review") for (const i of queue) if (!sticky.current.has(i.pattern_id)) sticky.current.set(i.pattern_id, i);
+    if (tab === "review") sticky.current = new Map(queue.map((i) => [i.pattern_id, i]));
   });
 
-  const lastClustered = reviewRes.data?.clustered_at ?? all.data?.clustered_at ?? null;
+  const lastClustered = reviewRes.data?.clustered_at ?? summary.data?.clustered_at ?? all.data?.clustered_at ?? null;
 
   const recluster = async () => {
     setReclustering(true);
@@ -832,26 +836,28 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
           </Hint>
         )}
       </div>
+      {tab === "all" ? all.controls : tab === "ignored" ? ignoredPage.controls : reviewRes.controls}
       {tab === "review" ? (
         <ReviewQueue items={queue} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       ) : tab === "all" ? (
-        <AllPatterns items={all.data?.items} loading={all.isPending} error={all.error} onRetry={() => void all.refetch()} search={{ ...search, verdict: verdictFilter }} procName={procName} />
+        <AllPatterns visibleIds={all.data?.page_pattern_ids} items={all.data?.items} loading={all.isPending} error={all.error} onRetry={() => void all.refetch()} search={{ ...search, verdict: verdictFilter }} procName={procName} />
       ) : tab === "ignored" || !stateTab ? (
         <IgnoredList
-          items={(ignoredRes.data?.items ?? []).filter((p) => !search.procedure || p.procedure_id === search.procedure)}
-          loading={ignoredRes.isPending}
-          error={ignoredRes.error}
-          onRetry={() => void ignoredRes.refetch()}
+          items={ignoredPage.data?.items ?? []}
+          loading={ignoredPage.isPending}
+          error={ignoredPage.error}
+          onRetry={() => void ignoredPage.refetch()}
           procName={procName}
         />
       ) : (
-        <StateList tab={stateTab} items={(stateRes.data?.items ?? []).filter(inScope)} loading={stateRes.isPending} error={stateRes.error} onRetry={() => void stateRes.refetch()} />
+        <StateList tab={stateTab} items={(reviewRes.data?.items ?? []).filter(inScope)} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       )}
     </Page>
   );
 }
 
 function AllPatterns({
+  visibleIds,
   items,
   loading,
   error,
@@ -859,6 +865,7 @@ function AllPatterns({
   search,
   procName,
 }: {
+  visibleIds?: string[] | null;
   items: RulePatternOut[] | undefined;
   loading: boolean;
   error: unknown;
@@ -923,7 +930,9 @@ function AllPatterns({
                 <ul className="grid gap-1">
                   {list.map(({ p, subs }) => (
                     <li key={p.pattern_id}>
-                      <PatternRow p={p} depth={0} rule={p.rule} split={p.sub_patterns.some((x) => x.kind === "sub")} onIgnore={() => void ignore(p.pattern_id, p.name, true)} />
+                      {(!visibleIds || visibleIds.includes(p.pattern_id)) ? (
+                        <PatternRow p={p} depth={0} rule={p.rule} split={p.sub_patterns.some((x) => x.kind === "sub")} onIgnore={() => void ignore(p.pattern_id, p.name, true)} />
+                      ) : <div className="text-muted-foreground text-xs">{p.name}</div>}
                       {p.rule?.text && <div className="text-muted-foreground mb-0.5 line-clamp-1 text-xs"><RuleText text={p.rule.text} /></div>}
                       {subs.length > 0 && (
                         <ul className="ml-1 border-l pl-3">

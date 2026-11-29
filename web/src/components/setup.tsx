@@ -7,7 +7,7 @@ import { useLocation } from "@tanstack/react-router";
 import { ArrowLeft, Check, CircleHelp, Copy, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { type JoinLinkCreated, call, sdk } from "@/lib/api";
+import { type JoinLinkCreated, allRows, call, sdk } from "@/lib/api";
 import { platformName, plural, when } from "@/lib/kinds";
 import { ALL_PLATFORMS, type PlatformPick, listNames, platformsOf, usePlatforms } from "@/lib/platforms";
 import { FLOWS, type Flow, STEP_TITLE, type StepKey, nextStep, prevStep, setupHref, setupProgress, stepNumber } from "@/lib/setup";
@@ -572,7 +572,7 @@ function ConnectStep({ flow }: { flow: Flow }) {
 /** Whether calls can reach sopops: a platform connected or a webhook secret made, or a session already in. */
 export function useCallsConnected(ws: string): boolean {
   const capture = useQuery({ queryKey: ["ws", ws, "runtime", "capture"], queryFn: () => call(sdk.getCapture({ path: { workspace: ws } })) });
-  const creds = useQuery({ queryKey: ["ws", ws, "runtime", "platforms"], queryFn: () => call(sdk.listPlatforms({ path: { workspace: ws } })) });
+  const creds = useQuery({ queryKey: ["ws", ws, "runtime", "platforms"], queryFn: () => allRows((query) => sdk.listPlatforms({ path: { workspace: ws }, query })) });
   const sessions = useFirstSession(ws);
   const c = capture.data;
   return Boolean(

@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Iterable
 
 from sqlmodel import Session, select
 
+from .db import PageTotal, page_window
 from .errors import NotFound, workspace_id
 from .orm import Token
 
@@ -74,13 +75,13 @@ class Tokens:
             db.add(row)
         return {**out(row), "token": token}
 
-    def list(self, workspace: str, imports: bool = False) -> list[dict]:
+    def list(self, workspace: str, imports: bool = False, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """The workspace's tokens, newest first. Onboarding tokens (tied to an import) only with `imports`."""
         with self._db() as db:
             q = select(Token).where(Token.workspace == workspace_id(workspace))
             if not imports:
                 q = q.where(Token.import_id.is_(None))  # type: ignore[union-attr]
-            return [out(t) for t in db.exec(q.order_by(Token.created_at.desc()))]  # type: ignore[attr-defined]
+            return [out(t) for t in db.exec(page_window(db, q.order_by(Token.created_at.desc(), Token.id), limit, offset, total))]  # type: ignore[attr-defined]
 
     def revoke(self, workspace: str, id: str) -> dict:
         with self._db() as db, db.begin():

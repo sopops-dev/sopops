@@ -23,6 +23,12 @@ curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
 | `operationId` | Each operation's route name (`list_workspaces`, `get_agent`, `config_put_procedure`), so generated clients read well. The web UI's typed client (`web/src/client`) is generated this way. |
 | Everything else | Paths outside `/v1`, `/docs` and `/openapi.json` serve the web UI. |
 
+## Pagination
+
+For a collection GET such as `/v1/workspaces/{ws}/review`, request `?limit=50&offset=0`. If the response includes `X-Next-Offset`, pass that value as the next request's `offset` and keep the same filters and limit. The final page omits the header. Rows can move between pages when the collection changes. Omitting pagination parameters keeps each endpoint's previous default.
+
+Sessions also support cursor pagination. Pass the response body's `next_cursor` as the next request's `cursor`. For numbered pages, use `offset` and `limit`. The web app shows ten rows per page. Where a count is available, `include_total=true` requests the filtered total in `X-Total-Count`.
+
 ## Pages
 
 | Page | What it covers |

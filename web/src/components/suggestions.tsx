@@ -2,11 +2,12 @@
 // pattern, the block diff, how each affected agent's instructions change, and apply / dismiss / regenerate. A proposed one
 // says how it fits the procedure as it is now: unchanged, changed but merging cleanly, or in conflict (then it can be
 // rewritten against the current text, as a new suggestion).
+import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, GitMerge, GitPullRequest, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ApiError, refresh } from "@/lib/api";
+import { ApiError, call, refresh, sdk } from "@/lib/api";
 import { ruleName } from "@/lib/insights";
 import { plural, when } from "@/lib/kinds";
 import { type MergeConflict, type PlanAgent, type SinceWritten, type SuggestionDetail, type SuggestionStatus, review, rq, summaryOf } from "@/lib/review";
@@ -41,10 +42,11 @@ export const tabOf = (s: SuggestionStatus | "all"): Tab => (s === "pr_open" ? "p
 export function SuggestionsView({ status, onStatus }: { status?: Tab; onStatus: (s: Tab | undefined) => void }) {
   const { ws, cfg } = useWs();
   const tab: Tab = status ? tabOf(status) : "proposed";
-  const res = useQuery(rq.suggestions(ws));
-  const inTab = (t: Tab) => (res.data?.items ?? []).filter((x) => FIX_TABS.find((f) => f.tab === t)?.statuses?.includes(x.status) ?? true);
-  const items = inTab(tab);
-  const waiting = inTab("proposed").length;
+  const statuses = FIX_TABS.find((entry) => entry.tab === tab)?.statuses ?? undefined;
+  const res = useTablePage(["ws", ws, "suggestions", tab], (page) => sdk.listSuggestions({ path: { workspace: ws }, query: { ...page, status: statuses } }));
+  const proposed = useQuery({ queryKey: ["ws", ws, "suggestions", "waiting-count"], queryFn: async () =>
+    (await call(sdk.listSuggestions({ path: { workspace: ws }, query: { status: ["proposed", "pr_open"], limit: 1 } }))).total });
+  const items = res.data?.items ?? [];
   const procName = (id?: string | null) => (id ? (cfg.procedures.find((p) => p.id === id)?.name ?? id) : null);
   return (
     <Page wide>
@@ -62,7 +64,7 @@ export function SuggestionsView({ status, onStatus }: { status?: Tab; onStatus: 
             className={cn("text-muted-foreground hover:text-foreground -mb-px flex shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 py-2", tab === t && "border-primary text-foreground font-medium")}
           >
             {t === "all" ? "All" : SUGGESTION_STATUS[t].label}
-            {t === "proposed" && !!waiting && <span className="bg-warn-soft text-warn rounded-full px-2 text-sm tabular-nums">{waiting}</span>}
+            {t === "proposed" && !!proposed.data && <span className="bg-warn-soft text-warn rounded-full px-2 text-sm tabular-nums">{proposed.data}</span>}
           </button>
         ))}
       </nav>
@@ -110,6 +112,7 @@ export function SuggestionsView({ status, onStatus }: { status?: Tab; onStatus: 
           ))}
         </ul>
       )}
+      {res.controls}
     </Page>
   );
 }

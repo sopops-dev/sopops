@@ -4,7 +4,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useDeferredValue, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { type AiSettingsOut, type ModelChoices, type ProviderIn, call, q, sdk } from "@/lib/api";
+import { type AiSettingsOut, type ModelChoices, type ProviderIn, allPages, call, q, sdk } from "@/lib/api";
 import { useWs } from "@/lib/workspace";
 import { Banner, Segmented, Tag } from "./bits";
 import { Button } from "./ui/button";
@@ -213,7 +213,7 @@ function ProviderSection({ d, ws, refresh }: SectionProps) {
   // The models this provider's key can use, once there is one.
   useEffect(() => {
     if (!keyReady || !option.lists_models) return;
-    call(sdk.listAiModels({ path: { workspace: ws } }))
+    allPages((query) => sdk.listAiModels({ path: { workspace: ws }, query }), (pages) => ({ ...pages[0], models: pages.flatMap((p) => p.models) }))
       .then(setChoices)
       .catch(() => setChoices(null));
   }, [keyReady, option.lists_models, ws]);

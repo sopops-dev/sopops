@@ -16,21 +16,22 @@ from ..schemas import (
 from ..sop import without_build
 from ..store import Store
 from .deps import INVALID, OPEN
+from .pagination import PageRequest
 
 
 def router(store: Store) -> APIRouter:
     r = APIRouter()
 
     @r.get("/v1/workspaces", response_model=list[WorkspaceOut], dependencies=OPEN, tags=["workspaces"])
-    def list_workspaces() -> list[dict]:
+    def list_workspaces(page: PageRequest) -> list[dict]:
         """The workspaces of the org you're working in (every workspace, with sign-in off)."""
         a = actor.get()
-        return store.workspaces(a.org_id if a else None)
+        return page.finish(store.workspaces(a.org_id if a else None, total=page.total, offset=page.offset, limit=page.lookahead))
 
     @r.get("/v1/workspaces/{workspace}/files", response_model=FilesResponse, dependencies=OPEN, tags=["files"])
-    def list_files(workspace: str, content: bool = Query(False, description="Include each file's content, e.g. to export to git.")) -> dict:
+    def list_files(page: PageRequest, workspace: str, content: bool = Query(False, description="Include each file's content, e.g. to export to git.")) -> dict:
         """Head: the latest version of every file."""
-        return {"workspace": workspace, "files": store.head(workspace, content)}
+        return {"workspace": workspace, "files": page.finish(store.head(workspace, content, limit=page.lookahead, total=page.total, offset=page.offset))}
 
     @r.post("/v1/workspaces/{workspace}/files", response_model=WriteResponse, responses=INVALID, dependencies=OPEN, tags=["files"])
     def edit_files(workspace: str, req: EditRequest) -> dict:
@@ -48,8 +49,8 @@ def router(store: Store) -> APIRouter:
         return store.file(workspace, path, version)
 
     @r.get("/v1/workspaces/{workspace}/history/{path:path}", response_model=list[FileOut], dependencies=OPEN, tags=["files"])
-    def file_history(workspace: str, path: str) -> list[dict]:
+    def file_history(page: PageRequest, workspace: str, path: str) -> list[dict]:
         """Every version of a file, newest first, without content."""
-        return store.history(workspace, path)
+        return page.finish(store.history(workspace, path, total=page.total, offset=page.offset, limit=page.lookahead))
 
     return r

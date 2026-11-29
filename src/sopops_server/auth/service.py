@@ -81,6 +81,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, func, update
 from sqlmodel import Session, select
 
+from ..db import PageTotal, page_window
 from ..errors import Conflict, NotFound
 from ..orm import (FileVersion, Identity, Invite, JoinLink, LoginAttempt, LoginSession, Membership, Org, PasswordLink,
                    SupportSession, User, Workspace)
@@ -687,9 +688,9 @@ class Accounts:
 
     # --- members --------------------------------------------------------------------
 
-    def members(self, org_id: str) -> list[dict]:
+    def members(self, org_id: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         with self._db() as db:
-            rows = db.exec(select(Membership, User).where(Membership.org_id == org_id, Membership.user_id == User.id).order_by(Membership.created_at))  # type: ignore[arg-type]
+            rows = db.exec(page_window(db, select(Membership, User).where(Membership.org_id == org_id, Membership.user_id == User.id).order_by(Membership.created_at, User.id), limit, offset, total))  # type: ignore[arg-type]
             return [{"user_id": u.id, "email": u.email, "name": u.name, "avatar_url": u.avatar_url, "role": m.role, "joined_at": _utc(m.created_at),
                      "last_login_at": _utc(u.last_login_at) if u.last_login_at else None} for m, u in rows]
 
@@ -726,13 +727,13 @@ class Accounts:
 
     # --- invites --------------------------------------------------------------------
 
-    def invites(self, org_id: str) -> list[dict]:
+    def invites(self, org_id: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """The org's invites that are still open, newest first."""
         now = _now()
         with self._db() as db:
-            rows = db.exec(select(Invite).where(Invite.org_id == org_id, Invite.accepted_at.is_(None), Invite.revoked_at.is_(None))  # type: ignore[union-attr]
-                           .order_by(Invite.created_at.desc()))  # type: ignore[attr-defined]
-            return [invite_out(i) for i in rows if _utc(i.expires_at) > now]
+            rows = db.exec(page_window(db, select(Invite).where(Invite.org_id == org_id, Invite.accepted_at.is_(None), Invite.revoked_at.is_(None), Invite.expires_at > now)
+                           .order_by(Invite.created_at.desc(), Invite.id), limit, offset, total))  # type: ignore[attr-defined]
+            return [invite_out(i) for i in rows]
 
     def invite(self, org_id: str, by: str, by_role: str, email: str, role: str = MEMBER) -> tuple[dict, str]:
         """A new invite and its token (returned here only). It replaces the address's open invite, if there's one."""

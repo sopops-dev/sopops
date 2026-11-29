@@ -1088,7 +1088,7 @@ class Insights:
     def patterns(self, f: Filters, procedure_id: str | None = None, rule_id: str | None = None) -> dict[str, Any]:
         with self._db() as db:
             pats = self._patterns(db, f, procedure_id or f.procedure, rule_id)
-        pats.sort(key=lambda p: (p["procedure_id"], -p["findings"], p["name"]))
+        pats.sort(key=lambda p: (p["procedure_id"], -p["findings"], p["name"], p["pattern_id"]))
         return {"items": pats}
 
     def pattern(self, f: Filters, pattern_id: str, examples: int = 5) -> dict[str, Any] | None:

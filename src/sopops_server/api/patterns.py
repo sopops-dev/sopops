@@ -19,8 +19,11 @@ from ..schemas import (
     ReclusterRequest,
     ReclusterResponse,
 )
+from ..schemas.verdicts import VerdictFilter
 from ..store import Store
+from ..verdicts import matches_verdict
 from .deps import OPEN
+from .pagination import PageRequest
 
 
 def router(store: Store, jobs: Jobs) -> APIRouter:
@@ -34,17 +37,59 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         return f.with_(start=cut) if cut is not None and f.start < cut else f
 
     @r.get("/v1/workspaces/{workspace}/patterns", response_model=PatternsResponse, dependencies=OPEN, tags=["patterns"])
-    def list_patterns(workspace: str, procedure: str | None = None, rule: str | None = None, f: Filters = Depends(pattern_filters)) -> dict:
+    def list_patterns(page: PageRequest, workspace: str, visible_rows: bool = Query(False, description="Page individual rule and failure-mode rows together."), theme: str | None = None, verdict: VerdictFilter | None = None, procedure: str | None = None, rule: str | None = None, f: Filters = Depends(pattern_filters)) -> dict:
         """Rule patterns (every finding on a rule) with their named failure modes, counted in the window, each with
         its verdict and review state; `clustered_at`: the workspace's last clustering."""
         out = store.insights.patterns(f, procedure, rule)
-        store.verdicts.annotate(f.workspace, [x for p in out["items"] for x in (p, *p["sub_patterns"])])
-        return {**out, "clustered_at": store.verdicts.clustered_at(f.workspace)}
+        items = out["items"]
+        total = sum(1 + sum(s["findings"] > 0 or s["kind"] == "sub" for s in p["sub_patterns"]) for p in items)
+        themes = sorted({p["theme_name"] for p in items if p["theme_name"]})
+        procedures = sorted({p["procedure_id"] for p in items})
+        if theme:
+            items = [p for p in items if p["theme_name"] == theme]
+
+        def annotate(rows):
+            store.verdicts.annotate(f.workspace, [x for p in rows for x in (p, *p["sub_patterns"])])
+
+        filtered = verdict not in (None, "any")
+        if filtered:
+            annotate(items)
+
+        def keep(pattern):
+            return not filtered or matches_verdict((pattern.get("verdict") or {}).get("verdict"), verdict)
+
+        row_ids = None
+        if visible_rows:
+            # A page can start inside a rule. Keep that rule as context for its children.
+            entries = [(p, row) for p in items for row in (p, *p["sub_patterns"])
+                       if (row is p or row["findings"] or row["kind"] == "sub") and keep(row)]
+            groups = {}
+            row_ids = []
+            for parent, row in page.slice(entries):
+                pid = parent["pattern_id"]
+                if pid not in groups:
+                    groups[pid] = {**parent, "sub_patterns": []}
+                row_ids.append(row["pattern_id"])
+                if row is not parent:
+                    groups[pid]["sub_patterns"].append(row)
+            rows = list(groups.values())
+        else:
+            if filtered:
+                items = [p for p in items if keep(p) or any(keep(s) and (s["findings"] or s["kind"] == "sub") for s in p["sub_patterns"])]
+            rows = page.slice(items)
+        if not filtered:
+            annotate(rows)
+        return {"items": rows, "page_pattern_ids": row_ids, "clustered_at": store.verdicts.clustered_at(f.workspace),
+                "total_patterns": total, "themes": themes, "procedures": procedures}
 
     @r.get("/v1/workspaces/{workspace}/patterns/ignored", response_model=IgnoredPatternsResponse, dependencies=OPEN, tags=["patterns"])
-    def list_ignored_patterns(workspace: str) -> dict:
+    def list_ignored_patterns(page: PageRequest, workspace: str, summary_only: bool = False, procedure: str | None = None) -> dict:
         """Ignored patterns, most recently ignored first, to bring one back."""
-        return {"items": store.insights.ignored_patterns(workspace_id(workspace))}
+        if summary_only:
+            ignored = store.patterns.ignored(workspace_id(workspace))
+            return {"items": [], "pattern_ids": [p.id for p in ignored], "procedures": sorted({p.procedure_id for p in ignored})}
+        items = store.insights.ignored_patterns(workspace_id(workspace))
+        return {"items": page.slice([p for p in items if not procedure or p["procedure_id"] == procedure])}
 
     @r.post("/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore", response_model=PatternDetail, dependencies=OPEN, tags=["patterns"])
     def ignore_pattern(workspace: str, pattern_id: str, req: IgnoreIn | None = None, f: Filters = Depends(pattern_filters)) -> dict:

@@ -89,6 +89,7 @@ from ..schemas.auth import (
     SwitchOrgIn,
 )
 from ..tokens import Forbidden, Unauthorized
+from .pagination import PageRequest
 
 log = logging.getLogger("sopops.auth")
 
@@ -571,9 +572,9 @@ def router(accounts: Accounts) -> APIRouter:
         return {**inv, "link": f"{public_url(request)}/invite#{token}", "emailed": False}
 
     @r.get("/v1/org/members", response_model=list[MemberOut])
-    def list_members(request: Request) -> list[dict]:
+    def list_members(page: PageRequest, request: Request) -> list[dict]:
         _, org_id, _ = org_of(request)
-        return accounts.members(org_id)
+        return page.finish(accounts.members(org_id, limit=page.lookahead, total=page.total, offset=page.offset))
 
     @r.post("/v1/org/members", response_model=list[PersonAdded])
     def add_members(req: AddPeopleIn, request: Request) -> list[dict]:
@@ -655,16 +656,16 @@ def router(accounts: Accounts) -> APIRouter:
 
     @r.get("/v1/org/invites", response_model=list[InviteOut],
            responses={502: {"description": "The provider that owns the team wouldn't say."}})
-    def list_invites(request: Request) -> list[dict]:
+    def list_invites(page: PageRequest, request: Request) -> list[dict]:
         """Invites not yet used, withdrawn or expired. Where a provider owns the team, its invites, whose `id` is
         the address they were sent to."""
         _, org_id, _ = org_of(request)
         owner = team_provider(accounts.org(org_id))
         if owner is None:
-            return accounts.invites(org_id)
+            return page.finish(accounts.invites(org_id, limit=page.lookahead, total=page.total, offset=page.offset))
         p, team = owner
         try:
-            return [their_invite(i) for i in p.team_invites(team)]
+            return page.slice([their_invite(i) for i in p.team_invites(team)])
         except providers.ProviderError as e:
             raise refused(e) from None
 

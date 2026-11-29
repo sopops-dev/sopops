@@ -8,14 +8,27 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from dataclasses import dataclass
 
 from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy.engine import Engine
-from sqlmodel import create_engine, inspect
+from sqlmodel import Session, create_engine, func, inspect, select
 
 from .sop import Sop
+
+@dataclass
+class PageTotal:
+    value: int | None = None
+
+
+def page_window(db: Session, statement, limit: int | None, offset: int, total: PageTotal | None):
+    """Count the same filtered query before applying its page bounds when the UI needs a last page."""
+    if total is not None:
+        total.value = db.exec(select(func.count()).select_from(statement.order_by(None).subquery())).one()
+    return statement.offset(offset).limit(limit)
+
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 INITIAL = "0001"

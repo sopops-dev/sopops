@@ -8,15 +8,16 @@ from ..schemas import TokenCreated, TokenIn, TokenOut
 from ..store import Store
 from ..tokens import expiry
 from .deps import OPEN
+from .pagination import PageRequest
 
 
 def router(store: Store) -> APIRouter:
     r = APIRouter()
 
     @r.get("/v1/workspaces/{workspace}/tokens", response_model=list[TokenOut], dependencies=OPEN, tags=["tokens"])
-    def list_tokens(workspace: str, imports: bool = Query(False, description="Include onboarding tokens made by imports.")) -> list[dict]:
+    def list_tokens(page: PageRequest, workspace: str, imports: bool = Query(False, description="Include onboarding tokens made by imports.")) -> list[dict]:
         """The workspace's tokens, newest first, revoked ones included. Never the tokens themselves."""
-        return store.tokens.list(workspace, imports=imports)
+        return page.finish(store.tokens.list(workspace, imports=imports, total=page.total, offset=page.offset, limit=page.lookahead))
 
     @r.post("/v1/workspaces/{workspace}/tokens", response_model=TokenCreated, status_code=201, dependencies=OPEN, tags=["tokens"])
     def create_token(workspace: str, req: TokenIn | None = None) -> dict:

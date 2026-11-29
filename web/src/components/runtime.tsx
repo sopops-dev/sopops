@@ -1,4 +1,5 @@
 // Runtime delivery: each platform's card (delivery mode, credentials, capture) in Settings, and push results (a release).
+import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, Copy, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -71,7 +72,7 @@ export function RuntimePanels() {
 function PlatformsPanels() {
   const { ws } = useWs();
   const plats = usePlatforms();
-  const creds = useQuery({ queryKey: keyOf(ws, "platforms"), queryFn: () => call(sdk.listPlatforms({ path: { workspace: ws } })) });
+  const creds = useTablePage(keyOf(ws, "platforms"), (query) => sdk.listPlatforms({ path: { workspace: ws }, query }));
   const capture = useQuery({ queryKey: keyOf(ws, "capture"), queryFn: () => call(sdk.getCapture({ path: { workspace: ws } })) });
   const livekit = plats.has("livekit") || Boolean(capture.data?.livekit.connected);
   const saved = (p: Platform) => (p === "elevenlabs" ? Boolean(capture.data?.elevenlabs.post_call_secret.set || capture.data?.elevenlabs.last_post_call_at) : false);
@@ -296,19 +297,16 @@ export function PushResultsPanel({ number, live }: { number: number; live: boole
   const [busy, setBusy] = useState(false);
   const key = keyOf(ws, `pushes-${number}`);
   // pushes run after the publish responds, so a live release is checked again for a little while
-  const pushes = useQuery({
-    queryKey: key,
-    queryFn: () => call(sdk.listPushes({ path: { workspace: ws, number } })),
-    refetchInterval: (q) => (live && (q.state.dataUpdateCount ?? 0) < 6 ? 4000 : false),
-  });
+  const pushes = useTablePage(key, (query) => sdk.listPushes({ path: { workspace: ws, number }, query }), true,
+    (updates) => live && updates < 6 ? 4000 : false);
   if (pushes.isError) return <ErrorBanner error={pushes.error} />;
-  if (!pushes.data?.length) return null;
+  if (!pushes.data?.length) return pushes.controls;
   const failed = pushes.data.some((p) => p.status === "error");
   const retry = async (agents?: string[]) => {
     setBusy(true);
     try {
       const out = await call(sdk.retryPushes({ path: { workspace: ws, number }, body: { agents: agents ?? null } }));
-      qc.setQueryData(key, out);
+      await qc.invalidateQueries({ queryKey: key });
       const still = out.filter((p) => p.status === "error").length;
       (still ? toast.error : toast.success)(still ? `${still} push${still === 1 ? "" : "es"} still failing.` : "Pushed.");
     } catch (e) {
@@ -331,6 +329,7 @@ export function PushResultsPanel({ number, live }: { number: number; live: boole
         </span>
       }
     >
+      {pushes.controls}
       <table className="w-full border-collapse">
         <tbody>
           {pushes.data.map((p) => (

@@ -14,6 +14,7 @@ from ..runtime.service import Runtime
 from ..schemas import AgentOut, AgentsResponse, FetchOut
 from ..store import Store
 from .deps import OPEN
+from .pagination import Page, PageRequest
 
 
 def router(store: Store, runtime: Runtime) -> APIRouter:
@@ -28,10 +29,10 @@ def router(store: Store, runtime: Runtime) -> APIRouter:
     fetch_auth = [Depends(runtime_token)]
 
     @r.get("/v1/workspaces/{workspace}/agents", response_model=AgentsResponse, dependencies=OPEN, tags=["serving"])
-    def list_agents(workspace: str, release: int | None = None) -> dict:
+    def list_agents(page: PageRequest, workspace: str, release: int | None = None) -> dict:
         rel = store.get_release(workspace, release)
         agents = [{"agent": a, "platform_ref": b["platform_ref"], "hash": b["hash"]} for a, b in sorted(rel["build"]["agents"].items())]
-        return {"workspace": workspace, "release": rel["number"], "agents": agents}
+        return {"workspace": workspace, "release": rel["number"], "agents": page.slice(agents)}
 
     @r.get("/v1/workspaces/{workspace}/agents/{agent}", response_model=AgentOut, dependencies=fetch_auth, tags=["serving"])
     def get_agent(workspace: str, agent: str, release: int | None = Query(None, description="Pin a release (e.g. for A/B); default: current."),
@@ -65,9 +66,9 @@ def router(store: Store, runtime: Runtime) -> APIRouter:
         return served["sops"][sop_id]
 
     @r.get("/v1/workspaces/{workspace}/fetches", response_model=list[FetchOut], dependencies=OPEN, tags=["serving"])
-    def list_fetches(workspace: str, agent: str | None = Query(None, description="sop agent id."), limit: int = Query(100, ge=1, le=1000)) -> list[dict]:
+    def list_fetches(response: Response, workspace: str, offset: int = Query(0, ge=0, le=2_147_483_647), agent: str | None = Query(None, description="sop agent id."), limit: int = Query(100, ge=1, le=1000)) -> list[dict]:
         """Which release and instructions hash each agent was served, newest first."""
-        return store.fetches(workspace, agent, limit)
+        return Page(response, limit, offset).finish(store.fetches(workspace, agent, limit + 1, offset))
 
     return r
 

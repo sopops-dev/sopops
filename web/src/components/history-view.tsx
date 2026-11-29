@@ -1,4 +1,5 @@
 // An item's versions, and what changed from a picked one to the current draft.
+import { useTablePage } from "./table-page";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { type ItemVersion, call, sdk } from "@/lib/api";
@@ -23,13 +24,10 @@ export function HistoryView({ kind, id, head: custom }: { kind: Kind; id: string
   const go = useGo();
   const item = model.find(kind, id) as Record<string, unknown> | undefined;
   const [pick, setPick] = useState<number | null>(null);
-  const hist = useQuery({
-    queryKey: ["ws", ws, "history", kind, id],
-    queryFn: (): Promise<ItemVersion[]> =>
-      kind === "settings" ? call(sdk.settingsHistory({ path: { workspace: ws } })) : call(HISTORY[kind as ListKind]({ path: { workspace: ws, id } })),
-  });
+  const hist = useTablePage<ItemVersion[]>(["ws", ws, "history", kind, id], (query) =>
+    kind === "settings" ? sdk.settingsHistory({ path: { workspace: ws }, query }) : HISTORY[kind as ListKind]({ path: { workspace: ws, id }, query }));
   const list = hist.data ?? [];
-  const index = pick ?? Math.min(1, Math.max(list.length - 1, 0));
+  const index = pick != null && pick >= hist.offset && pick < hist.offset + list.length ? pick - hist.offset : Math.min(1, Math.max(list.length - 1, 0));
   const chosen = list[index];
   const old = useQuery({
     queryKey: ["ws", ws, "version", kind, id, chosen?.version, chosen?.file],
@@ -48,21 +46,22 @@ export function HistoryView({ kind, id, head: custom }: { kind: Kind; id: string
     return <Page>{head}{notFound ? <Note>Nothing saved yet.</Note> : <ErrorBanner error={hist.error} />}</Page>;
   }
   const live = releases.find((r) => r.current)?.files ?? {};
-  const label = (i: number) => `Version ${list.length - i}`;
-  const current = index === 0;
+  const label = (i: number) => `Version ${hist.total == null ? list[i]?.version : hist.total - hist.offset - i}`;
+  const current = hist.offset === 0 && index === 0;
   const o = old.data;
   return (
     <Page>
       {head}
+      {hist.controls}
       <div className="grid items-start gap-5 md:grid-cols-[280px_minmax(0,1fr)]">
         <table className="w-full border-collapse" aria-label="Versions">
           <tbody>
             {list.map((h, i) => (
-              <tr key={`${h.file}:${h.version}`} className={cn("cursor-pointer hover:bg-muted", i === index && "bg-muted")} onClick={() => setPick(i)}>
+              <tr key={`${h.file}:${h.version}`} className={cn("cursor-pointer hover:bg-muted", i === index && "bg-muted")} onClick={() => setPick(hist.offset + i)}>
                 <td className="border-b px-2 py-2 align-top">
                   <div className="flex flex-wrap items-center gap-2">
                     <b>{label(i)}</b>
-                    {i === 0 && <Tag>draft</Tag>}
+                    {hist.offset === 0 && i === 0 && <Tag>draft</Tag>}
                     {live[h.file] === h.version && <Tag tone="live">live</Tag>}
                     {h.deleted && <Tag tone="deleted">deleted</Tag>}
                   </div>

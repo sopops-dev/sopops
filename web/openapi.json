@@ -23,6 +23,48 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -135,6 +177,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -402,6 +486,48 @@
             "schema": {
               "type": "integer",
               "title": "Number"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -1704,17 +1830,71 @@
         ],
         "summary": "List Members",
         "operationId": "list_members",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/MemberOut"
                   },
-                  "type": "array",
                   "title": "Response List Members"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1729,14 +1909,14 @@
         "description": "Add people by email, as admins or members (owners can add owners). Someone with an account joins now; anyone\nelse gets an invite, whose link comes back to send them, and joins when they sign in with that email, any way.\nWhere a provider owns the team, it sends its own invite emails.",
         "operationId": "add_members",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AddPeopleIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1744,10 +1924,10 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PersonAdded"
                   },
-                  "type": "array",
                   "title": "Response Add Members"
                 }
               }
@@ -1904,16 +2084,60 @@
         "summary": "List Invites",
         "description": "Invites not yet used, withdrawn or expired. Where a provider owns the team, its invites, whose `id` is\nthe address they were sent to.",
         "operationId": "list_invites",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/InviteOut"
                   },
-                  "type": "array",
                   "title": "Response List Invites"
                 }
               }
@@ -1921,6 +2145,16 @@
           },
           "502": {
             "description": "The provider that owns the team wouldn't say."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       },
@@ -1932,14 +2166,14 @@
         "description": "Invite someone by email: the link comes back for you to send them (sopops sends no email). It works for 7\ndays, once, and replaces their open invite. Where a provider owns the team, the provider emails its own invite\nand `link` is empty.",
         "operationId": "create_invite",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/InviteIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -2221,17 +2455,71 @@
         "summary": "List Workspaces",
         "description": "The workspaces of the org you're working in (every workspace, with sign-in off).",
         "operationId": "list_workspaces",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/WorkspaceOut"
                   },
-                  "type": "array",
                   "title": "Response List Workspaces"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2268,6 +2556,48 @@
               "title": "Content"
             },
             "description": "Include each file's content, e.g. to export to git."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -2490,6 +2820,48 @@
               "type": "string",
               "title": "Path"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -2589,6 +2961,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -2919,6 +3333,48 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -3056,6 +3512,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -3386,6 +3884,48 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -3523,6 +4063,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -3853,6 +4435,48 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -3990,6 +4614,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -4319,6 +4985,48 @@
             "schema": {
               "type": "string",
               "title": "Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -4875,6 +5583,48 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -5079,6 +5829,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -5298,6 +6090,48 @@
                 }
               ],
               "title": "Release"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -5626,6 +6460,18 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
             "name": "agent",
             "in": "query",
             "required": false,
@@ -5940,6 +6786,26 @@
               "title": "Cursor"
             },
             "description": "`next_cursor` from the previous page."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of a numbered page, instead of a cursor.",
+              "title": "Offset"
+            },
+            "description": "Start of a numbered page, instead of a cursor."
           },
           {
             "name": "limit",
@@ -7346,6 +8212,48 @@
               "title": "Imports"
             },
             "description": "Include onboarding tokens made by imports."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -7505,6 +8413,64 @@
             }
           },
           {
+            "name": "visible_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Page individual rule and failure-mode rows together.",
+              "default": false,
+              "title": "Visible Rows"
+            },
+            "description": "Page individual rule and failure-mode rows together."
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "real",
+                    "acceptable",
+                    "sop_wrong",
+                    "checker_wrong"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "any",
+                    "has",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
             "name": "procedure",
             "in": "query",
             "required": false,
@@ -7534,6 +8500,48 @@
                 }
               ],
               "title": "Rule"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           },
           {
@@ -7705,6 +8713,74 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "summary_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Summary Only"
+            }
+          },
+          {
+            "name": "procedure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Procedure"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -8366,6 +9442,92 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "procedure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Procedure"
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "real",
+                    "acceptable",
+                    "sop_wrong",
+                    "checker_wrong"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "any",
+                    "has",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "name": "regressed_first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Prioritize regressions before sorting by session count.",
+              "default": false,
+              "title": "Regressed First"
+            },
+            "description": "Prioritize regressions before sorting by session count."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -8654,6 +9816,16 @@
             }
           },
           {
+            "name": "include_choices",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Choices"
+            }
+          },
+          {
             "name": "agent",
             "in": "query",
             "required": false,
@@ -8772,6 +9944,48 @@
               "type": "string",
               "default": "value",
               "title": "Sort"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -9085,22 +10299,67 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "generating",
-                    "proposed",
-                    "applied",
-                    "dismissed",
-                    "pr_open",
-                    "merged",
-                    "failed"
-                  ],
-                  "type": "string"
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "generating",
+                      "proposed",
+                      "applied",
+                      "dismissed",
+                      "pr_open",
+                      "merged",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
                 },
                 {
                   "type": "null"
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -11244,6 +12503,48 @@
               "title": "Workspace"
             },
             "description": "The team, whose own models apply over the deployment's."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -11582,6 +12883,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -12488,6 +13831,48 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -12543,6 +13928,48 @@
             "schema": {
               "type": "integer",
               "title": "Installation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -12869,16 +14296,60 @@
         "summary": "List Support Teams",
         "description": "The teams you can start a support session against: each one's id, name, workspaces, and whether it allows\nsupport sessions at all. Staff only \u2014 anyone else gets the same 404 as the feature being off.",
         "operationId": "list_support_teams",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/SupportTeamOut"
                   },
-                  "type": "array",
                   "title": "Response List Support Teams"
                 }
               }
@@ -12886,6 +14357,16 @@
           },
           "404": {
             "description": "Support sessions aren't set up on this sopops (SOPOPS_SUPPORT_EMAILS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -12898,6 +14379,50 @@
         "summary": "Get Org Support",
         "description": "Who from support has opened a session on your team's workspace, when, how long for and how much they\ndid; and whether support access is allowed at all.",
         "operationId": "get_org_support",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -12911,6 +14436,16 @@
           },
           "404": {
             "description": "Support sessions aren't set up on this sopops (SOPOPS_SUPPORT_EMAILS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       },
@@ -12922,14 +14457,14 @@
         "description": "Allow or refuse support sessions against your team. Off, nobody from support can start one; a session\nalready running still ends at its own time. Owners and admins.",
         "operationId": "set_org_support",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/OrgSupportIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -13074,6 +14609,58 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "open_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Open Only"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -13477,6 +15064,48 @@
               "type": "integer",
               "default": 0,
               "title": "After"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -20047,6 +21676,22 @@
       },
       "IgnoredPatternsResponse": {
         "properties": {
+          "pattern_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pattern Ids",
+            "description": "Ignored IDs when summary metadata is requested."
+          },
+          "procedures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Procedures",
+            "description": "Procedures with ignored patterns when summary metadata is requested."
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/IgnoredPatternOut"
@@ -20058,6 +21703,8 @@
         },
         "type": "object",
         "required": [
+          "pattern_ids",
+          "procedures",
           "items"
         ],
         "title": "IgnoredPatternsResponse"
@@ -24010,6 +25657,39 @@
       },
       "PatternsResponse": {
         "properties": {
+          "page_pattern_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Pattern Ids",
+            "description": "The visible rows when paging rules and failure modes together."
+          },
+          "total_patterns": {
+            "type": "integer",
+            "title": "Total Patterns"
+          },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Themes"
+          },
+          "procedures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Procedures"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/RulePatternOut"
@@ -24033,6 +25713,10 @@
         },
         "type": "object",
         "required": [
+          "page_pattern_ids",
+          "total_patterns",
+          "themes",
+          "procedures",
           "items",
           "clustered_at"
         ],
@@ -31949,6 +33633,64 @@
         ],
         "title": "SplitRow"
       },
+      "SpotCheckChoice": {
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "procedure_id": {
+            "type": "string",
+            "title": "Procedure Id"
+          },
+          "procedure_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procedure Name"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "step",
+              "option",
+              "never",
+              "warning"
+            ],
+            "title": "Kind"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "procedure_id",
+          "procedure_name",
+          "rule_id",
+          "kind",
+          "index"
+        ],
+        "title": "SpotCheckChoice"
+      },
       "SpotCheckDrawIn": {
         "properties": {
           "size": {
@@ -32221,6 +33963,14 @@
       },
       "SpotCheckResponse": {
         "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/SpotCheckChoice"
+            },
+            "type": "array",
+            "title": "Choices",
+            "description": "Distinct batch filter options when requested."
+          },
           "batch_id": {
             "anyOf": [
               {
@@ -32280,6 +34030,7 @@
         },
         "type": "object",
         "required": [
+          "choices",
           "batch_id",
           "drawn_at",
           "size",
@@ -33179,6 +34930,10 @@
       },
       "SuggestionsResponse": {
         "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/SuggestionSummary"
@@ -33189,6 +34944,7 @@
         },
         "type": "object",
         "required": [
+          "total",
           "items"
         ],
         "title": "SuggestionsResponse"
