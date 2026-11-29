@@ -2,9 +2,18 @@
 
 Every sopops endpoint, grouped by what you're trying to do. Paths start with `/v1`, and `{ws}` is a workspace id (each team has one).
 
+The examples use two variables:
+
+| Variable | What | Hosted | Self-hosted |
+|---|---|---|---|
+| `SOPOPS_URL` | The workspace's API URL, as Settings → Access → Tokens prints it and the SDKs read it. Calls under `/v1/workspaces/{ws}` start here. | `https://sopops.dev/api/v1/workspaces/<id>` | `http://127.0.0.1:8484/v1/workspaces/<id>` |
+| `SOPOPS_API` | The server's API root, for calls outside a workspace (`/v1/auth`, `/v1/org`, `/v1/orgs`, `/v1/workspaces`, `/v1/validate`, `/v1/render`, `/v1/lint`, `/v1/migrate`, `/v1/onboarding`, `/v1/github`). | `https://sopops.dev/api` | `http://127.0.0.1:8484` |
+
+So `GET /v1/workspaces/{ws}/agents/{agent}` is:
+
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/agents/copper-wok-harbor"
+  "$SOPOPS_URL/agents/copper-wok-harbor"
 ```
 
 | Where | What |

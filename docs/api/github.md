@@ -31,7 +31,7 @@ A workspace's repository is the sop project at `path` on `base_branch`. It signs
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/repo" \
+  "$SOPOPS_URL/repo" \
   -d '{"owner": "acme", "repo": "voice-agents", "token": "github_pat_...", "base_branch": "main", "path": "sops"}'
 ```
 
@@ -106,7 +106,7 @@ Repository events go to the sessions stream (`/v1/workspaces/{ws}/sessions/strea
 | `POST /v1/github/webhook` | GitHub's webhooks. |
 
 ```sh
-curl -s "$SOPOPS_URL/v1/github/app"
+curl -s "$SOPOPS_API/v1/github/app"
 ```
 
 ```json

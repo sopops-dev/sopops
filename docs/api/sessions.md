@@ -16,7 +16,7 @@ Ingest needs a token with the `ingest` scope ([Tokens](teams-and-access.md#token
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/sessions" \
+  "$SOPOPS_URL/sessions" \
   -d @session.json
 ```
 
@@ -112,15 +112,15 @@ A sender can also stream a session as it happens, then close it. Nothing is chec
 
 ```sh
 curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/sessions/open" \
+  "$SOPOPS_URL/sessions/open" \
   -d '{"platform": "livekit", "external_id": "AJ_tp_8f2k1", "agent": "copper-wok-harbor", "release": 4}'
 
 curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/sessions/livekit/AJ_tp_8f2k1/events" \
+  "$SOPOPS_URL/sessions/livekit/AJ_tp_8f2k1/events" \
   -d '{"events": [{"seq": 0, "type": "turn", "turn": {"role": "agent", "text": "Pickup or delivery?", "offset_s": 0.8}}]}'
 
 curl -s -X POST -H "Content-Type: application/json" -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/sessions/livekit/AJ_tp_8f2k1/close" \
+  "$SOPOPS_URL/sessions/livekit/AJ_tp_8f2k1/close" \
   -d '{"ended_at": "2026-10-15T23:04:40Z"}'
 ```
 
@@ -170,7 +170,7 @@ Each call is converted with the same code as the webhook that would have sent it
 | `GET /v1/workspaces/{ws}/capture/{platform}/backfill` | The latest run, or null. |
 
 ```sh
-curl -s "$SOPOPS_URL/v1/workspaces/harbor-qa/capture/elevenlabs/backfill/preview?days=7"
+curl -s "$SOPOPS_URL/capture/elevenlabs/backfill/preview?days=7"
 ```
 
 ```json
