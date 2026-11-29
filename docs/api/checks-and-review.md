@@ -174,7 +174,7 @@ Reclustering keeps ids stable:
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/patterns?window=30d&procedure=allergen-check"
+  "$SOPOPS_URL/patterns?window=30d&procedure=allergen-check"
 ```
 
 ```json
@@ -233,7 +233,7 @@ A reviewer gives a pattern (a rule pattern or one of its sub-patterns) a **verdi
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/patterns/66567e7e-443b-4d60-9958-fc0eccc6b419/verdict" \
+  "$SOPOPS_URL/patterns/66567e7e-443b-4d60-9958-fc0eccc6b419/verdict" \
   -d '{"verdict": "real", "note": "Times come from the tool, not the agent.", "reviewer": "Ada", "suggest": true}'
 ```
 
@@ -529,7 +529,7 @@ An unmatched new rule is new, and an unmatched old one is removed. A wording tha
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/rules/4bc8da680fd7/lineage"
+  "$SOPOPS_URL/rules/4bc8da680fd7/lineage"
 ```
 
 ```json

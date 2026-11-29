@@ -57,7 +57,7 @@ A new workspace goes into the org you're working in.
 | `POST /v1/auth/sign-up` | `{name?, email, password, team}` → `{...session, next}`. Works only with `SOPOPS_OPEN_SIGNUP` on (else `404`). It makes the account and a new team it owns, with its one workspace, and works in it. `409` for an email that has an account (sign in instead), for one an open invite or a team's email domains are waiting for, and on a fresh install (use `first-account`). It counts against the password rate limits (`429`). Where sign-up happens at a provider's page instead (sopops.dev), the `404` detail gives that page's URL: a person signs up in a browser, then makes an API token in Settings › Access. |
 
 ```sh
-curl -s "$SOPOPS_URL/v1/auth/session"
+curl -s "$SOPOPS_API/v1/auth/session"
 ```
 
 ```json
@@ -98,7 +98,7 @@ A response that made an account (`/v1/auth/sign-up`, `/v1/auth/password/first-ac
 
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
-  "$SOPOPS_URL/v1/auth/invites/lookup" -d '{"token": "..."}'
+  "$SOPOPS_API/v1/auth/invites/lookup" -d '{"token": "..."}'
 ```
 
 ```json
@@ -138,7 +138,7 @@ curl -s -X POST -H "Content-Type: application/json" \
 ```sh
 curl -s -X POST -H "Content-Type: application/json" -H "X-CSRF-Token: $CSRF" \
   --cookie "sopops_session=$SESSION" \
-  "$SOPOPS_URL/v1/org/members" -d '{"emails": ["ada@example.com"], "role": "member"}'
+  "$SOPOPS_API/v1/org/members" -d '{"emails": ["ada@example.com"], "role": "member"}'
 ```
 
 ```json
@@ -189,7 +189,7 @@ There's one kind of workspace token, with scopes. Tokens are stored as a sha256 
 
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/tokens" \
+  "$SOPOPS_URL/tokens" \
   -d '{"name": "LiveKit agents", "scopes": ["ingest", "runtime"], "expires_in_days": 90}'
 ```
 
@@ -229,7 +229,7 @@ Keys are tried before they're saved, encrypted with `SOPOPS_SECRET_KEY` (`503` w
 | `DELETE /v1/workspaces/{ws}/ai/{what}` | Back to the default: `typesafe`, `provider` (its key, base URL and the models) or `models`. |
 
 ```sh
-curl -s "$SOPOPS_URL/v1/workspaces/harbor-qa/ai"
+curl -s "$SOPOPS_URL/ai"
 ```
 
 ```json

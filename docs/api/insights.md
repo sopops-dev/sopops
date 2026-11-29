@@ -40,7 +40,7 @@ All take the window filters plus `agent`, `procedure`, `release` (repeatable), `
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/insights/overview?window=30d"
+  "$SOPOPS_URL/insights/overview?window=30d"
 ```
 
 ```json
@@ -116,7 +116,7 @@ Every model call sopops makes is recorded in `model_calls`: the model, the input
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/usage?window=30d"
+  "$SOPOPS_URL/usage?window=30d"
 ```
 
 ```json

@@ -27,7 +27,7 @@ Edit what agents are told: agents, shared instructions, procedures, groups and s
 ```sh
 curl -s -X PUT -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/config/procedures/allergen-check" \
+  "$SOPOPS_URL/config/procedures/allergen-check" \
   -d '{
     "name": "Allergen check",
     "goal": "The caller knows whether their order suits their allergy, from the allergen list.",
@@ -94,7 +94,7 @@ Paths under `build/` in uploads are ignored. A path that is absolute, uses `\` o
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/files" \
+  "$SOPOPS_URL/files" \
   -d '{"changes": {"instructions/closing.md": "Thank the caller by name.\n"}, "author": "Ada"}'
 ```
 
@@ -117,7 +117,7 @@ Nothing is stored.
 | `POST /v1/migrate` | `{files}`: a folder in an older sop format (v0.0.8, or with `locked`), converted with `sop migrate`. Returns `{migrated, plan, files}`. |
 
 ```sh
-curl -s -X POST -H "Content-Type: application/json" "$SOPOPS_URL/v1/validate" \
+curl -s -X POST -H "Content-Type: application/json" "$SOPOPS_API/v1/validate" \
   -d '{"files": {"sop.yaml": "version: 1\n", "agents/a.yaml": "livekit: a\nblocks:\n  - nope\n"}}'
 ```
 
