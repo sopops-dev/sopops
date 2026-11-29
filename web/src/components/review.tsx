@@ -38,11 +38,12 @@ import { useWs, wsHref } from "@/lib/workspace";
 import { Banner, ErrorBanner, Note, PageTitle, RuleText, Sub, Tag } from "./bits";
 import { author } from "./form";
 import { HrefLink } from "./href-link";
-import { Hint, Skel, TipBody } from "./insights/kit";
+import { Hint, TipBody } from "./insights/kit";
 import { Page } from "./item-shell";
 import { AskThenWrite, ConflictTag, IgnoreButton, ReviewStateChip, RewordedNote, RuleTag, SuggestionState, SuggestionStatusTag, VerdictChip, ago, useIgnore, usePatternIndex } from "./review-bits";
 import { FixTimeline, StateList } from "./review-states";
 import { FilterSelect } from "./sessions";
+import { Skeleton } from "./ui/skeleton";
 import { Button } from "./ui/button";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Textarea } from "./ui/textarea";
@@ -393,6 +394,9 @@ function PatternFacts({
 
 type Decision = { verdict: Verdict; note: string; phase: "waiting" | "sending" | "sent" | "error"; suggestion?: SuggestionSummary | null; error?: unknown };
 
+const expandedReviewFrame = "bg-card border-foreground rounded-lg border p-4";
+const compactReviewFrame = "bg-card grid w-full grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border px-4 py-2.5 sm:grid-cols-[0.5rem_minmax(0,1fr)_auto_auto]";
+
 /** The pattern you're on in the queue: what happened, the labelled facts and the two questions. The others are a row. */
 function ReviewCard({
   item,
@@ -404,6 +408,7 @@ function ReviewCard({
   onReopen,
   noteRef,
   keysRef,
+  measureExpanded,
 }: {
   item: ReviewItem;
   focused: boolean;
@@ -414,6 +419,7 @@ function ReviewCard({
   onReopen: () => void;
   noteRef: React.RefObject<HTMLTextAreaElement | null>;
   keysRef: React.RefObject<((key: string) => boolean) | null>;
+  measureExpanded: React.RefCallback<HTMLElement>;
 }) {
   const { ws, cfg } = useWs();
   const proc = item.procedure_name ?? cfg.procedures.find((p) => p.id === item.procedure_id)?.name ?? item.procedure_id;
@@ -458,7 +464,7 @@ function ReviewCard({
         data-card={item.pattern_id}
         onClick={onFocus}
         onFocus={onFocus}
-        className="bg-card hover:border-input grid w-full grid-cols-[0.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border px-4 py-2.5 text-left sm:grid-cols-[0.5rem_minmax(0,1fr)_auto_auto]"
+        className={cn(compactReviewFrame, "hover:border-input text-left")}
       >
         <span aria-hidden className={cn("size-2 rounded-full", item.review_state === "regressed" ? "bg-err" : "bg-warn")} />
         <span className="min-w-0 truncate font-medium">{item.name}</span>
@@ -467,7 +473,7 @@ function ReviewCard({
       </button>
     );
   return (
-    <article data-card={item.pattern_id} tabIndex={-1} onFocus={onFocus} aria-label={item.name} className="bg-card border-foreground grid scroll-mt-20 gap-4 rounded-lg border px-4 py-4 outline-none">
+    <article ref={measureExpanded} data-card={item.pattern_id} tabIndex={-1} onFocus={onFocus} aria-label={item.name} className={cn(expandedReviewFrame, "grid scroll-mt-20 gap-4 outline-none")}>
       {item.review_state === "regressed" && (
         <div className="bg-err-soft text-err flex items-start gap-2 rounded-md px-2 py-2 text-sm font-medium" role="note">
           <RotateCcw className="mt-0.5 size-3.5 shrink-0" />
@@ -511,11 +517,58 @@ function ReviewCard({
 const UNDO_MS = 6000;
 export const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "combobox");
 
-function ReviewQueue({ items, loading, error, onRetry }: { items: ReviewItem[]; loading: boolean; error: unknown; onRetry: () => void }) {
+function ReviewQueueSkeleton({ pageSize, expandedHeight }: { pageSize: number; expandedHeight?: number }) {
+  return (
+    <div role="status" aria-label="Loading patterns" aria-busy="true" className="grid gap-3">
+      <div aria-hidden="true" className={cn(expandedReviewFrame, "flex flex-col gap-4")} style={{ minHeight: expandedHeight ?? "29rem" }}>
+        <div className="grid gap-2">
+          <div className="flex items-center justify-between gap-3"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-4 w-20" /></div>
+          <Skeleton className="h-3 w-1/3" />
+        </div>
+        <div className="grid gap-x-5 gap-y-3 sm:grid-cols-[4.25rem_minmax(0,1fr)]">
+          <Skeleton className="h-3 w-14" /><Skeleton className="h-4 w-2/5" />
+          <Skeleton className="h-3 w-12" />
+          <div className="grid gap-2 border-l-2 pl-2"><Skeleton className="h-3" /><Skeleton className="h-3" /><Skeleton className="h-3 w-3/4" /></div>
+          <Skeleton className="h-3 w-12" />
+          <div className="grid gap-2 rounded-md border p-2"><Skeleton className="h-3 w-3/5" /><Skeleton className="h-3" /><Skeleton className="h-3 w-4/5" /></div>
+        </div>
+        <div className="mt-auto grid gap-2 border-t pt-3">
+          <Skeleton className="h-3 w-24" />
+          <div className="flex gap-2"><Skeleton className="h-7 w-16" /><Skeleton className="h-7 w-28" /><Skeleton className="h-7 w-32" /></div>
+          <Skeleton className="h-3 w-40" />
+        </div>
+      </div>
+      {Array.from({ length: pageSize - 1 }, (_, i) => (
+        <div key={i} aria-hidden="true" className={compactReviewFrame}>
+          <Skeleton className="size-2 rounded-full" />
+          <div className="flex h-[1lh] items-center"><Skeleton className="h-3 w-3/5" /></div>
+          <Skeleton className="hidden h-3 w-24 sm:block" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ReviewQueue({ items, loading, pageSize, pageKey, error, onRetry }: { items: ReviewItem[]; loading: boolean; pageSize: number; pageKey: string; error: unknown; onRetry: () => void }) {
   const { ws } = useWs();
   const qc = useQueryClient();
   const [decided, setDecided] = useState<Record<string, Decision>>({});
   const [focus, setFocus] = useState(0);
+  const [focusPage, setFocusPage] = useState(pageKey);
+  if (focusPage !== pageKey) {
+    setFocusPage(pageKey);
+    setFocus(0);
+  }
+  const expandedHeight = useRef<number | undefined>(undefined);
+  const measureExpanded = useCallback((card: HTMLElement | null) => {
+    if (!card) return;
+    const measure = () => { expandedHeight.current = card.offsetHeight; };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
   const timers = useRef<Record<string, number>>({});
   const pending = useRef<Record<string, Decision>>({});
   const noteRefs = useRef<Record<string, React.RefObject<HTMLTextAreaElement | null>>>({});
@@ -609,19 +662,7 @@ function ReviewQueue({ items, loading, error, onRetry }: { items: ReviewItem[]; 
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (loading)
-    return (
-      <div className="grid gap-3" aria-busy>
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="bg-card grid gap-2 rounded-lg border p-4">
-            <Skel className="h-4 w-1/3" />
-            <Skel className="h-5 w-2/3" />
-            <Skel className="h-12" />
-            <Skel className="h-8 w-1/2" />
-          </div>
-        ))}
-      </div>
-    );
+  if (loading) return <ReviewQueueSkeleton pageSize={pageSize} expandedHeight={expandedHeight.current} />;
   if (error)
     return (
       <Banner tone="err">
@@ -653,6 +694,7 @@ function ReviewQueue({ items, loading, error, onRetry }: { items: ReviewItem[]; 
           onReopen={() => reopen(it.pattern_id)}
           noteRef={noteRef(it.pattern_id)}
           keysRef={keysRef(it.pattern_id)}
+          measureExpanded={measureExpanded}
         />
       ))}
     </div>
@@ -838,7 +880,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
         )}
       </div>
       {tab === "review" ? (
-        <ReviewQueue items={queue} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
+        <ReviewQueue items={queue} loading={reviewRes.isPending} pageSize={reviewRes.pageSize} pageKey={scope} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       ) : tab === "all" ? (
         <AllPatterns items={all.data?.items} loading={all.isPending} error={all.error} onRetry={() => void all.refetch()} search={{ ...search, verdict: verdictFilter }} procName={procName} />
       ) : tab === "ignored" || !stateTab ? (
@@ -878,7 +920,7 @@ function AllPatterns({
     return (
       <div className="bg-card grid gap-2 rounded-lg border p-4" aria-busy>
         {[0, 1, 2, 3, 4].map((i) => (
-          <Skel key={i} className="h-6" />
+          <Skeleton key={i} className="h-6" />
         ))}
       </div>
     );
@@ -968,7 +1010,7 @@ function IgnoredList({
     return (
       <div className="bg-card grid gap-2 rounded-lg border p-4" aria-busy>
         {[0, 1, 2].map((i) => (
-          <Skel key={i} className="h-6" />
+          <Skeleton key={i} className="h-6" />
         ))}
       </div>
     );
@@ -1072,9 +1114,9 @@ export function PatternView({ id }: { id: string }) {
   if (res.isPending)
     return (
       <Page wide>
-        <Skel className="mb-2 h-4 w-40" />
-        <Skel className="mb-4 h-7 w-96 max-w-full" />
-        <Skel className="h-40" />
+        <Skeleton className="mb-2 h-4 w-40" />
+        <Skeleton className="mb-4 h-7 w-96 max-w-full" />
+        <Skeleton className="h-40" />
       </Page>
     );
   if (res.isError || !d)
