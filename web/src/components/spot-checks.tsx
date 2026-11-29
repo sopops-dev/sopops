@@ -509,10 +509,10 @@ export function SpotChecks() {
           {more ? "Fewer filters" : "More filters"}
         </Button>
       </div>
-      {showBatch && res.controls}
       {showBatch && batch}
-      {showMarked && marked.data?.items.length ? marked.controls : null}
+      {showBatch && res.controls}
       {showMarked && <MarkedRows items={markedShown} loading={marked.isPending} error={marked.error} onRetry={() => void marked.refetch()} alone={!showBatch} />}
+      {showMarked && marked.data?.items.length ? marked.controls : null}
     </div>
   );
 }

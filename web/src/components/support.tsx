@@ -245,7 +245,6 @@ export function SupportPanel({ auth }: { auth: AuthState }) {
         </div>
       </Panel>
       <Panel>
-        {support.controls}
         {sessions.length === 0 ? (
           <p className="text-muted-foreground text-sm">None yet.</p>
         ) : (
@@ -279,6 +278,7 @@ export function SupportPanel({ auth }: { auth: AuthState }) {
             </table>
           </div>
         )}
+        {support.controls}
       </Panel>
     </>
   );

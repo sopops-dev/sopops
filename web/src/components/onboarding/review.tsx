@@ -172,7 +172,6 @@ function ProgressLog({ id, live }: { id: string; live: boolean }) {
   const rows: EventOut[] = events.data ?? [];
   return (
     <Panel title="Progress">
-      {events.controls}
       {rows.length ? (
         <ol className="grid max-h-64 gap-1 overflow-auto text-sm" aria-live="polite">
           {rows.map((e) => (
@@ -188,6 +187,7 @@ function ProgressLog({ id, live }: { id: string; live: boolean }) {
       ) : (
         <Note>Nothing yet.</Note>
       )}
+      {events.controls}
     </Panel>
   );
 }

@@ -329,7 +329,6 @@ export function PushResultsPanel({ number, live }: { number: number; live: boole
         </span>
       }
     >
-      {pushes.controls}
       <table className="w-full border-collapse">
         <tbody>
           {pushes.data.map((p) => (
@@ -360,6 +359,7 @@ export function PushResultsPanel({ number, live }: { number: number; live: boole
           ))}
         </tbody>
       </table>
+      {pushes.controls}
       {!live && <Note>Only the live release is pushed. Make this release live to push it again.</Note>}
     </Panel>
   );

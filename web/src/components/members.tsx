@@ -107,7 +107,6 @@ function People({ auth, manager, elsewhere }: { auth: AuthState; manager: boolea
         </span>
       }
     >
-      {list.controls}
       {list.isError && <ErrorBanner error={list.error} lead="The members didn't load:" />}
       <ul className="divide-y">
         {(list.data ?? []).map((m) => (
@@ -153,6 +152,7 @@ function People({ auth, manager, elsewhere }: { auth: AuthState; manager: boolea
           </li>
         ))}
       </ul>
+      {list.controls}
       {reset && (
         <Banner tone="ok" className="mt-3">
           <LinkBox
@@ -481,7 +481,6 @@ function Pending({ elsewhere }: { elsewhere: boolean }) {
         </span>
       }
     >
-      {list.controls}
       {list.isError && <ErrorBanner error={list.error} lead="The invites didn't load:" />}
       {invites.length === 0 ? (
         <p className="text-muted-foreground text-sm">
@@ -514,6 +513,7 @@ function Pending({ elsewhere }: { elsewhere: boolean }) {
           </table>
         </div>
       )}
+      {list.controls}
       {fresh && (
         <Banner tone="ok" className="mt-3">
           <LinkBox email={fresh.email} link={fresh.link} />

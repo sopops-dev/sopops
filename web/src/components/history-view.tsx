@@ -52,29 +52,31 @@ export function HistoryView({ kind, id, head: custom }: { kind: Kind; id: string
   return (
     <Page>
       {head}
-      {hist.controls}
       <div className="grid items-start gap-5 md:grid-cols-[280px_minmax(0,1fr)]">
-        <table className="w-full border-collapse" aria-label="Versions">
-          <tbody>
-            {list.map((h, i) => (
-              <tr key={`${h.file}:${h.version}`} className={cn("cursor-pointer hover:bg-muted", i === index && "bg-muted")} onClick={() => setPick(hist.offset + i)}>
-                <td className="border-b px-2 py-2 align-top">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <b>{label(i)}</b>
-                    {hist.offset === 0 && i === 0 && <Tag>draft</Tag>}
-                    {live[h.file] === h.version && <Tag tone="live">live</Tag>}
-                    {h.deleted && <Tag tone="deleted">deleted</Tag>}
-                  </div>
-                  <Note>
-                    {when(h.created_at)}
-                    {h.author ? `, ${h.author}` : ""}
-                  </Note>
-                  {h.note && <div className="text-muted-foreground text-sm">{h.note}</div>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="min-w-0">
+          <table className="w-full border-collapse" aria-label="Versions">
+            <tbody>
+              {list.map((h, i) => (
+                <tr key={`${h.file}:${h.version}`} className={cn("cursor-pointer hover:bg-muted", i === index && "bg-muted")} onClick={() => setPick(hist.offset + i)}>
+                  <td className="border-b px-2 py-2 align-top">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <b>{label(i)}</b>
+                      {hist.offset === 0 && i === 0 && <Tag>draft</Tag>}
+                      {live[h.file] === h.version && <Tag tone="live">live</Tag>}
+                      {h.deleted && <Tag tone="deleted">deleted</Tag>}
+                    </div>
+                    <Note>
+                      {when(h.created_at)}
+                      {h.author ? `, ${h.author}` : ""}
+                    </Note>
+                    {h.note && <div className="text-muted-foreground text-sm">{h.note}</div>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {hist.controls}
+        </div>
         <div className="min-w-0">
           {current ? (
             <>

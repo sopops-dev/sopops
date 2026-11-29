@@ -836,7 +836,6 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
           </Hint>
         )}
       </div>
-      {tab === "all" ? all.controls : tab === "ignored" ? ignoredPage.controls : reviewRes.controls}
       {tab === "review" ? (
         <ReviewQueue items={queue} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       ) : tab === "all" ? (
@@ -852,6 +851,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
       ) : (
         <StateList tab={stateTab} items={(reviewRes.data?.items ?? []).filter(inScope)} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       )}
+      {tab === "all" ? all.controls : tab === "ignored" ? ignoredPage.controls : reviewRes.controls}
     </Page>
   );
 }

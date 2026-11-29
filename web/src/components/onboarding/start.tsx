@@ -95,7 +95,6 @@ export function ImportStart() {
       <Sub>
         Bring in the prompts your agents use today. sopops finds reusable instructions and workflows, while preserving what each prompt says. Nothing changes until you review it.
       </Sub>
-      {imports.controls}
       {open.length > 0 && (
         <Panel title="Pick up an import you started">
           <ul className="grid gap-1">
@@ -111,6 +110,7 @@ export function ImportStart() {
           </ul>
         </Panel>
       )}
+      {imports.controls}
       <Step
         n={1}
         title="Where should the instructions live?"
