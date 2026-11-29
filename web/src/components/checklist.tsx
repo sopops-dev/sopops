@@ -25,7 +25,7 @@ function useItems(): Item[] | null {
   const connected = useCallsConnected(ws);
   const session = useFirstSession(ws);
   const manager = auth?.org?.role === "owner" || auth?.org?.role === "admin";
-  const members = useQuery({ queryKey: ["org", "members"], queryFn: () => call(sdk.listMembers()), enabled: Boolean(auth?.required && auth.org) });
+  const members = useQuery({ queryKey: ["org", "members", "first-two"], queryFn: () => call(sdk.listMembers({ query: { limit: 2 } })), enabled: Boolean(auth?.required && auth.org) });
   const link = useQuery({ queryKey: ["org", "join-link"], queryFn: () => call(sdk.getJoinLink()), enabled: Boolean(auth?.required && manager) });
   if (session === undefined) return null;
   const names = listNames(plats.shown.map(platformName));

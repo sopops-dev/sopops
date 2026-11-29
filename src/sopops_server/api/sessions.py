@@ -6,7 +6,7 @@ import asyncio
 import json
 from datetime import datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -110,6 +110,7 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
 
     @r.get("/v1/workspaces/{workspace}/sessions", response_model=SessionPage, dependencies=OPEN, tags=["sessions"])
     def list_sessions(
+        response: Response,
         workspace: str,
         agent: str | None = Query(None, description="sop agent id, or the agent as sent."),
         channel: Channel | None = None,
@@ -119,6 +120,7 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         since: datetime | None = Query(None, description="Started at or after."),
         until: datetime | None = Query(None, description="Started before."),
         cursor: str | None = Query(None, description="`next_cursor` from the previous page."),
+        offset: int | None = Query(None, ge=0, le=2_147_483_647, description="Start of a numbered page, instead of a cursor."),
         limit: int = Query(50, ge=1, le=200),
         release: int | None = Query(None, description="The release the session ran."),
         procedure: str | None = Query(None, description="Sessions the router considered this procedure for; each item then carries `procedure_check`."),
@@ -134,10 +136,18 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         tag: list[str] | None = Query(None, description="With this tag (as the session came in, or as edited since). Repeat for sessions with every one."),
     ) -> dict:
         """Sessions, newest first by start time. The drill-down filters are what Insights links to."""
-        return store.sessions.list(
-            workspace, agent=agent, channel=channel, status=status, result=result, platform=platform, since=since, until=until, cursor=cursor, limit=limit,
+        if offset is not None and cursor:
+            raise HTTPException(422, "Choose a cursor or an offset.")
+        out = store.sessions.list(
+            workspace, agent=agent, channel=channel, status=status, result=result, platform=platform, since=since, until=until, cursor=cursor, offset=offset, limit=limit,
             release=release, procedure=procedure, procedure_result=procedure_result, rule=rule, rule_status=rule_status, pattern=pattern, theme=theme, finding=finding, eligible=eligible, suppressed=suppressed, tag=tag,
         )
+
+        if offset is not None:
+            response.headers["X-Total-Count"] = str(out.pop("total"))
+            if out["next_cursor"]:
+                response.headers["X-Next-Offset"] = str(offset + limit)
+        return out
 
     @r.get(
         "/v1/workspaces/{workspace}/sessions/stream",

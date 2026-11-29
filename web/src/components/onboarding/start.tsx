@@ -1,5 +1,6 @@
 // Import agents, one question at a time: where the instructions should live, where they are now, then the one action
 // for that route. Each answer narrows what comes next, so a route the earlier answers rule out is never offered.
+import { useTablePage } from "../table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Upload, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -75,8 +76,8 @@ export function ImportStart() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [where, setWhere] = useState<Where | null>(null);
   const [source, setSource] = useState<Source | null>(null);
-  const imports = useQuery(iq.list(ws));
-  const open = (imports.data ?? []).filter((i) => !["applied", "discarded"].includes(i.status));
+  const imports = useTablePage(iq.list(ws).queryKey, (page) => sdk.listImports({ path: { workspace: ws }, query: { ...page, open_only: true } }));
+  const open = imports.data ?? [];
   const routes = where ? sources(plats, where) : [];
   const chosen = routes.find((r) => r.value === source) ?? null;
   const pickWhere = (v: Where) => {
@@ -94,6 +95,7 @@ export function ImportStart() {
       <Sub>
         Bring in the prompts your agents use today. sopops finds reusable instructions and workflows, while preserving what each prompt says. Nothing changes until you review it.
       </Sub>
+      {imports.controls}
       {open.length > 0 && (
         <Panel title="Pick up an import you started">
           <ul className="grid gap-1">

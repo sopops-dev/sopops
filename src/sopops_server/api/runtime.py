@@ -46,6 +46,7 @@ from ..schemas.runtime import (
     ServedOut,
 )
 from ..store import Store
+from .pagination import PageRequest
 from .capture import vapi_message
 
 WS = "/v1/workspaces/{workspace}"
@@ -61,7 +62,7 @@ def register(app: FastAPI, store: Store) -> Runtime:
 
     # Browsers calling sopops directly (the TypeScript client's ElevenLabs adapter in a web app) need CORS.
     if origins := [o.strip() for o in os.environ.get("SOPOPS_CORS_ORIGINS", "").split(",") if o.strip()]:
-        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"], expose_headers=["X-Next-Offset", "X-Total-Count"])
 
     @app.exception_handler(BadRequest)
     def _bad_request(_, exc: BadRequest) -> JSONResponse:
@@ -74,9 +75,9 @@ def register(app: FastAPI, store: Store) -> Runtime:
     # delivery mode
 
     @r.get(f"{WS}/runtime/delivery", response_model=list[AgentDeliveryOut], tags=["runtime"])
-    def list_delivery(workspace: str) -> list[dict]:
+    def list_delivery(page: PageRequest, workspace: str) -> list[dict]:
         """Every agent at head, with how it gets its instructions (its platform's mode): `pull`, `push` or `both`."""
-        return runtime.deliveries(workspace)
+        return page.slice(runtime.deliveries(workspace))
 
     # before `runtime/platforms/{platform}/{kind}`, which would take `delivery` for a kind and refuse it
     @r.put(f"{WS}/runtime/platforms/{{platform}}/delivery", response_model=DeliveryIn, tags=["runtime"])
@@ -87,9 +88,9 @@ def register(app: FastAPI, store: Store) -> Runtime:
     # platform credentials: write-only
 
     @r.get(f"{WS}/runtime/platforms", response_model=list[PlatformCredentials], tags=["runtime"])
-    def list_platforms(workspace: str) -> list[dict]:
+    def list_platforms(page: PageRequest, workspace: str) -> list[dict]:
         """Which platform API keys and webhook secrets are stored. Never the values."""
-        return runtime.credentials(workspace)
+        return page.slice(runtime.credentials(workspace))
 
     @r.put(f"{WS}/runtime/platforms/{{platform}}/{{kind}}", response_model=SecretSaved, tags=["runtime"])
     def set_platform_secret(workspace: str, platform: PushPlatform, kind: SecretKind, req: SecretIn) -> dict:
@@ -110,10 +111,10 @@ def register(app: FastAPI, store: Store) -> Runtime:
     # push results
 
     @r.get(f"{WS}/releases/{{number}}/pushes", response_model=list[PushResultOut], tags=["runtime"])
-    def list_pushes(workspace: str, number: int) -> list[dict]:
+    def list_pushes(page: PageRequest, workspace: str, number: int) -> list[dict]:
         """Each push-mode agent's latest push of this release: `ok`, `unchanged` (already live there) or `error`."""
         store.get_release(workspace, number)  # 404 if it doesn't exist
-        return runtime.push_results(workspace, number)
+        return page.slice(runtime.push_results(workspace, number))
 
     @r.post(f"{WS}/releases/{{number}}/pushes/retry", response_model=list[PushResultOut], tags=["runtime"])
     def retry_pushes(workspace: str, number: int, req: RetryIn | None = None) -> list[dict]:

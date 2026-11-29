@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import event as sa_event
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, and_, or_, select, text
+from sqlmodel import Session, and_, func, or_, select, text
 
 from . import configs, lineage, tags
 from .auth import actor
@@ -319,6 +319,7 @@ class Sessions:
         since: datetime | None = None,
         until: datetime | None = None,
         cursor: str | None = None,
+        offset: int | None = None,
         limit: int = 50,
         release: int | None = None,
         procedure: str | None = None,
@@ -392,9 +393,9 @@ class Sessions:
         if cursor:
             at, id = _decode_cursor(cursor)
             q = q.where(or_(S.started_at < at, and_(S.started_at == at, S.id < id)))
-        q = q.order_by(S.started_at.desc(), S.id.desc()).limit(limit + 1)
         with self._db() as db:
-            rows = list(db.exec(q))
+            total = db.exec(q.with_only_columns(func.count(S.id))).one() if offset is not None else None
+            rows = list(db.exec(q.order_by(S.started_at.desc(), S.id.desc()).offset(offset).limit(limit + 1)))
             more = len(rows) > limit
             rows = rows[:limit]
             tagged = tags.for_sessions(db, [r.id for r in rows])
@@ -411,7 +412,7 @@ class Sessions:
                     if pc is not None:
                         it["procedure_check"] = {"procedure_id": procedure, "result": pc.result, "goal_reached": pc.goal_reached,
                                                  "rules": sorted(dots.get(it["id"], []), key=lambda d: (order.get(d["kind"], 3), d["index"]))}
-        return {"items": items, "next_cursor": _encode_cursor(rows[-1]) if more else None}
+        return {**({"total": total} if total is not None else {}), "items": items, "next_cursor": _encode_cursor(rows[-1]) if more else None}
 
     # --- internals -------------------------------------------------------------
 

@@ -54,6 +54,7 @@ from ..schemas.onboarding import (
 )
 from ..store import Store
 from ..tokens import Forbidden, Unauthorized
+from .pagination import PageRequest
 from .repo import GITHUB
 
 # --- routes --------------------------------------------------------------------------------
@@ -94,8 +95,8 @@ def router(store: Store, onboarding: Onboarding) -> APIRouter:
             raise HTTPException(400, str(e)) from None
 
     @r.get(base, response_model=list[ImportOut])
-    def list_imports(workspace: str) -> list[dict]:
-        return onboarding.list(workspace)
+    def list_imports(page: PageRequest, workspace: str, open_only: bool = False) -> list[dict]:
+        return page.finish(onboarding.list(workspace, limit=page.lookahead or 50, total=page.total, offset=page.offset, open_only=open_only))
 
     @r.post(base, response_model=ImportOut, status_code=201, responses={400: {"description": "No instructions, or a platform error."}, 503: {"description": "No model configured."}})
     def create_import(workspace: str, req: CreateImport) -> dict:
@@ -165,9 +166,9 @@ def router(store: Store, onboarding: Onboarding) -> APIRouter:
         return onboarding.get(workspace, id)
 
     @r.get(f"{base}/{{id}}/events", response_model=list[EventOut])
-    def import_events(workspace: str, id: str, after: int = 0) -> list[dict]:
+    def import_events(page: PageRequest, workspace: str, id: str, after: int = 0) -> list[dict]:
         """Progress messages after event `after`, oldest first."""
-        return onboarding.events(workspace, id, after)
+        return page.finish(onboarding.events(workspace, id, after, limit=page.lookahead, total=page.total, offset=page.offset))
 
     @r.get(f"{base}/{{id}}/stream", responses={200: {"content": {"text/event-stream": {}}, "description": "`progress` events, then `status` whenever it changes."}})
     def import_stream(workspace: str, id: str, after: int = 0) -> StreamingResponse:

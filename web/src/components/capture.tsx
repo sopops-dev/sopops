@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Plus, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { type CaptureOut, call, sdk } from "@/lib/api";
+import { type CaptureOut, allRows, call, sdk } from "@/lib/api";
 import { when } from "@/lib/kinds";
 import { useWs } from "@/lib/workspace";
 import { Banner, ConfirmButton, ErrorBanner, Note } from "./bits";
@@ -230,7 +230,7 @@ export function LiveKitCapture() {
 function AgentMap() {
   const { ws, q, refresh } = useCapture();
   const lk = q.data?.livekit;
-  const agents = useQuery({ queryKey: ["ws", ws, "runtime", "delivery"], queryFn: () => call(sdk.listDelivery({ path: { workspace: ws } })) });
+  const agents = useQuery({ queryKey: ["ws", ws, "runtime", "delivery"], queryFn: () => allRows((query) => sdk.listDelivery({ path: { workspace: ws }, query })) });
   const [rows, setRows] = useState<{ name: string; agent: string }[]>([]);
   const [fallback, setFallback] = useState("");
   const [busy, setBusy] = useState(false);

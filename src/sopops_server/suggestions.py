@@ -33,7 +33,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from . import forms, github, lineage, merge
 from .ai import spend
@@ -219,13 +219,20 @@ class Suggestions:
             self._save(s, pr_checked_at=now)
         return state
 
-    def list(self, ws: str, status: str | None = None) -> list[dict[str, Any]]:
+    def count(self, ws: str, status: str | list[str] | None) -> int:
+        q = select(func.count(Suggestion.id)).where(Suggestion.workspace_id == ws)
+        if status:
+            q = q.where(Suggestion.status.in_([status] if isinstance(status, str) else status))
+        with self._db() as db:
+            return db.exec(q).one()
+
+    def list(self, ws: str, status: str | list[str] | None = None, *, limit: int | None = None, offset: int = 0) -> list[dict[str, Any]]:
         """Newest first."""
         with self._db() as db:
             q = select(Suggestion, Pattern.name).join(Pattern, Pattern.id == Suggestion.pattern_id, isouter=True).where(Suggestion.workspace_id == ws)
             if status:
-                q = q.where(Suggestion.status == status)
-            items = [suggestion_summary(s, name, release_with(db, ws, s)) for s, name in db.exec(q.order_by(Suggestion.created_at.desc()))]
+                q = q.where(Suggestion.status.in_([status] if isinstance(status, str) else status))
+            items = [suggestion_summary(s, name, release_with(db, ws, s)) for s, name in db.exec(q.order_by(Suggestion.created_at.desc(), Suggestion.id).offset(offset).limit(limit))]
         return self.annotate(ws, items)
 
     # --- writes --------------------------------------------------------------------------------------------------

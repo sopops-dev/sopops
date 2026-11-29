@@ -5,6 +5,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Loader2, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { sdk } from "@/lib/api";
+import { useTablePage } from "./table-page";
 import { ruleName } from "@/lib/insights";
 import { plural, when } from "@/lib/kinds";
 import { KIND_STATUSES, RULE_STATUS, STATUS_HELP, type ReviewItem, type RuleStatus, type SpotCheckItem, type SpotCheckResponse, review, rq, statusPhrase } from "@/lib/review";
@@ -284,14 +286,19 @@ function SpotRow({ item, pending, onFocus, onChange }: { item: SpotCheckItem; pe
   );
 }
 
-const day = (iso: string) => iso.slice(0, 10);
 
 export function SpotChecks() {
   const { ws } = useWs();
   const qc = useQueryClient();
-  const res = useQuery(rq.spotChecks(ws));
-  const marked = useQuery(rq.review(ws, ["closed"]));
+  const choices = useQuery(rq.spotChecks(ws));
+
   const [filters, setFilters] = useState<Filters>({ sort: "value" });
+  const { source, since, until, ...criteria } = filters;
+  const res = useTablePage(["ws", ws, "spot-checks", choices.data?.batch_id, filters], (page) =>
+    sdk.spotChecks({ path: { workspace: ws }, query: { ...page, ...criteria, since: since && since + "T00:00:00Z", until: until && until + "T23:59:59.999999Z" } }),
+    choices.isFetched && source !== "marked");
+  const marked = useTablePage(["ws", ws, "review", "marked", filters.procedure], (page) =>
+    sdk.reviewQueue({ path: { workspace: ws }, query: { ...page, verdict: "checker_wrong", state: ["closed"], procedure: filters.procedure } }), source !== "batch");
   const [more, setMore] = useState(false);
   const [pending, setPending] = useState<Pending>({});
   const [changing, setChanging] = useState<Set<string>>(new Set());
@@ -300,7 +307,7 @@ export function SpotChecks() {
   const keysRef = useRef<((key: string) => boolean) | null>(null);
   const d = res.data;
 
-  const all = useMemo(() => d?.items ?? [], [d]);
+  const all = useMemo(() => choices.data?.choices ?? [], [choices.data]);
   const opts = useMemo(() => {
     const uniq = (xs: [string, string][]) => [...new Map(xs).entries()].sort((a, b) => a[1].localeCompare(b[1]));
     return {
@@ -309,15 +316,7 @@ export function SpotChecks() {
       rules: uniq(all.filter((i) => !filters.procedure || i.procedure_id === filters.procedure).map((i) => [i.rule_id, `${i.procedure_name ?? i.procedure_id}: ${ruleName(i.kind, i.index)}`])),
     };
   }, [all, marked.data, filters.procedure]);
-  const shown = all.filter(
-    (i) =>
-      (!filters.agent || i.agent_id === filters.agent) &&
-      (!filters.procedure || i.procedure_id === filters.procedure) &&
-      (!filters.rule || i.rule_id === filters.rule) &&
-      (!filters.why || i.why.includes(filters.why)) &&
-      (!filters.since || day(i.started_at) >= filters.since) &&
-      (!filters.until || day(i.started_at) <= filters.until),
-  );
+  const shown = useMemo(() => d?.items ?? [], [d]);
   // group by call: calls with rules left first, each in the order of its first item (by value or newest)
   const calls = useMemo(() => {
     const sorted = [...shown].sort((a, b) => (filters.sort === "newest" ? b.started_at.localeCompare(a.started_at) : b.weight - a.weight || b.started_at.localeCompare(a.started_at)));
@@ -338,7 +337,7 @@ export function SpotChecks() {
       setFocus(next?.spot_check_id ?? null);
       try {
         await review.label(ws, item.session_id, item.procedure_id, item.rule_id, { status, note: note || null, reviewer: author(), source: "spot_check" });
-        await qc.fetchQuery({ ...rq.spotChecks(ws), staleTime: 0 });
+        await qc.invalidateQueries({ queryKey: rq.spotChecks(ws).queryKey });
         setPending(({ [k]: _, ...rest }) => rest);
         setChanging((c) => (c.delete(k), new Set(c)));
         void qc.invalidateQueries({ queryKey: ["ws", ws, "session", item.session_id] });
@@ -352,8 +351,8 @@ export function SpotChecks() {
   const draw = async (n: number) => {
     setDrawing(true);
     try {
-      const fresh = await review.drawSpotChecks(ws, n);
-      qc.setQueryData(rq.spotChecks(ws).queryKey, fresh);
+      await review.drawSpotChecks(ws, n);
+      await qc.invalidateQueries({ queryKey: rq.spotChecks(ws).queryKey });
       setFocus(null);
       setFilters({ sort: filters.sort });
     } finally {
@@ -510,7 +509,9 @@ export function SpotChecks() {
           {more ? "Fewer filters" : "More filters"}
         </Button>
       </div>
+      {showBatch && res.controls}
       {showBatch && batch}
+      {showMarked && marked.data?.items.length ? marked.controls : null}
       {showMarked && <MarkedRows items={markedShown} loading={marked.isPending} error={marked.error} onRetry={() => void marked.refetch()} alone={!showBatch} />}
     </div>
   );

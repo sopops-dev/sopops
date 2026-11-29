@@ -255,6 +255,10 @@ def test_list_filters_and_cursor(client, token):
         page = client.get(f"{WS}/sessions", params={"limit": 3, "cursor": page["next_cursor"]}).json()
         seen += [s["external_id"] for s in page["items"]]
     assert seen == ids()
+    numbered = client.get(f"{WS}/sessions", params={"channel": "voice", "offset": 2, "limit": 2})
+    assert numbered.headers["X-Total-Count"] == "6"
+    assert numbered.headers["X-Next-Offset"] == "4"
+    assert [row["external_id"] for row in numbered.json()["items"]] == ids(channel="voice")[2:4]
     assert client.get(f"{WS}/sessions", params={"cursor": "garbage"}).status_code == 400
     assert client.get(f"{WS}/sessions/nope").status_code == 404
 

@@ -2,6 +2,7 @@
 // hands as a member of their team. Three pieces live here. The band every page wears while a session is running
 // (SupportBanner), the page staff start one from (StartSupportSession, /support), and what the customer sees of it in
 // Settings (SupportPanel).
+import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LifeBuoy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -119,7 +120,7 @@ export function SupportMenuLink() {
 export function StartSupportSession() {
   const state = useQuery(supportQ.state());
   const staff = Boolean(state.data?.staff) && !state.data?.running;
-  const teams = useQuery(supportQ.teams(staff));
+  const teams = useTablePage(supportQ.teams(staff).queryKey, (query) => sdk.listSupportTeams({ query }), staff);
   const [target, setTarget] = useState("");
   const [minutes, setMinutes] = useState(String(DEFAULT_MINUTES));
   const [busy, setBusy] = useState(false);
@@ -172,6 +173,7 @@ export function StartSupportSession() {
             ))}
           </SelectContent>
         </Select>
+        {teams.controls}
         {teams.isError && <ErrorBanner error={teams.error} lead="Teams didn't load:" />}
       </div>
       <div className="grid gap-1">
@@ -206,7 +208,7 @@ export function SupportPanel({ auth }: { auth: AuthState }) {
   const qc = useQueryClient();
   const role = auth.org?.role;
   const manager = role === "owner" || role === "admin";
-  const support = useQuery(supportQ.org());
+  const support = useTablePage(supportQ.org().queryKey, (query) => sdk.getOrgSupport({ query }));
   const [busy, setBusy] = useState(false);
 
   if (missing(support.error)) return <Banner tone="info">Support sessions aren't set up on this sopops.</Banner>;
@@ -243,6 +245,7 @@ export function SupportPanel({ auth }: { auth: AuthState }) {
         </div>
       </Panel>
       <Panel>
+        {support.controls}
         {sessions.length === 0 ? (
           <p className="text-muted-foreground text-sm">None yet.</p>
         ) : (

@@ -95,6 +95,7 @@ class SuggestionDetail(SuggestionSummary):
 
 
 class SuggestionsResponse(BaseModel):
+    total: int
     items: list[SuggestionSummary]
 
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from ..ai.keys import KeyRejected
 from ..schemas import AISettingsOut, CostEstimate, ModelChoices, ModelsIn, ProviderIn, ResetWhat, TypeSafeKeyIn
 from ..store import Store
+from .pagination import PageRequest
 
 WS = "/v1/workspaces/{workspace}/ai"
 REJECTED = {422: {"description": "The key or model didn't work; the detail says why."}}
@@ -40,9 +41,10 @@ def router(store: Store) -> APIRouter:
         return checked(keys.set_provider, workspace, req.provider, req.key, req.api_base)
 
     @r.get(f"{WS}/models", response_model=ModelChoices, responses=REJECTED)
-    def list_ai_models(workspace: str) -> dict:
+    def list_ai_models(page: PageRequest, workspace: str) -> dict:
         """The models the team's provider key can use, with the recommended pair."""
-        return checked(keys.models, workspace)
+        result = checked(keys.models, workspace)
+        return {**result, "models": page.slice(result["models"])}
 
     @r.put(f"{WS}/models", response_model=AISettingsOut, responses=REJECTED)
     def set_ai_models(workspace: str, req: ModelsIn) -> dict:

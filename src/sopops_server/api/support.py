@@ -30,6 +30,7 @@ from ..errors import Conflict
 from ..schemas.support import OrgSupportIn, OrgSupportOut, SupportStarted, SupportStartIn, SupportState, SupportTeamOut
 from ..store import Store
 from ..tokens import Forbidden, Unauthorized
+from .pagination import PageRequest
 
 log = logging.getLogger("sopops.support")
 
@@ -97,22 +98,22 @@ def router(store: Store) -> APIRouter:
         return support.state(login(request))
 
     @r.get("/v1/support/teams", response_model=list[SupportTeamOut], responses=MISSING)
-    def list_support_teams(request: Request) -> list[dict]:
+    def list_support_teams(page: PageRequest, request: Request) -> list[dict]:
         """The teams you can start a support session against: each one's id, name, workspaces, and whether it allows
         support sessions at all. Staff only — anyone else gets the same 404 as the feature being off."""
         here()
         cur = login(request)
         if not support.is_staff(cur.user):
             raise off()  # the same answer as the feature being off: no hint that there's a staff list to get onto
-        return support.teams()
+        return page.finish(support.teams(limit=page.lookahead, total=page.total, offset=page.offset))
 
     @r.get("/v1/org/support", response_model=OrgSupportOut, responses=MISSING)
-    def get_org_support(request: Request) -> dict:
+    def get_org_support(page: PageRequest, request: Request) -> dict:
         """Who from support has opened a session on your team's workspace, when, how long for and how much they
         did; and whether support access is allowed at all."""
         here()
         _, org_id = org_of(request)
-        return {"support_access": support.access(org_id), "sessions": support.sessions(org_id)}
+        return {"support_access": support.access(org_id), "sessions": page.finish(support.sessions(org_id, limit=page.lookahead, total=page.total, offset=page.offset))}
 
     @r.patch("/v1/org/support", response_model=OrgSupportOut, responses=MISSING)
     def set_org_support(req: OrgSupportIn, request: Request) -> dict:

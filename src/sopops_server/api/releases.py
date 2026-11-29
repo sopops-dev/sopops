@@ -18,6 +18,7 @@ from ..schemas import (
 from ..sop import without_build
 from ..store import Store
 from .deps import INVALID, OPEN
+from .pagination import PageRequest
 from .runtime import push_on_release
 from .serving import released
 
@@ -40,8 +41,8 @@ def router(store: Store, runtime: Runtime) -> APIRouter:
         return {"release": release, "created": created}
 
     @r.get("/v1/workspaces/{workspace}/releases", response_model=list[ReleaseSummary], dependencies=OPEN, tags=["releases"])
-    def list_releases(workspace: str) -> list[dict]:
-        return store.releases(workspace)
+    def list_releases(page: PageRequest, workspace: str) -> list[dict]:
+        return page.finish(store.releases(workspace, total=page.total, offset=page.offset, limit=page.lookahead))
 
     @r.get("/v1/workspaces/{workspace}/releases/{number}", response_model=ReleaseDetail, dependencies=OPEN, tags=["releases"])
     def get_release(workspace: str, number: int) -> dict:
