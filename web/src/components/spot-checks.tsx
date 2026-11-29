@@ -181,7 +181,7 @@ function SpotPicker({
           ref={noteRef}
           autoFocus={noting}
           className="min-h-12 text-sm"
-          placeholder="Why? (optional; kept with your answer and the training data)"
+          placeholder="Optional reason (saved with your answer and the training data)"
           aria-label="Note for the answer"
           value={note}
           onChange={(e) => setNote(e.target.value)}

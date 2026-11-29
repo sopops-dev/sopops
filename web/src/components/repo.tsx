@@ -268,7 +268,7 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
         <Field
           id="repo-app-path"
           label="Folder"
-          hint={requireProject ? "The sop project (with sop.yaml); empty for the root" : "Where the sop project is, or will go; empty for the root"}
+          hint={requireProject ? "Folder containing sop.yaml. Leave blank for the repository root." : "Folder for the sop project. Leave blank for the repository root."}
         >
           <Input id="repo-app-path" className="h-9" value={path} onChange={(e) => setPath(e.target.value)} />
         </Field>
@@ -337,7 +337,7 @@ function TokenForm({ current, onDone, onCancel, requireProject = true }: FormPro
         <Field
           id="repo-path"
           label="Folder"
-          hint={requireProject ? "The sop project (with sop.yaml); empty for the root" : "Where the sop project is, or will go; empty for the root"}
+          hint={requireProject ? "Folder containing sop.yaml. Leave blank for the repository root." : "Folder for the sop project. Leave blank for the repository root."}
           error={fields.path}
         >
           {input("path")}
@@ -533,7 +533,7 @@ export function RepoCard() {
                 {r.webhook_at ? " GitHub sends changes here as they happen." : " Checked for changes every minute while this page is open."}
               </>
             ) : (
-              "Not synced yet. Sync now brings the folder into drafts; after that, changes on GitHub come in by themselves."
+              "Choose Sync now to import the folder into drafts. Future changes on GitHub sync automatically."
             )}
           </Note>
           {r.sync_error && (
