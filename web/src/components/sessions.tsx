@@ -385,14 +385,14 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
                   {s.release_id != null ? `, release #${s.release_id}` : ""}
                 </span>
               </SheetDescription>
-              <h3 className="mb-2 text-sm font-semibold">Procedures</h3>
-              <ChecksPanel sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
-              <h3 className="mt-4 mb-1 text-sm font-semibold">Transcript</h3>
+              <h3 className="mb-1 text-sm font-semibold">Transcript</h3>
               <ol>
                 {s.turns.map((t, i) => (
                   <Turn key={i} index={i} turn={t} marks={marks.get(i)} activeKey={activeKey} onSelect={(k) => select(k)} />
                 ))}
               </ol>
+              <h3 className="mt-4 mb-2 text-sm font-semibold">Procedures</h3>
+              <ChecksPanel key={s.id} initiallyCollapsed sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
             </>
           ) : null}
         </div>

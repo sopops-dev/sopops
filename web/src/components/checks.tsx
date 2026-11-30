@@ -198,9 +198,9 @@ function RuleRow({
   );
 }
 
-function ProcedureCard({ sessionId, check, activeKey, onSelect }: { sessionId: string; check: ProcedureCheckOut; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
+function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: { defaultOpen: boolean; sessionId: string; check: ProcedureCheckOut; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
   const checked = check.result != null;
-  const [open, setOpen] = useState(checked);
+  const [open, setOpen] = useState(defaultOpen);
   const state = !check.applicable ? "didn't apply" : check.excluded_reason ? "excluded" : checked ? null : "not checked yet";
   return (
     <section className="border-b py-2 last:border-b-0">
@@ -255,12 +255,12 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect }: { sessionId: s
   );
 }
 
-export function ChecksPanel({ sessionId, checks, activeKey, onSelect }: { sessionId: string; checks: ProcedureCheckOut[]; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
+export function ChecksPanel({ sessionId, checks, activeKey, onSelect, initiallyCollapsed = false }: { initiallyCollapsed?: boolean; sessionId: string; checks: ProcedureCheckOut[]; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
   if (!checks.length) return <Note>Not checked against any procedure yet.</Note>;
   return (
     <div>
       {checks.map((c) => (
-        <ProcedureCard key={c.procedure_id} sessionId={sessionId} check={c} activeKey={activeKey} onSelect={onSelect} />
+        <ProcedureCard defaultOpen={!initiallyCollapsed && c.result != null} key={c.procedure_id} sessionId={sessionId} check={c} activeKey={activeKey} onSelect={onSelect} />
       ))}
     </div>
   );
