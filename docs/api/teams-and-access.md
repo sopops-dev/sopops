@@ -176,9 +176,9 @@ There's one kind of workspace token, with scopes. Tokens are stored as a sha256 
 
 | Scope | What it allows | Made |
 |---|---|---|
-| `ingest` | `POST /v1/workspaces/{ws}/sessions`. | Settings → Tokens, or `POST /v1/workspaces/{ws}/tokens`. |
-| `runtime` | Fetching instructions (`/v1/workspaces/{ws}/agents/{agent}` and its `/prompt` and `/sops/{id}`), `POST /v1/workspaces/{ws}/runtime/served`, and the call-start webhooks as a bearer. | Settings → Tokens, or `POST /v1/workspaces/{ws}/tokens`. |
-| `config` | Reading and editing the forms (`/v1/workspaces/{ws}/config/*`): agents, shared instructions, procedures, groups and settings. Saves are drafts; it can't publish a release. For a coding agent that keeps SOPs up to date from a repo. | Settings → Tokens, or `POST /v1/workspaces/{ws}/tokens`. |
+| `ingest` | `POST /v1/workspaces/{ws}/sessions`. | Settings → Access, or `POST /v1/workspaces/{ws}/tokens`. |
+| `runtime` | Fetching instructions (`/v1/workspaces/{ws}/agents/{agent}` and its `/prompt` and `/sops/{id}`), `POST /v1/workspaces/{ws}/runtime/served`, and the call-start webhooks as a bearer. | Settings → Access, or `POST /v1/workspaces/{ws}/tokens`. |
+| `config` | Reading and editing the forms (`/v1/workspaces/{ws}/config/*`): agents, shared instructions, procedures, groups and settings. Saves are drafts; it can't publish a release. For a coding agent that keeps SOPs up to date from a repo. | Settings → Access, or `POST /v1/workspaces/{ws}/tokens`. |
 | `onboarding:write` | The coding agent's `/v1/onboarding/*` endpoints, for one import, for 2 hours. | By `POST /v1/workspaces/{ws}/imports/agent` only. |
 
 | Endpoint | What it does |

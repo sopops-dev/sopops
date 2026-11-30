@@ -54,7 +54,7 @@ await sopops.post_session({"platform": "api", "external_id": call_id, "agent": "
 | | |
 |---|---|
 | `SOPOPS_URL` | The workspace's API URL, e.g. `http://sopops.internal:8484/v1/workspaces/prod`. |
-| `SOPOPS_TOKEN` | A workspace token (sopops Settings → Tokens) with the scopes the agent needs: `runtime` to fetch instructions, `ingest` to send sessions. `SOPOPS_INGEST_TOKEN` is read too. A workspace without a runtime token serves instructions without one. |
+| `SOPOPS_TOKEN` | A workspace token (sopops Settings → Access) with the scopes the agent needs: `runtime` to fetch instructions, `ingest` to send sessions. `SOPOPS_INGEST_TOKEN` is read too. A workspace without a runtime token serves instructions without one. |
 | `SOPOPS_CACHE_DIR` | Where the last good instructions are kept, default `~/.cache/sopops`. Pass `cache=MemoryCache()`, or any object with `get` and `set`, to keep them elsewhere. |
 
 **Values only the call knows** (`{{placeholders}}` for the time, the caller, anything your code works out) are

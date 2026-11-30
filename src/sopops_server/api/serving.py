@@ -20,7 +20,7 @@ from .pagination import Page, PageRequest
 def router(store: Store, runtime: Runtime) -> APIRouter:
     r = APIRouter()
 
-    runtime_bearer = HTTPBearer(auto_error=False, description="A token with the runtime scope (Settings → Tokens), once the workspace has one.")
+    runtime_bearer = HTTPBearer(auto_error=False, description="A token with the runtime scope (Settings → Access), once the workspace has one.")
 
     def runtime_token(workspace: str, request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(runtime_bearer)) -> None:
         if access.signed_in(request) is None:  # someone signed in may look; agents send their runtime token

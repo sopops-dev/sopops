@@ -89,7 +89,7 @@ A push carries every agent's original text, so a large one takes a while; the cl
 ## Changing SOPs later
 
 Onboarding runs once. After it, the same MCP server keeps a workspace's SOPs up to date from the repo, with a
-workspace token that has the `config` scope (sopops Settings → Tokens) and `SOPOPS_WORKSPACE` set to the workspace id:
+workspace token that has the `config` scope (sopops Settings → Access) and `SOPOPS_WORKSPACE` set to the workspace id:
 
 1. `list_sops` for what exists now, then `get_sop_settings` when defaults or placeholders might matter.
 2. `get_sop(kind, id)` for the item you mean to change, then `save_sop(kind, id, fields)` with the whole item, not a

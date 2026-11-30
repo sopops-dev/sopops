@@ -53,7 +53,7 @@ http_headers = { "X-SopOps-Workspace" = "<workspace id>" }
 
 | Header | Required | What it is |
 |---|---|---|
-| `Authorization: Bearer <token>` | Yes | An onboarding token from the Import page, or a workspace token with the `config` scope (Settings → Tokens) to keep SOPs up to date later. Without it, `/mcp` answers `401`. |
+| `Authorization: Bearer <token>` | Yes | An onboarding token from the Import page, or a workspace token with the `config` scope (Settings → Access) to keep SOPs up to date later. Without it, `/mcp` answers `401`. |
 | `X-SopOps-Workspace` | With a `config` token | The workspace id, the `/w/<id>/` part of its URL. An onboarding token knows its own workspace. |
 | `X-ElevenLabs-Api-Key`, `X-Vapi-Api-Key` | No | Read-only platform keys, for `list_platform_agents` and `get_agent_prompt`. |
 

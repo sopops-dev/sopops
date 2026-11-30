@@ -58,7 +58,7 @@ def register(app: FastAPI, store: Store) -> Runtime:
     assistants = AssistantCache()
     app.state.runtime = runtime
     r = APIRouter()
-    bearer = HTTPBearer(auto_error=False, description="A token with the runtime scope (Settings → Tokens), once the workspace has one.")
+    bearer = HTTPBearer(auto_error=False, description="A token with the runtime scope (Settings → Access), once the workspace has one.")
 
     # Browsers calling sopops directly (the TypeScript client's ElevenLabs adapter in a web app) need CORS.
     if origins := [o.strip() for o in os.environ.get("SOPOPS_CORS_ORIGINS", "").split(",") if o.strip()]:

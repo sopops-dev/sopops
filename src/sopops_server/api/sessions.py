@@ -39,7 +39,7 @@ from .deps import OPEN
 def router(store: Store, jobs: Jobs) -> APIRouter:
     r = APIRouter()
 
-    bearer = HTTPBearer(auto_error=False, description="A token with the ingest scope (Settings → Tokens).")
+    bearer = HTTPBearer(auto_error=False, description="A token with the ingest scope (Settings → Access).")
 
     @r.post(
         "/v1/workspaces/{workspace}/sessions",

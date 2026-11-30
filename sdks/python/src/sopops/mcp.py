@@ -502,7 +502,7 @@ class _Gate:
             if (scope["path"].rstrip("/") or "/") == self.path and scope["method"] != "OPTIONS":
                 headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
                 if not bearer(headers.get("authorization")):
-                    detail = "Send your sopops token (Settings → Tokens, with the config scope, or an onboarding token) as `Authorization: Bearer <token>`."
+                    detail = "Send your sopops token (Settings → Access, with the config scope, or an onboarding token) as `Authorization: Bearer <token>`."
                     challenge = 'Bearer realm="sopops", error="invalid_request", error_description="a sopops token is required"'
                     return await _respond(send, 401, {"error": "unauthorized", "detail": detail}, [(b"www-authenticate", challenge.encode())])
         await self.app(scope, receive, send)

@@ -8,7 +8,7 @@ ESM with types, no runtime dependencies. It runs on Node 18+, in browsers and on
 npm install sopops        # pnpm add sopops, yarn add sopops, bun add sopops
 ```
 
-Set `SOPOPS_URL` to the workspace's API URL and `SOPOPS_TOKEN` to a token from Settings → Tokens.
+Set `SOPOPS_URL` to the workspace's API URL and `SOPOPS_TOKEN` to a token from Settings → Access.
 
 ## LiveKit
 

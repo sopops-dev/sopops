@@ -1,4 +1,4 @@
-// Settings → Tokens: workspace API tokens with scopes (ingest, runtime, config). Onboarding tokens come from Import agents.
+// Settings → Access: workspace API tokens with scopes (ingest, runtime, config). Onboarding tokens come from Import agents.
 import { useTablePage } from "./table-page";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound } from "lucide-react";

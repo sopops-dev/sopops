@@ -78,7 +78,7 @@ python3 -c 'import json,pathlib; r=pathlib.Path("sops"); print(json.dumps({"file
   | curl -fsS -X POST -H 'Content-Type: application/json' -d @- http://127.0.0.1:8484/v1/workspaces/prod/publish
 ```
 
-In sopops, make a token with the `runtime` and `ingest` scopes (Settings → Tokens). Then, in this folder:
+In sopops, make a token with the `runtime` and `ingest` scopes (Settings → Access). Then, in this folder:
 
 ```sh
 cp .env.example .env.local              # LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, SOPOPS_URL, SOPOPS_TOKEN

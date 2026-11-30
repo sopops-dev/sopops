@@ -46,7 +46,7 @@ Streaming sends sessions, so the token needs the `ingest` scope as well as `runt
 
 ## Run it
 
-Start sopops (the [Quickstart](../../README.md#quickstart)) with `SOPOPS_CORS_ORIGINS=http://localhost:5173`, so the page can call it. Publish the restaurant instructions into a workspace named `prod` (as in the [LiveKit example](../livekit-restaurant#run-it)), and make a token with the `runtime` scope (plus `ingest` to stream) in Settings → Tokens.
+Start sopops (the [Quickstart](../../README.md#quickstart)) with `SOPOPS_CORS_ORIGINS=http://localhost:5173`, so the page can call it. Publish the restaurant instructions into a workspace named `prod` (as in the [LiveKit example](../livekit-restaurant#run-it)), and make a token with the `runtime` scope (plus `ingest` to stream) in Settings → Access.
 
 In ElevenLabs, create an agent for Sakura Sushi and turn on the system prompt override. Its dashboard prompt doesn't matter: sopops replaces it on every call. Import that agent into sopops with an `elevenlabs: <agent id>` platform ref, then set `VITE_ELEVENLABS_AGENT` to the same id.
 

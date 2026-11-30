@@ -2,8 +2,8 @@
 
 | Scope | Lets the token | Made by |
 |---|---|---|
-| `ingest` | send sessions (`POST …/sessions`) | Settings → Tokens |
-| `runtime` | fetch prompts, report served calls, authenticate call-start webhooks | Settings → Tokens |
+| `ingest` | send sessions (`POST …/sessions`) | Settings → Access |
+| `runtime` | fetch prompts, report served calls, authenticate call-start webhooks | Settings → Access |
 | `onboarding:write` | push an import's proposal and progress (one import, 2 hours) | Import agents |
 
 Tokens are stored as a sha256 hash and shown once, when made. A revoked token is kept, with `revoked_at`, so the
@@ -185,7 +185,7 @@ def expiry(days: int | None) -> datetime | None:
 
 
 def _where(scope: str) -> str:
-    return "; create one in sopops on the Import agents page" if scope == ONBOARDING else "; create one in Settings → Tokens"
+    return "; create one in sopops on the Import agents page" if scope == ONBOARDING else "; create one in Settings → Access"
 
 
 def _hash(token: str) -> str:

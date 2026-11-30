@@ -210,7 +210,7 @@ class SopOps:
     """A sopops workspace.
 
     `url` is the workspace's API URL (`http://sopops.internal:8484/v1/workspaces/prod`), default `SOPOPS_URL`.
-    `token` is a workspace token (Settings → Tokens; scope `runtime` to fetch, `ingest` to send sessions), default
+    `token` is a workspace token (Settings → Access; scope `runtime` to fetch, `ingest` to send sessions), default
     `SOPOPS_TOKEN` (or `SOPOPS_INGEST_TOKEN`).
     `timeout` bounds the fetch at call start; on any failure the last good copy is used. `cache` is where that copy
     is kept (any `InstructionCache`, such as `MemoryCache()`); the default is a `FileCache` in `cache_dir`
