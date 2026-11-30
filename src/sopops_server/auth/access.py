@@ -129,7 +129,7 @@ ROUTES: dict[str, str] = {
         "set_post_call_secret", "delete_post_call_secret", "set_elevenlabs_live", "list_tokens", "create_token", "revoke_token", "list_patterns",
         "get_pattern", "list_ignored_patterns", "ignore_pattern", "restore_pattern", "recluster_patterns", "review_queue", "set_verdict", "override_finding", "label_rule", "spot_checks", "draw_spot_checks",
         "get_spot_check_settings", "set_spot_check_settings", "export_regression", "calibrate",
-        "list_suggestions", "get_suggestion", "suggest_edit", "apply_suggestion", "rewrite_suggestion", "dismiss_suggestion", "insights_overview",
+        "list_suggestions", "get_suggestion", "suggest_edit", "apply_suggestion", "rewrite_suggestion", "dismiss_suggestion", "insights_grading", "insights_overview",
         "insights_procedure", "insights_rule", "insights_compare", "insights_versions", "insights_report", "get_rule_lineage", "link_rule", "unlink_rule",
         "rebuild_lineage", "model_usage", "call_usage", "model_prices", "server_features", "list_notices", "list_settings_sections", "get_repo", "connect_repo", "inspect_repo_project", "disconnect_repo", "pull_repo",
         "sync_repo", "send_repo_drafts", "get_repo_conflict", "resolve_repo_conflict", "get_github_app", "github_install_url", "github_setup",

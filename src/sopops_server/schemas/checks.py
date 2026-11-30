@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field
 
+from .grading import Grade
 from .base import BaseModel
 
 # A procedure check's rolled-up result; a session's is the worst of its procedures' (see pipeline.rollup).
@@ -37,6 +38,7 @@ class RuleCorrectionOut(BaseModel):
 
 
 class RuleResultOut(BaseModel):
+    required: bool | None = None
     rule_id: str = Field(description="sop's stable rule id.")
     kind: RuleKind
     index: int = Field(description="1-based position within its kind; an option has its step's.")
@@ -57,6 +59,7 @@ class RuleResultOut(BaseModel):
 
 
 class ProcedureCheckOut(BaseModel):
+    grade: Grade | None = None
     procedure_id: str
     procedure_name: str | None
     procedure_version: int | None

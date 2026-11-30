@@ -28,7 +28,28 @@ class Thresholds(BaseModel):
     rising_min: int = Field(description="A rising pattern has at least this many findings, and twice the prior window's.")
 
 
+class CapFrequency(BaseModel):
+    procedure_id: str
+    rule_id: str
+    text: str
+    reason: str
+    calls: int
+
+
+class GradeSummary(BaseModel):
+    average: float | None
+    procedure_average: float | None
+    procedure_n: int
+    total: int
+    graded: int
+    pending: int
+    all_goals: int
+    capped: int
+    cap_reasons: list[CapFrequency]
+
+
 class TilesValues(BaseModel):
+    grading: GradeSummary | None = None
     sessions_checked: int = Field(description="Eligible sessions: checked (or incomplete) with a result.")
     followed: int = Field(description="Followed end to end: every procedure check in scope followed.")
     need_attention: int = Field(description="Some procedure check in scope deviated.")
@@ -60,6 +81,8 @@ class Tiles(BaseModel):
 
 
 class TrendBucket(BaseModel):
+    average_grade: float | None = None
+    graded_calls: int = 0
     start: datetime
     end: datetime = Field(description="The next bucket's start, or the window's end.")
     followed: int

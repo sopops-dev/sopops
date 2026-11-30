@@ -261,13 +261,16 @@ def members(p: Pattern):
     return Finding.pattern_id == p.id
 
 
-def refresh_findings(db: Session, ws: str, rules: Iterable[tuple[str, str]] = (), sessions: Iterable[str] = ()) -> int:
+def refresh_findings(db: Session, ws: str, rules: Iterable[tuple[str, str]] = (), sessions: Iterable[str] = (), *, sop=None) -> int:
     """`Verdicts.refresh` in the caller's transaction."""
     rules, sessions = set(rules), set(sessions)
     if not rules and not sessions:
         return 0
     conds = [Finding.session_id.in_(sessions)] if sessions else []
     conds += [and_(Finding.procedure_id == pid, lineage.in_lineage(Finding.rule_id, ws, pid, lineage.lineage_of(db, ws, pid, rid))) for pid, rid in rules]
+    matches = select(Finding.session_id).where(Finding.workspace_id == ws, or_(*conds))
+    lock = select(SessionRecord.id).where(SessionRecord.workspace_id == ws, or_(SessionRecord.id.in_(sessions), SessionRecord.id.in_(matches)))
+    db.exec(lock.order_by(SessionRecord.id).with_for_update()).all()
     findings = list(db.exec(select(Finding).where(Finding.workspace_id == ws, or_(*conds))))
     labels = _labels(db, ws, findings)
     touched: set[tuple[str, str]] = set()
@@ -279,6 +282,9 @@ def refresh_findings(db: Session, ws: str, rules: Iterable[tuple[str, str]] = ()
             touched.add((f.session_id, f.procedure_id))
     db.flush()
     _recompute(db, touched)
+    from .grading import refresh_grade
+    for sid in sorted(sessions | {sid for sid, _ in touched}):
+        refresh_grade(db, sid, sop)
     return len(touched)
 
 
@@ -305,13 +311,15 @@ class Verdicts:
             p = self._pattern(db, ws, pattern_id)
             v = Verdict(id=str(uuid.uuid4()), workspace_id=ws, pattern_id=p.id, verdict=verdict, note=note or None, reviewer=reviewer or None, created_at=_now())
             db.add(v)
-        self.refresh(ws, rules=[(p.procedure_id, p.rule_id)])
+            refresh_findings(db, ws, rules=[(p.procedure_id, p.rule_id)], sop=self.store.sop)
         return {**verdict_out(v), "suppressed_count": self.suppressed_count(ws, p)}
 
     def override(self, ws: str, finding_id: str, correct: bool, note: str | None = None, reviewer: str | None = None, status: str | None = None) -> dict[str, Any]:
         """`status`: what actually happened, one of the rule kind's statuses: a finding status when the finding is
         right, another one when it's wrong."""
         with self._db() as db, db.begin():
+            sid = select(Finding.session_id).where(Finding.id == finding_id, Finding.workspace_id == ws)
+            db.exec(select(SessionRecord.id).where(SessionRecord.id.in_(sid)).with_for_update()).first()
             f = db.get(Finding, finding_id)
             if f is None or f.workspace_id != ws:
                 raise NotFound(f"no finding '{finding_id}'")
@@ -327,7 +335,7 @@ class Verdicts:
             o = FindingOverride(id=str(uuid.uuid4()), workspace_id=ws, finding_id=f.id, session_id=f.session_id, procedure_id=f.procedure_id, rule_id=f.rule_id,
                                 correct=correct, status=status, note=note or None, reviewer=reviewer or None, created_at=_now())
             db.add(o)
-        self.refresh(ws, sessions=[f.session_id])
+            refresh_findings(db, ws, sessions=[f.session_id], sop=self.store.sop)
         with self._db() as db:
             now = db.get(Finding, f.id)
         return override_out(o, now.suppressed if now else None)
@@ -357,7 +365,7 @@ class Verdicts:
         if not rules and not sessions:
             return 0
         with self._db() as db, db.begin():
-            return refresh_findings(db, ws, rules, sessions)
+            return refresh_findings(db, ws, rules, sessions, sop=self.store.sop)
 
     # --- reads ---------------------------------------------------------------------------------------------------
 

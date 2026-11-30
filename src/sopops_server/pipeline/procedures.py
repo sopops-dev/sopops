@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 from sqlmodel import Session, select
 
 from ..orm import FileVersion, Release, Workspace
-from ..sop import Invalid, SopUnavailable
+from ..sop import Invalid, Sop, SopUnavailable
 
 if TYPE_CHECKING:
     from ..orm import SessionRecord
@@ -89,7 +89,7 @@ def candidates(store: Store, session: SessionRecord) -> Candidates:
         release = session.release_id or db.exec(select(Workspace.current_release).where(Workspace.workspace == session.workspace_id)).first()
         if release is None:
             return Candidates(None)
-        exported = _release_export(store, db, session.workspace_id, release)
+        exported = _release_export(store.sop, db, session.workspace_id, release)
     if exported is None:
         return Candidates(release)
     sops = {s["id"]: s for s in exported["export"].get("sops", [])}
@@ -109,7 +109,7 @@ def agent_variables(store: Store, ws: str, release: int, agent_id: str | None, k
     can't read (or no sop) gives none, and the placeholders show as they are."""
     try:
         with Session(store.engine) as db:
-            exported = _release_export(store, db, ws, release)
+            exported = _release_export(store.sop, db, ws, release)
     except (Invalid, SopUnavailable):
         return {}
     agent = _agent(exported, agent_id) if exported is not None else None
@@ -176,7 +176,7 @@ def _procedure(sop: dict[str, Any], versions: dict[str, int], release: int) -> P
     )
 
 
-def _release_export(store: Store, db: Session, ws: str, number: int) -> dict[str, Any] | None:
+def _release_export(sop: Sop, db: Session, ws: str, number: int) -> dict[str, Any] | None:
     """`sop export` of a release's files, cached for good (releases are immutable; the key has its creation time, so
     a database made again from scratch, as tests do, doesn't get another one's release)."""
     rel = db.get(Release, (ws, number))
@@ -192,9 +192,9 @@ def _release_export(store: Store, db: Session, ws: str, number: int) -> dict[str
         if content is not None:
             files[path] = content
     try:
-        export = store.sop.export(files)
+        export = sop.export(files)
     except Invalid:  # a release in an older sop format
-        export = store.sop.export(store.sop.migrate(files)["files"])
+        export = sop.export(sop.migrate(files)["files"])
     out = {"export": export, "versions": dict(rel.files)}
     with _lock:
         _cache[key] = out

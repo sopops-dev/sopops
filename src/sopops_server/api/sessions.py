@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
@@ -115,6 +116,10 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         agent: str | None = Query(None, description="sop agent id, or the agent as sent."),
         channel: Channel | None = None,
         status: SessionStatus | None = None,
+        grade: Literal["capped", "ungraded", "pending"] | None = None,
+        releases: list[int] | None = Query(None),
+        test: str | None = None,
+        through: datetime | None = None,
         result: CheckResultValue | None = Query(None, description="The session's worst procedure result."),
         platform: Platform | None = None,
         since: datetime | None = Query(None, description="Started at or after."),
@@ -139,7 +144,7 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         if offset is not None and cursor:
             raise HTTPException(422, "Choose a cursor or an offset.")
         out = store.sessions.list(
-            workspace, agent=agent, channel=channel, status=status, result=result, platform=platform, since=since, until=until, cursor=cursor, offset=offset, limit=limit,
+            workspace, grade=grade, through=through, releases=releases, test=test, agent=agent, channel=channel, status=status, result=result, platform=platform, since=since, until=until, cursor=cursor, offset=offset, limit=limit,
             release=release, procedure=procedure, procedure_result=procedure_result, rule=rule, rule_status=rule_status, pattern=pattern, theme=theme, finding=finding, eligible=eligible, suppressed=suppressed, tag=tag,
         )
 

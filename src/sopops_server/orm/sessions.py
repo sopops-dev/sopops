@@ -35,6 +35,7 @@ class SessionRecord(SQLModel, table=True):
         ForeignKeyConstraint(["workspace_id", "release_id"], ["releases.workspace", "releases.number"], name="fk_sessions_release"),
     )
 
+    grade: dict[str, Any] | None = Field(default=None, sa_column=Column(JSONDoc, nullable=True))
     id: str = Field(primary_key=True, max_length=36)
     workspace_id: str = Field(max_length=128)
     agent_id: str | None = Field(default=None, max_length=256, description="The sop agent, when the payload's agent could be matched.")

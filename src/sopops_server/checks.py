@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlmodel import Session, delete, select
 
+from .grading import refresh_grade
 from .labels import correction_out, latest_calls
 from .orm import Finding, Pattern, ProcedureCheck, RuleResult, SessionRecord
 from .pipeline.procedures import agent_variables, fill
@@ -57,6 +58,7 @@ class Checks:
         row.processed_at = row.updated_at = _now()
         db.add(row)
         db.flush()
+        refresh_grade(db, row.id, self.store.sop)
         self.sessions._emit(db, {"type": "updated", "workspace": row.workspace_id, "id": row.id, "status": status})
 
     # --- writes ------------------------------------------------------------------
@@ -111,7 +113,7 @@ class Checks:
                     reason = f"{reason} (Lenient: the goal was reached and this step isn't required, so it doesn't make the procedure deviated.)".strip()
                 rr = RuleResult(
                     id=str(uuid.uuid4()), workspace_id=row.workspace_id, session_id=row.id, procedure_id=p.id, rule_id=j.rule_id,
-                    kind=j.kind, index=j.index, option=rule.option, option_of=rule.of, rule_text=rule.text, rule_text_hash=rule.text_hash, status=j.status, evidence=j.evidence, reason=reason,
+                    required=j.required if p.has_options(j.rule_id) else rule.required, kind=j.kind, index=j.index, option=rule.option, option_of=rule.of, rule_text=rule.text, rule_text_hash=rule.text_hash, status=j.status, evidence=j.evidence, reason=reason,
                     decision_p=j.decision_p, decision_threshold=j.decision_threshold, decided_status=j.decided_status, reviewed=j.reviewed,
                 )
                 db.add(rr)
@@ -126,12 +128,15 @@ class Checks:
             if pc is None:
                 pc = ProcedureCheck(id=str(uuid.uuid4()), workspace_id=row.workspace_id, session_id=row.id, procedure_id=p.id, procedure_name=p.name,
                                     procedure_version=p.version, release_id=p.release, applicable=True, revision=ref.revision, checked_at=now)
+            pc.missing_rules = sorted({r.id for r in p.rules if r.kind != "warning"} - {j.rule_id for j in rules}) or None
             pc.order_matters = p.order_matters
             pc.result = pc.checked_result = roll.result  # suppressed findings are taken out after patterns (`sopops_server.verdicts`)
             pc.goal_reached, pc.goal_reason = goal_reached, goal_reason
             pc.steps_applicable, pc.steps_done, pc.nevers_violated = roll.steps_applicable, roll.steps_done, roll.nevers_violated
             pc.model, pc.prompt_version, pc.checked_at = model, prompt_version, now
             db.add(pc)
+            from .verdicts import refresh_findings
+            refresh_findings(db, row.workspace_id, sessions=[row.id], sop=self.store.sop)
             return True
 
     def finish(self, ref: SessionRef, keep_incomplete: bool) -> tuple[str, str | None] | None:
@@ -184,9 +189,9 @@ class Checks:
                 "release_id": c.release_id, "order_matters": c.order_matters, "applicable": c.applicable, "excluded_reason": c.excluded_reason, "route_reason": c.route_reason,
                 "result": c.result, "checked_result": c.checked_result, "goal_reached": c.goal_reached, "goal_reason": c.goal_reason, "steps_applicable": c.steps_applicable,
                 "steps_done": c.steps_done, "nevers_violated": c.nevers_violated, "model": c.model, "prompt_version": c.prompt_version,
-                "checked_at": _utc(c.checked_at),
+                "grade": c.grade, "checked_at": _utc(c.checked_at),
                 "rules": [
-                    {"rule_id": r.rule_id, "kind": r.kind, "index": r.index, "option": r.option, "option_of": r.option_of,
+                    {"required": r.required, "rule_id": r.rule_id, "kind": r.kind, "index": r.index, "option": r.option, "option_of": r.option_of,
                      "text": fill(r.rule_text, variables.get(c.release_id, {})), "status": r.status, "evidence": r.evidence, "reason": r.reason,
                      "finding": r.status in FINDING_STATUSES and (r.rule_id not in with_options or r.status == "out_of_order"), "pattern_id": pats.get(r.id, (None, None))[0],
                      "pattern_name": pats.get(r.id, (None, None))[1], "finding_id": findings[r.id].id if r.id in findings else None,

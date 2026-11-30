@@ -23,6 +23,7 @@ from sqlmodel import Session, and_, func, or_, select, text
 from . import configs, lineage, tags
 from .auth import actor
 from .events import CHANNEL, Broker
+from .schemas.grading import Grade
 from .orm import (
     Finding,
     Pattern,
@@ -135,7 +136,7 @@ class Sessions:
                 payload_hash=digest,
                 updated_at=now,
                 processed_at=None,
-                result=None,
+                result=None, grade=None,
             )
             created = row is None
             if created:
@@ -281,6 +282,7 @@ class Sessions:
             if row is None or row.payload_hash != ref.revision:
                 return False
             now = _now()
+            row.grade = Grade(ungraded_reason=reason or status).model_dump() if status == "failed" or not turns else None
             row.turns, row.tool_calls, row.status, row.status_reason, row.result = turns, tool_calls, status, reason, None
             row.processed_at = row.updated_at = now
             db.add(row)
@@ -314,6 +316,10 @@ class Sessions:
         agent: str | None = None,
         channel: str | None = None,
         status: str | None = None,
+        grade: str | None = None,
+        through: datetime | None = None,
+        releases: list[int] | None = None,
+        test: str | None = None,
         result: str | None = None,
         platform: str | None = None,
         since: datetime | None = None,
@@ -342,6 +348,16 @@ class Sessions:
         if suppressed is not None:
             found = found.where(Finding.suppressed.is_(suppressed))
         q = select(S).where(S.workspace_id == workspace_id(workspace))
+        if grade == "capped":
+            q = q.where(S.grade["capped"].as_boolean().is_(True))
+        elif grade == "ungraded":
+            q = q.where(S.grade["ungraded_reason"].as_string().is_not(None))
+        elif grade == "pending":
+            q = q.where(S.grade["version"].as_integer().is_(None))
+        if releases:
+            q = q.where(S.release_id.in_(releases))
+        if test:
+            q = q.where(S.test == test)
         if release is not None:
             q = q.where(S.release_id == release)
         if procedure or procedure_result:
@@ -353,6 +369,8 @@ class Sessions:
             q = q.where(S.id.in_(pc))
         if rule or rule_status:  # rule_status alone: any rule with those statuses
             rr = select(RuleResult.session_id).where(RuleResult.workspace_id == workspace_id(workspace))
+            if grade == "capped" and rule:
+                rr = rr.where(RuleResult.grade_breach.is_(True))
             if rule:  # any wording of the rule (sopops_server.lineage)
                 with self._db() as db:
                     rr = rr.where(RuleResult.rule_id.in_(lineage.expand(db, workspace_id(workspace), rule, procedure)[1]))
@@ -386,6 +404,8 @@ class Sessions:
             q = q.where(S.result == result)
         if platform:
             q = q.where(S.platform == platform)
+        if through:
+            q = q.where(S.started_at <= to_utc(through))
         if since:
             q = q.where(S.started_at >= to_utc(since))
         if until:
@@ -527,7 +547,7 @@ def _summary(r: SessionRecord) -> dict[str, Any]:
         "duration_s": (ended - started).total_seconds() if ended else None,
         "status": r.status,
         "status_reason": r.status_reason,
-        "result": r.result,
+        "result": r.result, "grade": r.grade,
         "turn_count": len(r.turns),
         "tool_call_count": len(r.tool_calls),
         "created_at": _utc(r.created_at),
