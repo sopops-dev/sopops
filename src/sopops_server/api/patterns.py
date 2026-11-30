@@ -30,9 +30,8 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
     r = APIRouter()
 
     def pattern_filters(workspace: str, window: str | None = Query(None, description="Default 365d."), start: datetime | None = None, end: datetime | None = None,
-                        agent: str | None = None, release: list[int] | None = Query(None), channel: Channel | None = None,
-                        tag: list[str] | None = Query(None, description="Only sessions with this tag. Repeat for every one.")) -> Filters:
-        f = Filters.make(workspace_id(workspace), window or "365d", start, end, agent, None, release, channel, tags=tag)
+                        agent: str | None = None, release: list[int] | None = Query(None), channel: Channel | None = None) -> Filters:
+        f = Filters.make(workspace_id(workspace), window or "365d", start, end, agent, None, release, channel)
         cut = ttl_cutoff()  # findings past the TTL aren't part of patterns
         return f.with_(start=cut) if cut is not None and f.start < cut else f
 

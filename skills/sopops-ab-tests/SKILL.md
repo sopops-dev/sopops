@@ -1,6 +1,6 @@
 ---
 name: sopops-ab-tests
-description: Set up an A/B test of a voice agent's settings (LLM, voice, speech models, prompt release) so sopops compares the versions on the team's procedures. Finds where the agent's settings live in a LiveKit, ElevenLabs or Vapi project, adds a stable traffic split and the sopops tags, and explains where to read results. Use when the user asks to A/B test, compare models or voices, or try a new prompt on part of their calls.
+description: Set up an A/B test of a voice agent's settings (LLM, voice, speech models, prompt release) so sopops compares the versions on the team's procedures. Finds where the agent's settings live in a LiveKit, ElevenLabs or Vapi project, adds a stable traffic split and records the settings for each call, and explains where to read results. Use when the user asks to A/B test, compare models or voices, or try a new prompt on part of their calls.
 ---
 
 # Set up an A/B test for sopops
@@ -45,7 +45,7 @@ Use the LiveKit job id (`ctx.job.id`), the ElevenLabs conversation or caller id,
 
 - **LiveKit with `attach` (or `recordSession`):** build the `AgentSession` from the picked version and pass `test="<name>"`. sopops reads the session's models itself. Pass `config={...}` only for settings it can't read, like turn detection.
 - **LiveKit without the SDK:** right after `ctx.connect()`, set the agent's attributes: `sopops_test` and one `sopops_<setting>` per setting that differs (`sopops_llm`, `sopops_tts`, `sopops_voice`). Values are strings.
-- **ElevenLabs:** with the sopops API key in Settings, sopops reads each agent's LLM, voice and TTS model, plus per-call overrides. So the simplest test is two ElevenLabs agents and a split between them, with no code for the tags. With `elevenLabsSession`, pass `test` and `config`, and put the voice in the session overrides (the agent must allow that override).
+- **ElevenLabs:** with the sopops API key in Settings, sopops reads each agent's LLM, voice and TTS model, plus per-call overrides. So the simplest test is two ElevenLabs agents and a split between them. With `elevenLabsSession`, pass `test` and `config`, and put the voice in the session overrides (the agent must allow that override).
 - **Vapi:** with the sopops API key in Settings, sopops reads the assistant's model, voice and transcriber, plus the call's `assistantOverrides`. Return the picked version's `model` or `voice` in `assistantOverrides`, and put `sopops_test` in its `metadata`.
 - **Instructions (prompts):** compare releases with a release pin (`release=` on `attach`, or `{"sopops_release": N}` in job metadata). A prompt built outside sopops goes in `config` as `prompt`, as the template before caller details are filled in.
 

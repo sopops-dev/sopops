@@ -1,5 +1,6 @@
 """Sessions: canonical ingest, the ingest token, listing, the import CLI, live events and the inline pipeline."""
 
+import hashlib
 import json
 import time
 from datetime import datetime, timedelta, timezone
@@ -116,6 +117,21 @@ def test_ingest_is_an_idempotent_upsert(client, token):
     other = ingest(client, token, session(platform="vapi"))
     assert other.status_code == 201 and other.json()["id"] != created["id"]
 
+
+
+@pytest.mark.parametrize("labels", [[], ["pilot"]])
+def test_upgrade_keeps_legacy_ingest_retries_idempotent(client, token, labels):
+    body = session(metadata={"sopops_tags": "pilot", "sopops_llm": "model"})
+    created = ingest(client, token, body).json()
+    legacy = {**SessionIn(**body).model_dump(mode="json"), "tags": labels}
+    fingerprint = hashlib.sha256(json.dumps(legacy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    with client.app.state.store.engine.begin() as conn:
+        conn.execute(text("UPDATE sessions SET payload_hash = :hash WHERE id = :id"), {"hash": fingerprint, "id": created["id"]})
+
+    retry = ingest(client, token, {**body, "tags": labels} if labels else body)
+    assert retry.status_code == 200 and not retry.json()["updated"]
+    detail = client.get(f"{WS}/sessions/{created['id']}").json()
+    assert "tags" not in detail and detail["config"] == {"llm": "model"}
 
 
 # A customer's A/B variant is a whole document: voice pipeline settings, feature flags, nested sections.
@@ -261,40 +277,6 @@ def test_list_filters_and_cursor(client, token):
     assert [row["external_id"] for row in numbered.json()["items"]] == ids(channel="voice")[2:4]
     assert client.get(f"{WS}/sessions", params={"cursor": "garbage"}).status_code == 400
     assert client.get(f"{WS}/sessions/nope").status_code == 404
-
-
-def test_tags_are_copied_from_the_agent_and_kept(client, token, files):
-    client.put(f"{WS}/files", json={"files": files})
-    client.post(f"{WS}/releases", json={})
-    assert client.put(f"{WS}/agent-tags/tonys-pizza", json={"tags": ["Legacy", "pilot"]}).json() == {"tags": ["legacy", "pilot"]}
-    assert client.put(f"{WS}/agent-tags/tonys-pizza", json={"tags": ["no spaces!"]}).status_code == 422
-
-    old = ingest(client, token, session("old")).json()
-    # the agent moves to sopops' prompts: sessions from now on say so, and the earlier one keeps "legacy"
-    client.put(f"{WS}/agent-tags/tonys-pizza", json={"tags": ["sopops", "pilot"]})
-    new = ingest(client, token, session("new", tags=["Store 12", "bad tag!"], metadata={"sopops_tags": "night-shift"})).json()
-    assert new["warnings"] == ["Tag 'bad tag!' isn't valid (letters, digits and - _ . : /, up to 64 characters); it was left out."]
-    assert client.get(f"{WS}/sessions/{old['id']}").json()["tags"] == ["legacy", "pilot"]
-    got = client.get(f"{WS}/sessions/{new['id']}").json()
-    assert got["tags"] == ["night-shift", "pilot", "sopops", "store-12"]
-    assert "tags" not in (got["config"] or {})  # sopops_tags is a tag, not a setting
-
-    # a re-send adds what it passes; the copy taken when the session came in stays
-    client.put(f"{WS}/agent-tags/tonys-pizza", json={"tags": []})
-    ingest(client, token, session("old", tags=["reviewed"], ended_at=(T0 + timedelta(seconds=99)).isoformat()))
-    assert client.get(f"{WS}/sessions/{old['id']}").json()["tags"] == ["legacy", "pilot", "reviewed"]
-
-    def ids(*tag):
-        return [x["external_id"] for x in client.get(f"{WS}/sessions", params={"tag": list(tag)}).json()["items"]]
-
-    assert ids("legacy") == ["old"] and ids("sopops") == ["new"] and sorted(ids("pilot")) == ["new", "old"]
-    assert ids("pilot", "sopops") == ["new"] and ids("nothing") == []
-    listed = client.get(f"{WS}/agent-tags").json()
-    assert listed == {"agents": {}, "used": ["legacy", "night-shift", "pilot", "reviewed", "sopops", "store-12"]}
-
-    assert client.put(f"{WS}/sessions/{old['id']}/tags", json={"tags": ["sopops"]}).json() == {"tags": ["sopops"]}
-    assert ids("legacy") == []
-    assert client.get(f"{WS}/insights/overview", params={"tag": "sopops", "start": (T0 - timedelta(days=1)).isoformat()}).json()["filters"]["tags"] == ["sopops"]
 
 
 def test_import_cli(client, tmp_path, capsys):

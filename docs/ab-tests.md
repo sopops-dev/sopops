@@ -7,7 +7,7 @@ Compare versions of an agent on your procedures: a different LLM, voice, speech 
 A version is one agent, one release and one config hash, listed by an id hashed from those three. Each session reports its config: `llm`, `stt` and `tts` (each `<provider>/<model>`), `voice`, and any other setting you send.
 
 - **Release.** sopops already knows which release each session ran, so you don't send your prompt. If you build it outside sopops, see [Prompts built outside sopops](#prompts-built-outside-sopops).
-- **Test name.** `test` is optional. Without one, the page compares every version in the time range, across agents too. With one, only the calls tagged with it.
+- **Test name.** `test` is optional. Without one, the page compares every version in the time range, across agents too. With one, the page compares only calls in that test.
 
 ## Split your traffic
 
