@@ -393,6 +393,15 @@ def test_procedures(seeded):
     assert "reservations" not in seeded.get(f"{CFG}/agents/sakura-sushi").json()["blocks"]
 
 
+def test_procedure_order_setting_survives_older_clients(seeded):
+    url = f"{CFG}/procedures/allergen-check"
+    procedure = seeded.get(url).json()
+    assert procedure.pop("order_matters") is False
+    assert seeded.put(url, json={**procedure, "order_matters": True}).json()["item"]["order_matters"]
+    assert seeded.put(url, json={**procedure, "name": "Allergy check"}).json()["item"]["order_matters"]
+    assert seeded.put(url, json={**procedure, "order_matters": False}).json()["item"]["order_matters"] is False
+
+
 def test_markdown_procedure_from_git_round_trips(client, files):
     files = {p: c for p, c in files.items() if p != "procedures/allergen-check.yaml"}
     files["procedures/allergen-check.md"] = ALLERGEN_MD

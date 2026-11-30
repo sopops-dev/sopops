@@ -19,7 +19,7 @@ The demo uses the LiveKit SDK. Your own agents can send calls back with no
 code; see [Connect your agent](connect.md).
 
 Before you begin, install Git, Python, Node, [just](https://github.com/casey/just),
-and [sop](https://github.com/sopops-dev/sop) v0.1.0 or later. On macOS, run
+and [sop](https://github.com/sopops-dev/sop) v0.1.3 or later. On macOS, run
 `brew install just` to install just.
 
 ## Start a local server with no keys

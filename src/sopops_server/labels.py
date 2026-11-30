@@ -64,9 +64,19 @@ def _utc(at: datetime | None) -> datetime | None:
     return at.astimezone(timezone.utc) if at.tzinfo else at.replace(tzinfo=timezone.utc)
 
 
-def check_status(kind: str, status: str) -> None:
-    if status not in STATUSES.get(kind, ()):
-        raise InvalidValue(f"a {kind} rule's status is one of {', '.join(STATUSES.get(kind, ()))}, not '{status}'")
+def statuses_for(kind: str, order_matters: bool) -> tuple[str, ...]:
+    statuses = STATUSES.get(kind, ())
+    return tuple(s for s in statuses if s != "out_of_order" or order_matters)
+
+
+def check_rule_status(db: Session, rule: RuleResult, status: str) -> None:
+    if status == "out_of_order" and rule.kind == "step":
+        required = db.exec(select(ProcedureCheck.order_matters).where(
+            ProcedureCheck.session_id == rule.session_id, ProcedureCheck.procedure_id == rule.procedure_id)).first()
+        if not required:
+            raise InvalidValue("Out of order requires a procedure that explicitly requires its listed step sequence.")
+    if status not in STATUSES.get(rule.kind, ()):
+        raise InvalidValue(f"a {rule.kind} rule's status is one of {', '.join(STATUSES.get(rule.kind, ()))}, not '{status}'")
 
 
 @dataclass
@@ -155,7 +165,7 @@ class Labels:
                                                  RuleResult.rule_id == rule_id)).first()
             if r is None:
                 raise NotFound(f"no checked rule '{rule_id}' of procedure '{procedure_id}' on session '{session_id}'")
-            check_status(r.kind, status)
+            check_rule_status(db, r, status)
             row = RuleLabel(id=str(uuid.uuid4()), workspace_id=ws, session_id=session_id, procedure_id=procedure_id, rule_id=rule_id, rule_result_id=r.id,
                             kind=r.kind, checked_status=r.status, status=status, source=source, note=note or None, reviewer=reviewer or None, created_at=_now())
             db.add(row)
@@ -241,7 +251,7 @@ class Labels:
         R, S, PC = RuleResult, SessionRecord, ProcedureCheck
         with self._db() as db:
             rows = db.exec(
-                select(SpotCheck, R, S.started_at, S.agent_id, PC.procedure_name, PC.release_id).join(S, S.id == SpotCheck.session_id)
+                select(SpotCheck, R, S.started_at, S.agent_id, PC.procedure_name, PC.release_id, PC.order_matters).join(S, S.id == SpotCheck.session_id)
                 .join(R, (R.session_id == SpotCheck.session_id) & (R.procedure_id == SpotCheck.procedure_id) & (R.rule_id == SpotCheck.rule_id))
                 .join(PC, (PC.session_id == SpotCheck.session_id) & (PC.procedure_id == SpotCheck.procedure_id))
                 .where(SpotCheck.workspace_id == ws, SpotCheck.batch_id == batch)
@@ -252,7 +262,7 @@ class Labels:
         corrections = sum(1 for sc, *_ in answered if (lab := labels.get(sc.label_id or "")) and lab.status != lab.checked_status)
         variables: dict[tuple[int, str | None], dict[str, str]] = {}
         items = []
-        for sc, r, started, agent_id, name, release in live:
+        for sc, r, started, agent_id, name, release, order_matters in live:
             reasons = sc.why.split(",")
             if (agent and agent_id != agent) or (procedure and sc.procedure_id != procedure) or (rule and sc.rule_id != rule) or (why_ and why_ not in reasons):
                 continue
@@ -266,7 +276,7 @@ class Labels:
                 "procedure_name": name, "rule_id": sc.rule_id, "kind": r.kind, "index": r.index, "text": fill(r.rule_text, variables.get((release, agent_id), {})),
                 "status": r.status, "evidence": r.evidence or [], "reason": (r.reason or "").split(LENIENT_MARK)[0] or None, "decision_p": r.decision_p,
                 "decision_threshold": r.decision_threshold, "decided_status": r.decided_status, "reviewed": r.reviewed, "weight": sc.weight, "why": reasons,
-                "statuses": list(STATUSES[r.kind]), "answered": sc.answered_at is not None, "answer": lab.status if lab else None,
+                "statuses": statuses_for(r.kind, order_matters), "answered": sc.answered_at is not None, "answer": lab.status if lab else None,
             })
         if sort == "newest":
             items.sort(key=lambda x: (-x["started_at"].timestamp(), x["session_id"], x["kind"], x["index"]))

@@ -4490,9 +4490,15 @@ export type NewProcedure = {
     /**
      * Steps
      *
-     * In order; at least one.
+     * The actions to check. At least one step is required.
      */
     steps: Array<StepInput>;
+    /**
+     * Order Matters
+     *
+     * Require completed steps to follow the listed sequence. Defaults to false.
+     */
+    order_matters?: boolean;
     /**
      * Never
      */
@@ -5553,6 +5559,12 @@ export type ProcedureCheckOut = {
      */
     release_id: number | null;
     /**
+     * Order Matters
+     *
+     * The SOP checked for this session explicitly required the listed step sequence.
+     */
+    order_matters: boolean;
+    /**
      * Applicable
      *
      * The procedure applied to the session (false: the router found it didn't).
@@ -5667,9 +5679,15 @@ export type ProcedureConfig = {
     /**
      * Steps
      *
-     * In order; at least one.
+     * The actions to check. At least one step is required.
      */
     steps: Array<StepOutput>;
+    /**
+     * Order Matters
+     *
+     * Require completed steps to follow the listed sequence. Defaults to false.
+     */
+    order_matters: boolean;
     /**
      * Never
      */
@@ -5738,9 +5756,15 @@ export type ProcedureIn = {
     /**
      * Steps
      *
-     * In order; at least one.
+     * The actions to check. At least one step is required.
      */
     steps: Array<StepInput>;
+    /**
+     * Order Matters
+     *
+     * Require completed steps to follow the listed sequence. Defaults to false.
+     */
+    order_matters?: boolean;
     /**
      * Never
      */
@@ -6135,6 +6159,10 @@ export type ProposedProcedure = {
      * Guidance
      */
     guidance?: string;
+    /**
+     * Order Matters
+     */
+    order_matters?: boolean;
     /**
      * Steps
      */

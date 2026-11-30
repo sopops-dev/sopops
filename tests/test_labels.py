@@ -14,8 +14,7 @@ from test_review import ALLERGEN, WINDOW, env, rule_pattern, session, tiles, ver
 from sopops_server.ai import tracing
 from datetime import datetime, timedelta, timezone
 
-from sopops_server.errors import InvalidValue
-from sopops_server.labels import CLOSE_BAND, check_status, weight
+from sopops_server.labels import CLOSE_BAND, statuses_for, weight
 from sopops_server.orm import Finding, FindingOverride, Pattern, ProcedureCheck, RuleLabel, RuleResult, SessionRecord, SpotCheck
 from sopops_server.pipeline.rollup import Judged, rollup
 from sopops_server.verdicts import LENIENT_MARK, PASS_STATUS, SUPPRESSING, Verdicts, _published, _utc, effective
@@ -31,6 +30,14 @@ def rule(env, sid, kind, index):
 
 def label(env, sid, r, status, **kw):
     return env.client.post(f"{WS}/sessions/{sid}/rules/{ALLERGEN}/{r['rule_id']}/label", json={"status": status, **kw})
+
+
+def test_flexible_step_cannot_be_overridden_to_out_of_order(env):
+    sid = env.send("A", also=True)
+    step = rule(env, sid, "step", 2)
+    assert step["status"] == "skipped" and step["finding_id"]
+    url = f"{WS}/findings/{step['finding_id']}/override"
+    assert env.client.post(url, json={"correct": True, "status": "out_of_order"}).status_code == 422
 
 
 def test_an_override_can_say_what_actually_happened(env):
@@ -117,9 +124,10 @@ def test_spot_checks_come_in_batches(env):
     assert env.client.put(f"{WS}/spot-checks/settings", json={"batch": 6}).json() == {"batch": 6, "default": False}
     q = spot(env)  # the first batch is drawn on the first visit
     assert (q["size"], q["answered"], q["corrections"], q["done"], q["default_batch"]) == (6, 0, 0, False, 6) and len(q["items"]) == 6
+    assert all("out_of_order" not in i["statuses"] for i in q["items"])
     item = q["items"][0]
     assert item["status"] in ("done", "ok", "absent") and item["why"] == ["sample"] and item["procedure_name"] and item["agent_id"] == "tonys-pizza"
-    assert item["statuses"] == {"step": ["done", "out_of_order", "skipped", "not_reached", "not_applicable"], "never": ["violated", "ok"],
+    assert item["statuses"] == {"step": ["done", "skipped", "not_reached", "not_applicable"], "never": ["violated", "ok"],
                                 "warning": ["present", "unheeded", "absent"]}[item["kind"]]
     assert "{{" not in item["text"] and (item["answered"], item["answer"]) == (False, None)
     assert spot(env)["batch_id"] == q["batch_id"]  # no new batch on its own
@@ -145,9 +153,9 @@ def test_spot_checks_come_in_batches(env):
 
 
 def test_an_option_of_a_step_takes_a_steps_statuses_but_order():
-    check_status("option", "not_applicable")  # a spot check on one alternative of an "or" step can be answered
-    with pytest.raises(InvalidValue):
-        check_status("option", "out_of_order")
+    for order_matters in (True, False):
+        assert "not_applicable" in statuses_for("option", order_matters)
+        assert "out_of_order" not in statuses_for("option", order_matters)
 
 
 def test_spot_check_filters_sort_and_expiry(env):
@@ -355,7 +363,7 @@ def test_model_call_listeners_see_each_call_and_never_break_a_check(env):
     assert len(review) == 1
     call, result = review[0]
     assert (call.workspace, call.session_id, call.purpose, call.role, call.model, call.prompt_version, call.decision) == (
-        "demo", sid, "review", "reasoning", "fake/reasoning", "check-6", False)
+        "demo", sid, "review", "reasoning", "fake/reasoning", "check-7", False)
     assert call.procedure_id == ALLERGEN and set(call.context["rules"]) == set(call.inputs["rules_to_check"])
     assert call.context["rules"]["never_1"] == rule(env, sid, "never", 1)["rule_id"] and rule(env, sid, "never", 1)["rule_id"] in call.rule_ids
     assert "MODE:A" in call.inputs["transcript"] and result.outputs["goal_reached"] == "yes" and result.error is None

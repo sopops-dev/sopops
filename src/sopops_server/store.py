@@ -163,6 +163,8 @@ class Store:
             head = self._head_rows(db, ws)
             items = self._items(head)
             current = forms.find(items, kind, id)
+            if kind == "procedure" and current is not None and "order_matters" not in data:
+                data = {**data, "order_matters": current["order_matters"]}
             if kind != "settings" and current is not None and create:
                 raise Conflict(f"{_KIND_NAMES[kind]} '{id}' already exists")
             return self._put(db, ws, head, items, kind, id, data, author, note)

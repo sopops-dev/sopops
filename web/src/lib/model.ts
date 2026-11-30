@@ -97,7 +97,7 @@ export class Model {
         `Goal: ${a.goal}`,
         `When: ${a.when}`,
         ...block("Guidance:", a.guidance),
-        ...list("Steps:", a.steps, true),
+        ...list(a.order_matters ? "Steps (listed order required):" : "Steps:", a.steps, true),
         ...list("Never:", a.never),
         ...list("Warning signs:", a.warning_signs),
         `Delivery: ${deliveryName(a.delivery)}`,

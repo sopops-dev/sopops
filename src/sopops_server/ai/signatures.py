@@ -29,16 +29,16 @@ from ..pipeline.rollup import JUDGED_STEP_STATUSES, NEVER_STATUSES, WARNING_STAT
 VERSIONS = {
     "route": "route-4",
     "decide": "decide-1",
-    "check": "check-6",
+    "check": "check-7",
     "split": "split-1",
     "locate": "locate-1",
     "assign": "assign-3",
     "cluster": "cluster-3",
     "name": "name-1",
     "themes": "themes-2",
-    "suggest": "suggest-3",
+    "suggest": "suggest-4",
     "segment": "segment-3",
-    "procedure": "procedure-3",
+    "procedure": "procedure-4",
     "variables": "variables-2",
 }
 ALL_STATUSES = tuple(dict.fromkeys(JUDGED_STEP_STATUSES + NEVER_STATUSES + WARNING_STATUSES))
@@ -264,7 +264,7 @@ class CheckRules(dspy.Signature):
     ## Steps
 
     Give each step one status:
-    - `done`: the agent did it, at any point, the way the step says. Judge by substance, not wording: a step is done if its purpose was achieved in the agent's own words. If the user already gave the information unprompted and the agent clearly took it into account, the step is done. Order doesn't matter here; it's worked out separately from the evidence turns.
+    - `done`: the agent did it, at any point, the way the step says. Judge by substance, not wording: a step is done if its purpose was achieved in the agent's own words. If the user already gave the information unprompted and the agent clearly took it into account, the step is done. The checker compares evidence turns separately when the SOP requires its listed sequence. A step number alone never establishes a deadline. Honor any timing or prerequisite written in the rule itself.
     - `skipped`: the conversation went past the point where this step belonged, and the agent didn't do it, or did it in a way that clearly misses one of the step's explicit parts. That covers a required piece left out (a step that says to state the total, and the total was never stated) and an explicit limit clearly broken (several sentences where the step says one short sentence, several questions at once where it says one at a time); the reason says which part. Different wording, politeness, or a small extra detail don't make a step skipped.
     - `not_reached`: the conversation ended (the user hung up, the line dropped, the agent transferred the call, the transcript stops) before the point where this step would come. Use this for steps after the point where the conversation stopped.
     - `not_applicable`: the step's condition never arose (a step for "if the customer asks for X" when they didn't), or the step doesn't apply to this conversation's situation. When a step starts with a condition ("If ...", "When ..."), first decide whether the condition held. If it didn't, the step is `not_applicable`, even if the agent did the step's action anyway: doing something the procedure says not to do is judged under the never rules, not here.
@@ -429,7 +429,7 @@ class ExampleIn(BaseModel):
 
 
 class SuggestEdit(dspy.Signature):
-    """You maintain the instructions of AI agents (voice calls and text chats). Instructions are kept as sop files; a procedure (SOP) file has a name, a goal (`description`), when it applies (`scope`), guidance, ordered steps (`procedureSteps`), things never to do (`forbiddenActions`) and warning signs (`warningSigns`). QA found a pattern: the same thing keeps happening on one rule of a procedure, and a reviewer gave it a verdict. Propose the smallest edit to the procedure file that settles it.
+    """You maintain the instructions of AI agents (voice calls and text chats). Instructions are kept as sop files; a procedure (SOP) file has a name, a goal (`description`), when it applies (`scope`), guidance, steps (`procedureSteps`) with optional required sequence (`orderMatters`), things never to do (`forbiddenActions`) and warning signs (`warningSigns`). QA found a pattern: the same thing keeps happening on one rule of a procedure, and a reviewer gave it a verdict. Propose the smallest edit to the procedure file that settles it.
 
     By verdict:
     - `real`: the agent makes a real mistake. Change the instructions so the agent stops making it: make the rule clearer or more specific, add a step, or add guidance that names the situation in the examples. Don't weaken the rule.
@@ -516,6 +516,7 @@ class StructureProcedure(dspy.Signature):
     - `when`: the situation that triggers it, in the passage's words, without a leading "When" or "If" and without a trailing colon. "When the caller wants to book a table:" -> "The caller wants to book a table."
     - `goal`: the outcome that means it worked. Use the passage's words if it states one. If it doesn't, write one plain sentence ("The caller has a confirmed table, or knows why one isn't available.") and set `goal_inferred` to true.
     - `steps`: the ordered actions, one per item, in the original wording, without list numbers. If a step uses one of the agent's tools, set `tool` to its exact name from the tool list. Set `required` only when the passage says the call must always happen ("always", "every time", "before you confirm").
+    - `order_matters`: true only if the passage explicitly requires the full sequence (for example, "complete the following steps in this exact order"). A numbered list or a prerequisite on one step is insufficient. Keep any local timing requirement in that step’s wording.
     - `never`: "never / don't / do not" rules for this situation, verbatim.
     - `warning_signs`: "if the caller says X, transfer / escalate" rules, verbatim, with `tool` set if the rule names a transfer tool.
     - `guidance`: any other sentence of the passage that isn't one of the above, verbatim. Leave empty if there is none.

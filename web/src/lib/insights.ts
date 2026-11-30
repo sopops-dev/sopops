@@ -125,9 +125,9 @@ export const FAIL_STATUSES = { step: ["skipped", "out_of_order"], never: ["viola
 
 /** Rule statuses, with their mark color and meaning. */
 export const STATUS_MARK: Record<string, { label: string; color: string; striped?: boolean; meaning: string }> = {
-  done: { label: "Done", color: "var(--o-followed)", meaning: "done, in order" },
+  done: { label: "Done", color: "var(--o-followed)", meaning: "the agent completed the step" },
   ok: { label: "Kept", color: "var(--o-followed)", meaning: "the agent didn't do what the rule forbids" },
-  out_of_order: { label: "Out of order", color: "var(--o-partial)", meaning: "done, but out of order" },
+  out_of_order: { label: "Out of order", color: "var(--o-partial)", meaning: "completed outside the sequence required by this SOP" },
   present: { label: "Present", color: "var(--o-partial)", meaning: "the sign came up and the agent handled it" },
   skipped: { label: "Skipped", color: "var(--o-deviated)", meaning: "not done, though the session got that far" },
   violated: { label: "Broken", color: "var(--o-deviated)", meaning: "the agent did what the rule forbids" },
@@ -143,15 +143,15 @@ export const OUTCOMES = [
     key: "followed",
     label: "Followed",
     color: "var(--o-followed)",
-    meaning: "every step that applied done in order, no never rule broken",
-    tip: "The agent did every step that applied, in order, and broke no never rule. Only followed checks count as a pass.",
+    meaning: "every applicable step completed, including any required sequence, and no never rule broken",
+    tip: "The agent did every applicable step, respected any required sequence, and broke no never rule. Only followed checks count as a pass.",
   },
   {
     key: "partial",
     label: "Partial",
     color: "var(--o-partial)",
     meaning: "a step out of order or not reached, or a skipped step the goal survived",
-    tip: "A step came out of order or the session ended before it, or a step was skipped and the session still reached its goal. Partial counts against the pass rate.",
+    tip: "A step came out of its required order or the session ended before it, or a step was skipped and the session still reached its goal. Partial counts against the pass rate.",
   },
   {
     key: "deviated",

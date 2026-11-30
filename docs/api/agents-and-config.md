@@ -71,7 +71,8 @@ curl -s -X PUT -H "Content-Type: application/json" \
 |---|---|---|
 | `id`, `name` | string | The procedure's id and title. |
 | `goal`, `when`, `guidance` | string | What it is for, when it applies, how to handle it. |
-| `steps` | `[{text, tool?, required?}]` | In order, at least one. `tool` is the exact name of a tool the agent has; `required` means that call has to happen. |
+| `steps` | `[{text, tool?, required?}]` | At least one action. `tool` is the exact name of a tool the agent has; `required` means that call has to happen. |
+| `order_matters` | boolean | Set to `true` when the procedure requires its listed sequence. New procedures default to `false`. |
 | `never`, `warning_signs` | same shape | Rules the agent must not break, and conditions to watch for. |
 | `delivery` | `prompt \| auto \| tool` | Whether it goes in the prompt or is fetched with `get_sop`. |
 | `format` | `markdown \| yaml` | Read only. New procedures are Markdown. One that came from git keeps its format unless Markdown can't hold an edit, and then it becomes YAML. |

@@ -237,6 +237,10 @@ def test_review_queue_and_states(env):
 
 
 def test_out_of_order_examples_carry_the_sessions_steps(env):
+    url = f"{WS}/config/procedures/{ALLERGEN}"
+    procedure = env.client.get(url).json()
+    assert env.client.put(url, json={**procedure, "order_matters": True}).status_code == 200
+    env.client.post(f"{WS}/releases", json={})
     env.send("ORDER")
     item = next(i for i in queue(env)["items"] if i["examples"][0]["status"] == "out_of_order")
     order = item["examples"][0]["order"]
@@ -560,7 +564,7 @@ def test_conflicting_suggestions_are_refused_and_rewritten_against_the_current_t
     r = env.client.post(f"{WS}/suggestions/{d['suggestion_id']}/rewrite", json={"reviewer": "qa"})
     assert r.status_code == 200 and r.json()["status"] == "generating" and r.json()["rewrite_of"] == d["suggestion_id"]
     new = env.client.get(f"{WS}/suggestions/{r.json()['suggestion_id']}").json()
-    assert new["status"] == "proposed" and new["freshness"] == "current" and new["old_text"] == current and new["prompt_version"] == "suggest-3"
+    assert new["status"] == "proposed" and new["freshness"] == "current" and new["old_text"] == current and new["prompt_version"] == "suggest-4"
     asked = env.model.suggest_inputs[-1]
     assert asked["procedure_file"] == current and "+  - " + SAFE + ", unless you have just checked" in asked["changes_since"]
     assert env.model.suggest_inputs[-2]["changes_since"] == ""  # a suggestion that isn't a rewrite gets none

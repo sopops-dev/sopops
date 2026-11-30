@@ -24,7 +24,7 @@ walkthrough/
 
 ## Quick start
 
-From the repo root, with [just](https://github.com/casey/just) (`brew install just`, `cargo install just` or `uv tool install rust-just`), [sop](https://github.com/sopops-dev/sop) v0.1.0 or later on `PATH` (or `SOP_BIN`) and the UI built once (`pnpm -C web install && pnpm -C web build`):
+From the repo root, with [just](https://github.com/casey/just) (`brew install just`, `cargo install just` or `uv tool install rust-just`), [sop](https://github.com/sopops-dev/sop) v0.1.3 or later on `PATH` (or `SOP_BIN`) and the UI built once (`pnpm -C web install && pnpm -C web build`):
 
 ```sh
 just examples/walkthrough/all          # fake mode: no keys, no cost, about a minute

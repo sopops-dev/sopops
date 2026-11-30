@@ -82,6 +82,15 @@ function HelpTip({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+export function StepOrder({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="mb-2 flex w-fit items-center gap-2 text-sm">
+      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} />
+      Require steps to happen in the listed order
+    </label>
+  );
+}
+
 const iconBtn = "text-muted-foreground hover:text-foreground";
 // On an OR block's shading (muted, the same tone as a ghost button's hover), a hover that still shows.
 const onShade = "hover:bg-background dark:hover:bg-background";

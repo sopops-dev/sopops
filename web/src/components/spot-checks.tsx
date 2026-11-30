@@ -9,7 +9,7 @@ import { sdk } from "@/lib/api";
 import { useTablePage } from "./table-page";
 import { ruleName } from "@/lib/insights";
 import { plural, when } from "@/lib/kinds";
-import { KIND_STATUSES, RULE_STATUS, STATUS_HELP, type ReviewItem, type RuleStatus, type SpotCheckItem, type SpotCheckResponse, review, rq, statusPhrase } from "@/lib/review";
+import { RULE_STATUS, STATUS_HELP, type ReviewItem, type RuleStatus, type SpotCheckItem, type SpotCheckResponse, review, rq, statusPhrase } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { useWs, wsHref } from "@/lib/workspace";
 import { Banner, ErrorBanner, RuleText, Tag } from "./bits";
@@ -26,7 +26,7 @@ const WHY: Record<Why, string> = { close_call: "Close call", review_changed: "Re
 const SIZES = [10, 25, 50, 100];
 
 /** The statuses to pick from when the checker was wrong: the kind's others, in its order. */
-export const othersFor = (i: SpotCheckItem): RuleStatus[] => KIND_STATUSES[i.kind].filter((s) => s !== i.status);
+export const othersFor = (i: SpotCheckItem): RuleStatus[] => i.statuses.filter((s) => s !== i.status);
 
 type Source = "batch" | "marked";
 const SOURCE: Record<Source, string> = { batch: "Spot checks", marked: "Marked Checker is wrong" };

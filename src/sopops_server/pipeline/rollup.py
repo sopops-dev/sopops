@@ -6,12 +6,12 @@ Rule statuses:
 - warning signs: present | unheeded | absent (a condition, never a pass or fail). `unheeded`: the situation came up,
   the sign says what to do about it, and the agent didn't; it is still `present` for every "sign present" count.
 
-The model judges done / skipped / not_reached / not_applicable. `out_of_order` is worked out here, from the first
+The model judges done / skipped / not_reached / not_applicable. Only a procedure with order_matters enabled is checked for `out_of_order`, using the first
 evidence turn of each done step: the fewest steps that explain the disorder (the ones outside a longest
 non-decreasing run of turns) are out of order.
 
 Required tool steps (`tool: x` + `required`) are checked against the session's tool calls when it has any: called
-means done (out of order if the turns say so), not called means skipped, unless the model found the step
+means done (subject to any required step sequence), not called means skipped, unless the model found the step
 not_reached or not_applicable. A step that didn't apply stays not_applicable even when its tool was called; the call
 is kept as its evidence. A session without tool calls falls back to the model's reading of the transcript, and the
 evidence says which source it came from.
@@ -26,7 +26,7 @@ Procedure result:
   reached (or it's unclear whether it was).
 - `partial`: otherwise, a step was out of order or not reached, or a step that isn't required was skipped but the
   goal was reached anyway (the leniency rule: the agent got there another way, so it's a gap, not a deviation).
-- `followed`: every applicable step done in order, no never violated.
+- `followed`: every applicable step done, any required sequence respected, no never violated.
 - `not_measurable`: nothing to judge: no applicable step and no never violated, or the agent never spoke.
 Warning signs never change the result.
 
@@ -103,7 +103,7 @@ def mark_out_of_order(steps: list[Judged]) -> None:
     for i, _ in seq:
         if i not in keep:
             steps[i].status = "out_of_order"
-            steps[i].reason = f"Done out of order (after a later step). {steps[i].reason}".strip()
+            steps[i].reason = f"Completed outside the sequence required by the SOP. {steps[i].reason}".strip()
 
 
 def apply_tool_calls(steps: list[Judged], tools: dict[str, str | None], tool_calls: list[dict[str, Any]], turns: list[dict[str, Any]],

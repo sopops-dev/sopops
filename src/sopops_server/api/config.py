@@ -72,6 +72,8 @@ def router(store: Store) -> APIRouter:
 
         def save(workspace: str, id: str, req: BaseModel, create: bool) -> dict:
             data = req.model_dump(exclude={"author", "note", "id"})
+            if kind == "procedure" and "order_matters" not in req.model_fields_set:
+                data.pop("order_matters")
             item, changed = store.put_item(workspace, kind, id, data, req.author, req.note, create=create)
             return {"item": item, "changed": changed}
 

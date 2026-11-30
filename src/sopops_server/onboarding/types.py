@@ -48,6 +48,7 @@ class ProcedureDraft(BaseModel):
     goal_inferred: bool = Field(False, description="True if the source didn't state a goal and you wrote one.")
     when: str = ""
     guidance: str = ""
+    order_matters: bool = Field(False, description="True only when the source explicitly requires the full listed sequence.")
     steps: list[StepDraft] = Field(default_factory=list)
     never: list[StepDraft] = Field(default_factory=list)
     warning_signs: list[StepDraft] = Field(default_factory=list)
@@ -85,6 +86,7 @@ class ProposedProcedure(BaseModel):
     goal_inferred: bool = False
     when: str = ""
     guidance: str = ""
+    order_matters: bool = False
     steps: list[ProposedStep] = Field(default_factory=list)
     never: list[ProposedStep] = Field(default_factory=list)
     warning_signs: list[ProposedStep] = Field(default_factory=list)

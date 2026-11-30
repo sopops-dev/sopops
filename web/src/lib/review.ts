@@ -74,7 +74,7 @@ export const MISSED_STATUSES: Record<RuleKind, RuleStatus[]> = { step: ["skipped
 /** What each status means, for the spot-check answers' hover hint. */
 export const STATUS_HELP: Record<RuleStatus, string> = {
   done: "The agent did the step.",
-  out_of_order: "The agent did the step, but at the wrong point in the call.",
+  out_of_order: "The agent completed the step outside the sequence required by this SOP.",
   skipped: "The step applied and the agent didn't do it.",
   not_reached: "The call ended before the step came up.",
   not_applicable: "The step didn't apply to this call.",

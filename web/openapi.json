@@ -24292,7 +24292,13 @@
             },
             "type": "array",
             "title": "Steps",
-            "description": "In order; at least one."
+            "description": "The actions to check. At least one step is required."
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "Require completed steps to follow the listed sequence. Defaults to false.",
+            "default": false
           },
           "never": {
             "items": {
@@ -26240,6 +26246,12 @@
             ],
             "title": "Release Id"
           },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "The SOP checked for this session explicitly required the listed step sequence.",
+            "default": false
+          },
           "applicable": {
             "type": "boolean",
             "title": "Applicable",
@@ -26400,6 +26412,7 @@
           "procedure_name",
           "procedure_version",
           "release_id",
+          "order_matters",
           "applicable",
           "excluded_reason",
           "route_reason",
@@ -26493,7 +26506,13 @@
             },
             "type": "array",
             "title": "Steps",
-            "description": "In order; at least one."
+            "description": "The actions to check. At least one step is required."
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "Require completed steps to follow the listed sequence. Defaults to false.",
+            "default": false
           },
           "never": {
             "items": {
@@ -26547,6 +26566,7 @@
           "when",
           "guidance",
           "steps",
+          "order_matters",
           "never",
           "warning_signs",
           "delivery",
@@ -26625,7 +26645,13 @@
             },
             "type": "array",
             "title": "Steps",
-            "description": "In order; at least one."
+            "description": "The actions to check. At least one step is required."
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "Require completed steps to follow the listed sequence. Defaults to false.",
+            "default": false
           },
           "never": {
             "items": {
@@ -27249,6 +27275,11 @@
             "type": "string",
             "title": "Guidance",
             "default": ""
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "default": false
           },
           "steps": {
             "items": {

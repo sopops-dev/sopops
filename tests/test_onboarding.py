@@ -503,6 +503,7 @@ def test_the_review_summarizes_sixty_agents(client):
 
 
 def test_importing_a_sop_project_checks_fidelity_and_applies_its_files(client, files, monkeypatch):
+    files["procedures/allergen-check.yaml"] += "\norderMatters: true\n"
     compiled = Sop(SOP_BIN).compile(files).agents
     lost = "Never say an item is \"allergen-free\" or \"safe\""
     a, b = sorted(x for x in compiled if lost in compiled[x]["prompt"])[:2]
@@ -516,6 +517,7 @@ def test_importing_a_sop_project_checks_fidelity_and_applies_its_files(client, f
     p = imp["proposal"]
     assert "build/prompt.md" not in p["files"] and p["files"] == files and not [i for i in p["issues"] if i["severity"] == "error"]
     assert {x["id"] for x in p["procedures"]} >= {"allergen-check"} and p["groups"]
+    assert next(proc for proc in p["procedures"] if proc["id"] == "allergen-check")["order_matters"]
     (fa,) = p["fidelity"]
     assert (fa["agent"], fa["ok"], fa["score"], fa["similarity"], fa["missing"]) == (a, True, 1.0, 1.0, [])
     assert fa["rules"] > 0 and fa["rules_verbatim"] == fa["rules"] and fa["not_verbatim"] == []

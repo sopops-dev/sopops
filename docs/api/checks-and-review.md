@@ -74,7 +74,7 @@ Each entry of `rules` is `{rule_id, kind, index, text, status, evidence, reason,
 | Kind | Status | Means |
 |---|---|---|
 | Step | `done` | The agent did it. |
-| Step | `out_of_order` | Done, but after a later step. Worked out from the first evidence turn of each done step: the fewest steps that explain the disorder. |
+| Step | `out_of_order` | The SOP explicitly requires its listed sequence (`order_matters: true`) and the step was completed outside it. The checker compares the first evidence turns and flags the fewest steps that explain the difference. |
 | Step | `skipped` | The session went past where it belonged without it. |
 | Step | `not_reached` | The session ended before it. |
 | Step | `not_applicable` | Its condition never arose. |
@@ -93,7 +93,7 @@ A step with `tool: x` and `required` is checked against the session's `tool_call
 |---|---|
 | `deviated` | A never rule was violated, a required step was skipped, or a step was skipped and the goal wasn't reached (or it's unclear). |
 | `partial` | Otherwise: a step out of order or not reached, or a step that isn't required was skipped but the goal was reached anyway. That's leniency: the agent got there another way, so it's a gap, not a deviation. |
-| `followed` | Every applicable step done, in order, and no never rule violated. |
+| `followed` | Every applicable step done, any required sequence respected, and no never rule violated. |
 | `not_measurable` | Nothing to judge: no applicable step and no never rule violated, or the agent never spoke. Left out of rates. |
 
 A session's `result` is the worst of its procedures' results, in this order: deviated, partial, followed, not measurable.

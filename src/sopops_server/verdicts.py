@@ -54,7 +54,7 @@ from sqlmodel import Session, and_, func, or_, select
 
 from . import lineage, merge
 from .errors import Conflict, InvalidValue, NotFound
-from .labels import Call, check_status, latest_calls
+from .labels import Call, check_rule_status, latest_calls
 from .orm import (
     Finding,
     FindingOverride,
@@ -317,7 +317,9 @@ class Verdicts:
                 raise NotFound(f"no finding '{finding_id}'")
             if status is not None:
                 r = db.get(RuleResult, f.rule_result_id)
-                check_status(r.kind if r else "", status)
+                if r is None:
+                    raise NotFound(f"no checked rule for finding '{finding_id}'")
+                check_rule_status(db, r, status)
                 if correct and status not in FINDING_STATUSES:
                     raise InvalidValue(f"a right finding's status is a finding status ({', '.join(sorted(FINDING_STATUSES))}), not '{status}'")
                 if not correct and status in FINDING_STATUSES:
