@@ -289,14 +289,8 @@ function useSteps(flow: Flow, step: StepKey) {
     await qc.invalidateQueries({ queryKey: ["auth"] });
     void go(wsHref(ws));
   };
-  // Steps already answered aren't asked again: the platforms once someone has picked (the first call review picks one),
-  // and after the review, the AI models when they're already set up.
-  const plats = usePlatforms();
-  const ai = useAISettings().data;
-  const skip = (s: StepKey) =>
-    s !== step && ((s === "platforms" && flow !== "join" && !!plats.selected?.length) || (s === "models" && flow === "review" && !!ai?.ready));
-  const next = nextStep(flow, step, skip);
-  const prev = prevStep(flow, step, skip);
+  const next = nextStep(flow, step);
+  const prev = prevStep(flow, step);
   return {
     ws,
     go,
