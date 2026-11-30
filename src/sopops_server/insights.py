@@ -279,6 +279,44 @@ class Insights:
             q = q.where(S.id.in_(select(PC.session_id).where(PC.procedure_id == f.procedure, PC.applicable.is_(True))))
         return dict(db.exec(q.group_by(S.status)).all())
 
+    def _grade_scope(self, f, q):
+        S, PC = SessionRecord, ProcedureCheck
+        q = f.sessions(q)
+        if f.procedure:
+            q = q.where(S.id.in_(select(PC.session_id).where(PC.procedure_id == f.procedure, PC.applicable.is_(True),
+                        PC.excluded_reason.is_(None), PC.revision == S.payload_hash).correlate(S)))
+        return q
+
+    def grade_summary(self, db, f):
+        S, PC, R = SessionRecord, ProcedureCheck, RuleResult
+        score = S.grade["score"].as_float()
+        q = select(func.count(S.id), func.count(score), func.avg(score), func.count(S.grade["version"].as_integer()),
+                   func.count(case((S.grade["all_goals"].as_boolean(), 1))), func.count(case((S.grade["capped"].as_boolean(), 1))))
+        total, graded, avg, processed, goals, capped = db.exec(self._grade_scope(f, q)).one()
+        proc_avg, proc_n = None, 0
+        if f.procedure:
+            value = PC.grade["score"].as_float()
+            proc_avg, proc_n = db.exec(f.sessions(select(func.avg(value), func.count(value)).select_from(PC).join(S, S.id == PC.session_id))
+                                       .where(PC.procedure_id == f.procedure, PC.revision == S.payload_hash, PC.applicable.is_(True),
+                                              PC.excluded_reason.is_(None), S.status.in_(("checked", "incomplete")))).one()
+        counts = Counter()
+        labels = {}
+        if capped:
+            q = f.sessions(select(R.procedure_id, R.rule_id, R.rule_text, R.kind, func.count(R.id)).join(S, S.id == R.session_id))
+            q = q.where(R.grade_breach.is_(True), S.grade["capped"].as_boolean().is_(True))
+            if f.procedure:
+                q = q.where(R.procedure_id == f.procedure)
+            lineage_ids = _lineages(db, f.workspace, f.procedure)
+            current = self._rule_texts(db, f, f.procedure)
+            for pid, rid, text, kind, count in db.exec(q.group_by(R.procedure_id, R.rule_id, R.rule_text, R.kind)):
+                key = (pid, lineage_ids.get((pid, rid), rid))
+                counts[key] += count
+                labels[key] = (current.get(key, {}).get("text") or text, "Never rule violated" if kind == "never" else "Required step skipped")
+        reasons = [dict(procedure_id=pid, rule_id=rid, text=labels[pid, rid][0], reason=labels[pid, rid][1], calls=count)
+                   for (pid, rid), count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:10]]
+        return dict(average=avg, procedure_average=proc_avg, procedure_n=proc_n, total=total, graded=graded,
+                    pending=total-processed, all_goals=goals, capped=capped, cap_reasons=reasons)
+
     def _tiles(self, db: Session, f: Filters) -> dict[str, Any]:
         checks = self._checks(db, f)
         outcome: dict[str, str] = {}
@@ -312,6 +350,7 @@ class Insights:
         if f.procedure:
             sq = sq.where(F.procedure_id == f.procedure)
         return {
+            "grading": self.grade_summary(db, f),
             "sessions_checked": checked,
             "followed": oc.get("followed", 0),
             "need_attention": oc.get("deviated", 0),
@@ -641,10 +680,18 @@ class Insights:
             buckets.setdefault(bucket(at), Counter())[result] += 1
         step = timedelta(days=1 if unit == "day" else 7)
         rows = []
+        S = SessionRecord
+        grade_totals = defaultdict(float)
+        grade_counts = Counter()
+        score = S.grade["score"].as_float()
+        for started, value in db.exec(self._grade_scope(f, select(S.started_at, score).where(score.is_not(None)))):
+            key = bucket(started)
+            grade_totals[key] += value
+            grade_counts[key] += 1
         for start in sorted(buckets):
             c = buckets[start]
             m = c["followed"] + c["partial"] + c["deviated"]
-            rows.append({"start": start, "end": min(start + step, f.end), "followed": c["followed"], "partial": c["partial"], "deviated": c["deviated"],
+            rows.append({"graded_calls": grade_counts[start], "average_grade": grade_totals[start] / grade_counts[start] if grade_counts[start] else None, "start": start, "end": min(start + step, f.end), "followed": c["followed"], "partial": c["partial"], "deviated": c["deviated"],
                          "not_measurable": c["not_measurable"], "pass_rate": pct(c["followed"], m), "n": m})
         S = SessionRecord
         first = db.exec(f.sessions(select(S.release_id, func.min(S.started_at)).where(S.release_id.is_not(None))).group_by(S.release_id)).all()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import Boolean, false
 from sqlmodel import (
@@ -17,6 +18,9 @@ from sqlmodel import (
 )
 
 
+from .columns import JSONDoc
+
+
 class ProcedureCheck(SQLModel, table=True):
     """One session x one procedure the router considered: whether it applied, was excluded (the session ended before
     the procedure started or finished), and, once checked, the rolled-up result. Rewritten whole by each run."""
@@ -28,6 +32,8 @@ class ProcedureCheck(SQLModel, table=True):
         ForeignKeyConstraint(["session_id"], ["sessions.id"], name="fk_procedure_checks_session", ondelete="CASCADE"),
     )
 
+    missing_rules: list[str] | None = Field(default=None, sa_column=Column(JSONDoc, nullable=True))
+    grade: dict[str, Any] | None = Field(default=None, sa_column=Column(JSONDoc, nullable=True))
     id: str = Field(primary_key=True, max_length=36)
     workspace_id: str = Field(max_length=128)
     session_id: str = Field(max_length=36)

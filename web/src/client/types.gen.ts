@@ -1392,6 +1392,50 @@ export type CallsResponse = {
 };
 
 /**
+ * CapFrequency
+ */
+export type CapFrequency = {
+    /**
+     * Procedure Id
+     */
+    procedure_id: string;
+    /**
+     * Rule Id
+     */
+    rule_id: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Calls
+     */
+    calls: number;
+};
+
+/**
+ * CapReason
+ */
+export type CapReason = {
+    /**
+     * Procedure Id
+     */
+    procedure_id: string;
+    /**
+     * Rule Id
+     */
+    rule_id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * Capabilities
  */
 export type Capabilities = {
@@ -2646,6 +2690,102 @@ export type GitHubAppOut = {
      * What's missing, in words to show.
      */
     problem: string | null;
+};
+
+/**
+ * Grade
+ */
+export type Grade = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Score
+     */
+    score: number | null;
+    /**
+     * Letter
+     */
+    letter: string | null;
+    /**
+     * Before Cap
+     */
+    before_cap: number | null;
+    /**
+     * Capped
+     */
+    capped: boolean;
+    /**
+     * Cap Reasons
+     */
+    cap_reasons: Array<CapReason>;
+    /**
+     * Ungraded Reason
+     */
+    ungraded_reason: string | null;
+    /**
+     * Goal Points
+     */
+    goal_points: number | null;
+    /**
+     * Step Credit
+     */
+    step_credit: number | null;
+    /**
+     * Steps
+     */
+    steps: number | null;
+    /**
+     * Procedures
+     */
+    procedures: number | null;
+    /**
+     * All Goals
+     */
+    all_goals: boolean | null;
+};
+
+/**
+ * GradeSummary
+ */
+export type GradeSummary = {
+    /**
+     * Average
+     */
+    average: number | null;
+    /**
+     * Procedure Average
+     */
+    procedure_average: number | null;
+    /**
+     * Procedure N
+     */
+    procedure_n: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Graded
+     */
+    graded: number;
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * All Goals
+     */
+    all_goals: number;
+    /**
+     * Capped
+     */
+    capped: number;
+    /**
+     * Cap Reasons
+     */
+    cap_reasons: Array<CapFrequency>;
 };
 
 /**
@@ -5596,6 +5736,7 @@ export type Problem = {
  * ProcedureCheckOut
  */
 export type ProcedureCheckOut = {
+    grade: Grade | null;
     /**
      * Procedure Id
      */
@@ -7319,6 +7460,7 @@ export type RepoProjectOut = {
  * ReportHeadline
  */
 export type ReportHeadline = {
+    grading: GradeSummary | null;
     /**
      * Sessions Checked
      *
@@ -8293,6 +8435,10 @@ export type RuleRef = {
  */
 export type RuleResultOut = {
     /**
+     * Required
+     */
+    required: boolean | null;
+    /**
      * Rule Id
      *
      * sop's stable rule id.
@@ -8646,6 +8792,7 @@ export type SessionClose = {
  * SessionDetail
  */
 export type SessionDetail = {
+    grade: Grade | null;
     /**
      * Id
      */
@@ -9134,6 +9281,7 @@ export type SessionProcedureFocus = {
  * SessionSummary
  */
 export type SessionSummary = {
+    grade: Grade | null;
     /**
      * Id
      */
@@ -10857,6 +11005,7 @@ export type Tiles = {
  * TilesValues
  */
 export type TilesValues = {
+    grading: GradeSummary | null;
     /**
      * Sessions Checked
      *
@@ -11160,6 +11309,14 @@ export type Trend = {
  * TrendBucket
  */
 export type TrendBucket = {
+    /**
+     * Average Grade
+     */
+    average_grade: number | null;
+    /**
+     * Graded Calls
+     */
+    graded_calls: number;
     /**
      * Start
      */
@@ -15876,6 +16033,22 @@ export type ListSessionsData = {
          */
         status?: 'open' | 'received' | 'routed' | 'checked' | 'excluded' | 'incomplete' | 'failed' | null;
         /**
+         * Grade
+         */
+        grade?: 'capped' | 'ungraded' | 'pending' | null;
+        /**
+         * Releases
+         */
+        releases?: Array<number> | null;
+        /**
+         * Test
+         */
+        test?: string | null;
+        /**
+         * Through
+         */
+        through?: string | null;
+        /**
          * Result
          *
          * The session's worst procedure result.
@@ -17897,6 +18070,85 @@ export type DismissSuggestionResponses = {
 };
 
 export type DismissSuggestionResponse = DismissSuggestionResponses[keyof DismissSuggestionResponses];
+
+export type InsightsGradingData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: {
+        /**
+         * Window
+         *
+         * 24h, 7d, 30d, 90d or 365d, ending now (default 7d). Ignored when `start` is given.
+         */
+        window?: string | null;
+        /**
+         * Start
+         *
+         * Window start (inclusive), on session start time.
+         */
+        start?: string | null;
+        /**
+         * End
+         *
+         * Window end (inclusive; default now).
+         */
+        end?: string | null;
+        /**
+         * Agent
+         */
+        agent?: string | null;
+        /**
+         * Procedure
+         */
+        procedure?: string | null;
+        /**
+         * Release
+         *
+         * Only sessions that ran these releases.
+         */
+        release?: Array<number> | null;
+        /**
+         * Channel
+         */
+        channel?: 'voice' | 'text' | null;
+        /**
+         * Test
+         *
+         * Only sessions that reported this A/B test.
+         */
+        test?: string | null;
+        /**
+         * Tag
+         *
+         * Only sessions with this tag (as they came in). Repeat for sessions with every one.
+         */
+        tag?: Array<string> | null;
+    };
+    url: '/v1/workspaces/{workspace}/insights/grading';
+};
+
+export type InsightsGradingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InsightsGradingError = InsightsGradingErrors[keyof InsightsGradingErrors];
+
+export type InsightsGradingResponses = {
+    /**
+     * Successful Response
+     */
+    200: GradeSummary;
+};
+
+export type InsightsGradingResponse = InsightsGradingResponses[keyof InsightsGradingResponses];
 
 export type InsightsOverviewData = {
     body?: never;

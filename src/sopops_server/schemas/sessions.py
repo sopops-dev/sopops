@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel as _BaseModel
 from pydantic import ConfigDict, Field
 
+from .grading import Grade
 from .base import BaseModel
 from .checks import CheckResultValue, ProcedureCheckOut
 
@@ -161,6 +162,7 @@ class SessionProcedureFocus(BaseModel):
 
 
 class SessionSummary(BaseModel):
+    grade: Grade | None = None
     id: str
     workspace: str
     agent_id: str | None = Field(description="The sop agent, if the payload's agent matched one.")

@@ -1,6 +1,7 @@
 """sopops [serve] [--host H] [--port P] [--database-url URL]
 sopops import FILE.jsonl --workspace WS [--database-url URL]
 sopops worker
+sopops grade-backfill [--batch-size N] [--database-url URL]
 sopops recluster [--workspace WS] [--procedure P] [--rule R] [--force] [--database-url URL]
 sopops calibrate --workspace WS [--procedure P] [--dry-run] [--database-url URL]
 sopops pr-status [--workspace WS] [--database-url URL]
@@ -34,14 +35,29 @@ from .schemas import SessionIn
 from .sop import Sop
 from .store import Store
 
-COMMANDS = ("serve", "import", "worker", "recluster", "calibrate", "pr-status", "lineage", "patterns", "reset-password")
+COMMANDS = ("grade-backfill", "serve", "import", "worker", "recluster", "calibrate", "pr-status", "lineage", "patterns", "reset-password")
 
 
 def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     command = argv.pop(0) if argv and argv[0] in COMMANDS else "serve"
-    {"serve": serve, "import": import_sessions, "worker": worker, "recluster": recluster, "calibrate": calibrate, "pr-status": pr_status,
+    {"grade-backfill": grade_backfill, "serve": serve, "import": import_sessions, "worker": worker, "recluster": recluster, "calibrate": calibrate, "pr-status": pr_status,
      "lineage": lineage, "patterns": patterns, "reset-password": reset_password}[command](argv)
+
+
+def grade_backfill(argv: list[str]) -> None:
+    from .grading import backfill_batch
+    parser = argparse.ArgumentParser(prog="sopops grade-backfill")
+    parser.add_argument("--database-url", default=database_url())
+    parser.add_argument("--batch-size", type=int, default=50)
+    args = parser.parse_args(argv)
+    if args.batch_size < 1:
+        parser.error("--batch-size must be positive")
+    store = Store(args.database_url, Sop())
+    total = 0
+    while count := backfill_batch(store, args.batch_size):
+        total += count
+        print(f"Grading backfill processed {total} sessions", flush=True)
 
 
 def serve(argv: list[str]) -> None:

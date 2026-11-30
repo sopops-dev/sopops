@@ -38,6 +38,8 @@ class RuleResult(SQLModel, table=True):
     option_of: str | None = Field(default=None, max_length=64, description="An option: its step's rule id.")
     rule_text: str = Field(sa_column=Column(Text, nullable=False))
     rule_text_hash: str = Field(max_length=64)
+    grade_breach: bool | None = None
+    required: bool | None = None
     status: str = Field(max_length=16)  # step: done|out_of_order|skipped|not_reached|not_applicable; never: violated|ok; warning: present|unheeded|absent
     evidence: list[dict[str, Any]] = Field(sa_column=Column(JSONDoc, nullable=False))  # [{turn, quote, source}]
     reason: str | None = Field(default=None, sa_column=Column(Text, nullable=True))

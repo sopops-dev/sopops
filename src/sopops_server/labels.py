@@ -10,7 +10,7 @@ the latest call on a rule wins, whether it's a label or an override (`sopops_ser
 that isn't a finding status (`FINDING_STATUSES`) says the finding is wrong, so it's suppressed and left out of
 Insights, as it is for an override; a finding status says it's right. A label never adds a finding: a mistake the
 checker missed is stored and shown on the session (and is a calibration label), but the session's result, its
-patterns and Insights stay what the checker found, so a correction never moves an Insights number unseen.
+patterns and pass rates keep the original judgment. Call and procedure grades use the corrected status.
 
 **Spot checks** come in batches, so the work doesn't grow with call volume. The queue holds one batch (the
 workspace's `spot_check_batch`, default `SPOT_CHECK_BATCH`), drawn the first time it's asked for; after that a new batch
@@ -161,6 +161,7 @@ class Labels:
         if source not in SOURCES:
             raise InvalidValue(f"source is one of {', '.join(SOURCES)}")
         with self._db() as db, db.begin():
+            db.exec(select(SessionRecord.id).where(SessionRecord.workspace_id == ws, SessionRecord.id == session_id).with_for_update()).first()
             r = db.exec(select(RuleResult).where(RuleResult.workspace_id == ws, RuleResult.session_id == session_id, RuleResult.procedure_id == procedure_id,
                                                  RuleResult.rule_id == rule_id)).first()
             if r is None:
@@ -173,7 +174,8 @@ class Labels:
                                                       SpotCheck.answered_at.is_(None))):
                 sc.answered_at, sc.label_id = row.created_at, row.id  # any label answers it
                 db.add(sc)
-        self.store.verdicts.refresh(ws, sessions=[session_id])
+            from .verdicts import refresh_findings
+            refresh_findings(db, ws, sessions=[session_id], sop=self.store.sop)
         with self._db() as db:
             f = db.exec(select(Finding).where(Finding.session_id == session_id, Finding.procedure_id == procedure_id, Finding.rule_id == rule_id)).first()
         return label_out(row, f.suppressed if f else None)

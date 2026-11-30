@@ -6684,6 +6684,79 @@
             }
           },
           {
+            "name": "grade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "capped",
+                    "ungraded",
+                    "pending"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grade"
+            }
+          },
+          {
+            "name": "releases",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Releases"
+            }
+          },
+          {
+            "name": "test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Test"
+            }
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Through"
+            }
+          },
+          {
             "name": "result",
             "in": "query",
             "required": false,
@@ -10709,6 +10782,216 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuggestionDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/insights/grading": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Insights Grading",
+        "operationId": "insights_grading",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "24h, 7d, 30d, 90d or 365d, ending now (default 7d). Ignored when `start` is given.",
+              "title": "Window"
+            },
+            "description": "24h, 7d, 30d, 90d or 365d, ending now (default 7d). Ignored when `start` is given."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window start (inclusive), on session start time.",
+              "title": "Start"
+            },
+            "description": "Window start (inclusive), on session start time."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window end (inclusive; default now).",
+              "title": "End"
+            },
+            "description": "Window end (inclusive; default now)."
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent"
+            }
+          },
+          {
+            "name": "procedure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Procedure"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sessions that ran these releases.",
+              "title": "Release"
+            },
+            "description": "Only sessions that ran these releases."
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "voice",
+                    "text"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sessions that reported this A/B test.",
+              "title": "Test"
+            },
+            "description": "Only sessions that reported this A/B test."
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sessions with this tag (as they came in). Repeat for sessions with every one.",
+              "title": "Tag"
+            },
+            "description": "Only sessions with this tag (as they came in). Repeat for sessions with every one."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeSummary"
                 }
               }
             }
@@ -19337,6 +19620,62 @@
         ],
         "title": "CallsResponse"
       },
+      "CapFrequency": {
+        "properties": {
+          "procedure_id": {
+            "type": "string",
+            "title": "Procedure Id"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "procedure_id",
+          "rule_id",
+          "text",
+          "reason",
+          "calls"
+        ],
+        "title": "CapFrequency"
+      },
+      "CapReason": {
+        "properties": {
+          "procedure_id": {
+            "type": "string",
+            "title": "Procedure Id"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "procedure_id",
+          "rule_id",
+          "reason"
+        ],
+        "title": "CapReason"
+      },
       "Capabilities": {
         "properties": {
           "llm": {
@@ -21554,6 +21893,213 @@
           "problem"
         ],
         "title": "GitHubAppOut"
+      },
+      "Grade": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "letter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter"
+          },
+          "before_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Cap"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped",
+            "default": false
+          },
+          "cap_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/CapReason"
+            },
+            "type": "array",
+            "title": "Cap Reasons",
+            "default": []
+          },
+          "ungraded_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ungraded Reason"
+          },
+          "goal_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Points"
+          },
+          "step_credit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Credit"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "procedures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procedures"
+          },
+          "all_goals": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "All Goals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "score",
+          "letter",
+          "before_cap",
+          "capped",
+          "cap_reasons",
+          "ungraded_reason",
+          "goal_points",
+          "step_credit",
+          "steps",
+          "procedures",
+          "all_goals"
+        ],
+        "title": "Grade"
+      },
+      "GradeSummary": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "procedure_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procedure Average"
+          },
+          "procedure_n": {
+            "type": "integer",
+            "title": "Procedure N"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "graded": {
+            "type": "integer",
+            "title": "Graded"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "all_goals": {
+            "type": "integer",
+            "title": "All Goals"
+          },
+          "capped": {
+            "type": "integer",
+            "title": "Capped"
+          },
+          "cap_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/CapFrequency"
+            },
+            "type": "array",
+            "title": "Cap Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "average",
+          "procedure_average",
+          "procedure_n",
+          "total",
+          "graded",
+          "pending",
+          "all_goals",
+          "capped",
+          "cap_reasons"
+        ],
+        "title": "GradeSummary"
       },
       "GroupConfig": {
         "properties": {
@@ -26624,6 +27170,16 @@
       },
       "ProcedureCheckOut": {
         "properties": {
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "procedure_id": {
             "type": "string",
             "title": "Procedure Id"
@@ -26823,6 +27379,7 @@
         },
         "type": "object",
         "required": [
+          "grade",
           "procedure_id",
           "procedure_name",
           "procedure_version",
@@ -29477,6 +30034,16 @@
       },
       "ReportHeadline": {
         "properties": {
+          "grading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GradeSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sessions_checked": {
             "type": "integer",
             "title": "Sessions Checked",
@@ -29613,6 +30180,7 @@
         },
         "type": "object",
         "required": [
+          "grading",
           "sessions_checked",
           "followed",
           "need_attention",
@@ -31370,6 +31938,17 @@
       },
       "RuleResultOut": {
         "properties": {
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          },
           "rule_id": {
             "type": "string",
             "title": "Rule Id",
@@ -31524,6 +32103,7 @@
         },
         "type": "object",
         "required": [
+          "required",
           "rule_id",
           "kind",
           "index",
@@ -31973,6 +32553,16 @@
       },
       "SessionDetail": {
         "properties": {
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -32257,6 +32847,7 @@
         },
         "type": "object",
         "required": [
+          "grade",
           "id",
           "workspace",
           "agent_id",
@@ -32954,6 +33545,16 @@
       },
       "SessionSummary": {
         "properties": {
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -33192,6 +33793,7 @@
         },
         "type": "object",
         "required": [
+          "grade",
           "id",
           "workspace",
           "agent_id",
@@ -36021,6 +36623,16 @@
       },
       "TilesValues": {
         "properties": {
+          "grading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GradeSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sessions_checked": {
             "type": "integer",
             "title": "Sessions Checked",
@@ -36153,6 +36765,7 @@
         },
         "type": "object",
         "required": [
+          "grading",
           "sessions_checked",
           "followed",
           "need_attention",
@@ -36537,6 +37150,22 @@
       },
       "TrendBucket": {
         "properties": {
+          "average_grade": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Grade"
+          },
+          "graded_calls": {
+            "type": "integer",
+            "title": "Graded Calls",
+            "default": 0
+          },
           "start": {
             "type": "string",
             "format": "date-time",
@@ -36582,6 +37211,8 @@
         },
         "type": "object",
         "required": [
+          "average_grade",
+          "graded_calls",
           "start",
           "end",
           "followed",

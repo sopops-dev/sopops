@@ -17,6 +17,7 @@ from ..schemas import (
     RuleInsights,
     VersionsResponse,
 )
+from ..schemas.insights import GradeSummary
 from ..store import Store
 from .deps import OPEN
 
@@ -37,6 +38,11 @@ def router(store: Store) -> APIRouter:
         tag: list[str] | None = Query(None, description="Only sessions with this tag (as they came in). Repeat for sessions with every one."),
     ) -> Filters:
         return Filters.make(workspace_id(workspace), window, start, end, agent, procedure, release, channel, test=test, tags=tag)
+
+    @r.get("/v1/workspaces/{workspace}/insights/grading", response_model=GradeSummary, dependencies=OPEN, tags=["insights"])
+    def insights_grading(f: Filters = Depends(insight_filters)) -> dict:
+        with store.insights._db() as db:
+            return store.insights.grade_summary(db, f)
 
     @r.get("/v1/workspaces/{workspace}/insights/overview", response_model=OverviewResponse, dependencies=OPEN, tags=["insights"])
     def insights_overview(f: Filters = Depends(insight_filters)) -> dict:
