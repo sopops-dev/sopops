@@ -100,7 +100,7 @@ function BlocksExplainer({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const { ws } = useWs();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-[min(1400px,calc(100%-4rem))] sm:p-8">
         <DialogHeader>
           <DialogTitle>How sopops builds an agent's instructions</DialogTitle>
           <DialogDescription>
@@ -132,14 +132,14 @@ export function GetSetUp({ items, empty, onHide }: { items: Item[]; empty: boole
   const done = items.filter((i) => i.done).length;
   const resume = setupProgress.get(ws);
   return (
-    <div className="max-w-[640px] py-4">
+    <div className="py-4">
       <h1 className="mb-1 text-2xl font-semibold">{auth?.org?.name ? `Welcome to ${auth.org.name}` : "Welcome"}</h1>
       <p className="text-muted-foreground mb-5">
         {done} of {items.length} done.
         {resume && (
           <>
             {" "}
-            <HrefLink href={setupHref(ws, resume.step, resume.flow)}>Go back to setup: {STEP_TITLE[resume.step].toLowerCase()}</HrefLink>
+            <HrefLink href={setupHref(ws, resume.step, resume.flow)}>Go back to setup: {STEP_TITLE[resume.step].replace(/^./, (c) => c.toLowerCase())}</HrefLink>
           </>
         )}
       </p>
