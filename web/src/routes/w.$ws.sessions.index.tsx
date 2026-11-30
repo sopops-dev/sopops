@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SessionsView } from "@/components/sessions";
 import type { SessionFilters } from "@/lib/api";
-import { tagList } from "@/lib/insights";
+import { nums, tagList } from "@/lib/insights";
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const oneOf = <T extends string>(v: unknown, options: readonly T[]) => (options.includes(v as T) ? (v as T) : undefined);
@@ -15,6 +15,8 @@ export const Route = createFileRoute("/w/$ws/sessions/")({
       .filter((v): v is (typeof RULE_STATUSES)[number] => !!v);
     const release = Number(s.release);
     return {
+      grade: oneOf(s.grade, ["capped", "ungraded", "pending"] as const),
+      releases: nums(s.releases), test: str(s.test), through: str(s.through),
       agent: str(s.agent),
       channel: oneOf(s.channel, ["voice", "text"] as const),
       status: oneOf(s.status, ["open", "received", "routed", "checked", "excluded", "incomplete", "failed"] as const),

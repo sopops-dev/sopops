@@ -13,6 +13,7 @@ import { ReviewStateChip, RuleTag, VerdictChip, usePatternIndex } from "../revie
 import { Button } from "../ui/button";
 import { ProblemsChart, TrendCharts } from "./charts";
 import { DeltaMark, HeaderHint, Hint, Legend, RateN, RewordedTag, Skel, StatusBar, TipBody, WidgetCard } from "./kit";
+import { GradeMetrics } from "../grades";
 import { AgentsTable, Callouts, LIVE, TilesRow, scopeOf } from "./overview";
 import { AsOf, ScopeBar } from "./scope";
 
@@ -341,6 +342,7 @@ export function ProcedureInsightsView({ id, filters, onFilters }: { id: string; 
           />
         ) : (
           <>
+            {d?.tiles.current.grading && <GradeMetrics data={d.tiles.current.grading} previous={d.tiles.prior.grading} scope={scope} procedure={id} title="Procedure grade" />}
             <TilesRow tiles={d?.tiles} scope={scope} procedure={id} loading={res.isPending} />
             {d && scope && <Callouts callouts={d.callouts} scope={scope} />}
             <WidgetCard

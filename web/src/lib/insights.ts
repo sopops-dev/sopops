@@ -11,7 +11,7 @@ export const tagList = (v: unknown): string[] | undefined => {
   const list = (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]).filter((t): t is string => typeof t === "string" && !!t);
   return list.length ? list : undefined;
 };
-const nums = (v: unknown): number[] | undefined => {
+export const nums = (v: unknown): number[] | undefined => {
   const list = (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]).map(Number).filter((n) => Number.isInteger(n));
   return list.length ? list : undefined;
 };
@@ -68,14 +68,14 @@ export function fmtDuration(seconds: number | null | undefined): string {
 }
 
 /** "YYYY-MM-DDTHH:mm" in local time, as the sessions list's datetime inputs keep it. */
-function local(iso: string, addMinutes = 0): string {
+export function local(iso: string, addMinutes = 0): string {
   const d = new Date(new Date(iso).getTime() + addMinutes * 60_000);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /** The window and filters an Insights response was computed for, as sessions-list filters. */
-export type Scope = { start: string; end: string; agent?: string | null; releases?: number[]; channel?: string | null; tags?: string[] };
+export type Scope = { start: string; end: string; agent?: string | null; releases?: number[]; channel?: string | null; test?: string | null; tags?: string[] };
 
 export function scopeFilters(scope: Scope | undefined): SessionFilters {
   if (!scope) return {};
@@ -84,6 +84,8 @@ export function scopeFilters(scope: Scope | undefined): SessionFilters {
     until: local(scope.end, 1), // the list's `until` is exclusive and minute-precise
     agent: scope.agent ?? undefined,
     channel: (scope.channel as SessionFilters["channel"]) ?? undefined,
+    releases: scope.releases && scope.releases.length > 1 ? scope.releases : undefined,
+    test: scope.test ?? undefined,
     release: scope.releases?.length === 1 ? scope.releases[0] : undefined,
     tag: scope.tags?.length ? scope.tags : undefined,
   };

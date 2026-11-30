@@ -1,5 +1,6 @@
 // SOP check results on a session: each procedure's result and rule statuses, with evidence that points into the transcript,
 // and the controls to correct a rule's status.
+import { GradeMark, numberGrade } from "./grades";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ProcedureCheckOut, RuleResultOut, SessionSummary } from "@/lib/api";
@@ -138,7 +139,7 @@ function RuleRow({
   // status, so "out of order" never truncates, and the text, evidence and controls all wrap inside the second.
   // In a narrow panel the list is one column and the status sits above the text.
   return (
-    <li className={cn("group col-span-full grid grid-cols-subgrid rounded-md px-2 py-1.5", (options || option) && "bg-muted/50", option && "pl-6", active && "bg-muted", finding && !active && "bg-err-soft/40", rule.suppressed && "opacity-70")}>
+    <li id={`judgment-${sessionId}-${key}`} className={cn("group col-span-full grid grid-cols-subgrid rounded-md px-2 py-1.5", (options || option) && "bg-muted/50", option && "pl-6", active && "bg-muted", finding && !active && "bg-err-soft/40", rule.suppressed && "opacity-70")}>
       <button ref={rowRef} type="button" className="col-span-full grid grid-cols-subgrid gap-y-1 text-left" onClick={() => onSelect(active ? null : key, first)} aria-expanded={active}>
         <span className="pt-px">
           <Tag className={rule.suppressed ? "line-through" : s.tone}>{s.label}</Tag>
@@ -209,6 +210,7 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: {
       <button type="button" className="flex w-full items-center gap-2 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
         <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{check.procedure_name ?? check.procedure_id}</span>
+        {check.grade && <GradeMark grade={check.grade} />}
         {state ? (
           <Tag>{state}</Tag>
         ) : (
@@ -226,6 +228,21 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: {
       {open && (
         <div className="@container mt-2 min-w-0 pl-6">
           {(check.excluded_reason || check.route_reason) && <p className="text-muted-foreground mb-2 text-sm">{check.excluded_reason ?? check.route_reason}</p>}
+          {check.grade && <div className="mb-2 text-sm">
+            {check.grade.ungraded_reason ?? <>{check.grade.goal_points} goal points + {numberGrade(40 * (check.grade.step_credit ?? 0) / (check.grade.steps || 1))} step points
+              {" "}({check.grade.step_credit}/{check.grade.steps} step credit) = {numberGrade(check.grade.before_cap)} before cap · Final <GradeMark grade={check.grade} /></>}
+            {check.grade.cap_reasons.map(reason => {
+              const rule = check.rules.find(r => r.rule_id === reason.rule_id);
+              return rule && <button type="button" className="block underline" key={rule.rule_id}
+                onClick={() => {
+                  const key = ruleKey(check.procedure_id, rule);
+                  onSelect(key);
+                  document.getElementById(`judgment-${sessionId}-${key}`)?.scrollIntoView({ block: "center" });
+                }}>
+                {reason.reason} · {rule.text}
+              </button>;
+            })}
+          </div>}
           {checked && (
             <p className="mb-2 text-sm">
               Goal{" "}
@@ -249,6 +266,21 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: {
               ))}
             </ul>
           )}
+          {check.grade && <div className="mb-2 text-sm">
+            {check.grade.ungraded_reason ?? <>{check.grade.goal_points} goal points + {numberGrade(40 * (check.grade.step_credit ?? 0) / (check.grade.steps || 1))} step points
+              {" "}({check.grade.step_credit}/{check.grade.steps} step credit) = {numberGrade(check.grade.before_cap)} before cap · Final <GradeMark grade={check.grade} /></>}
+            {check.grade.cap_reasons.map(reason => {
+              const rule = check.rules.find(r => r.rule_id === reason.rule_id);
+              return rule && <button type="button" className="block underline" key={rule.rule_id}
+                onClick={() => {
+                  const key = ruleKey(check.procedure_id, rule);
+                  onSelect(key);
+                  document.getElementById(`judgment-${sessionId}-${key}`)?.scrollIntoView({ block: "center" });
+                }}>
+                {reason.reason} · {rule.text}
+              </button>;
+            })}
+          </div>}
           {checked && (
             <CheckMetadata model={check.model} promptVersion={check.prompt_version} releaseId={check.release_id} />
           )}

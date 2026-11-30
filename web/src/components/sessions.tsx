@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Maximize2, Radio, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type SessionDetail, type SessionFilters, type SessionSummary, type SessionTurn, q, sdk, sessionQuery } from "@/lib/api";
-import { STATUS_MARK, ruleName } from "@/lib/insights";
+import { STATUS_MARK, local, ruleName } from "@/lib/insights";
 import { plural, when } from "@/lib/kinds";
 import { RULE_STATUS } from "@/lib/review";
 import { useSessionStream } from "@/lib/live";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
+import { GradeMark, numberGrade } from "./grades";
 import { ChecksPanel, Highlighted, RESULT, type Result, ResultTag, type TurnMarks, turnMarks } from "./checks";
 import { Banner, ErrorBanner, Note, PageTitle, Panel, Segmented, Sub, Tag } from "./bits";
 import { JsonBlock, JsonDialog, JsonInline } from "./json-view";
@@ -95,7 +96,7 @@ export function FilterSelect<T extends string>({
   );
 }
 
-const DRILL: (keyof SessionFilters)[] = ["eligible", "release", "procedure", "procedure_result", "rule", "rule_status", "pattern", "theme", "finding"];
+const DRILL: (keyof SessionFilters)[] = ["eligible", "release", "releases", "test", "procedure", "procedure_result", "rule", "rule_status", "pattern", "theme", "finding"];
 
 /** The drill-down filters Insights links set, as removable chips. */
 function DrillChips({ filters, onFilters }: { filters: SessionFilters; onFilters: (f: SessionFilters) => void }) {
@@ -108,6 +109,8 @@ function DrillChips({ filters, onFilters }: { filters: SessionFilters; onFilters
   const rulePat = rules.data?.items.find((p) => p.rule_id === filters.rule);
   const label = (k: keyof SessionFilters): string => {
     switch (k) {
+      case "test": return `Test ${filters.test}`;
+      case "releases": return `Releases ${filters.releases?.join(", ")}`;
       case "release":
         return `Release #${filters.release}`;
       case "procedure":
@@ -200,15 +203,16 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
         )}
         <FilterSelect label="Channel" value={filters.channel} options={[["voice", "Voice"], ["text", "Text"]]} onChange={(channel) => set({ channel })} />
         <FilterSelect label="Status" value={filters.status} options={(Object.keys(STATUS) as Status[]).map((s) => [s, s])} onChange={(status) => set({ status })} />
+        <FilterSelect label="Grade" value={filters.grade} options={[["capped", "Capped"], ["ungraded", "Ungraded"], ["pending", "Pending"]]} onChange={(grade) => set({ grade })} />
         <FilterSelect label="Result" value={filters.result} options={(Object.keys(RESULT) as Result[]).map((r) => [r, RESULT[r].label])} onChange={(result) => set({ result })} />
         <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
           <label className="flex items-center gap-2">
             From
-            <Input type="datetime-local" className="h-8 w-auto" value={filters.since ?? ""} onChange={(e) => set({ since: e.target.value || undefined })} />
+            <Input type="datetime-local" className="h-8 w-auto" value={filters.since ? local(filters.since) : ""} onChange={(e) => set({ since: e.target.value || undefined })} />
           </label>
           <label className="flex items-center gap-2">
             to
-            <Input type="datetime-local" className="h-8 w-auto" value={filters.until ?? ""} onChange={(e) => set({ until: e.target.value || undefined })} />
+            <Input type="datetime-local" className="h-8 w-auto" value={filters.through ? local(filters.through) : filters.until ?? ""} onChange={(e) => set({ through: undefined, until: e.target.value || undefined })} />
           </label>
         </div>
         {filtered && (
@@ -239,7 +243,7 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                {["Started", "Agent", "Channel", "Duration", "Turns", "Release", ...(showStatus ? ["Status"] : []), "Result", ...(focus ? ["Rules"] : [])].map((h) => (
+                {["Started", "Agent", "Channel", "Duration", "Turns", "Release", ...(showStatus ? ["Status"] : []), "Result", "Call grade", ...(focus ? ["Rules"] : [])].map((h) => (
                   <th key={h} className={cn("text-muted-foreground border-b px-2 py-2 text-left text-xs font-medium whitespace-nowrap", NUMERIC.has(h) && "text-right")}>
                     {h}
                   </th>
@@ -281,6 +285,7 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
                   <td className="border-b px-2 py-2">
                     <ResultTag result={focus ? s.procedure_check?.result : s.result} />
                   </td>
+                  <td className="border-b px-2 py-2"><GradeMark grade={s.grade} /></td>
                   {focus && (
                     <td className="border-b px-2 py-2">
                       <RuleDots rules={s.procedure_check?.rules ?? []} />
@@ -378,7 +383,8 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
               </SheetTitle>
               <SheetDescription className="text-muted-foreground mt-0.5 mb-3 flex flex-wrap items-center gap-2 text-sm">
                 <StatusTag status={s.status} reason={s.status_reason} />
-                {s.result && <ResultTag result={s.result} />}
+                <GradeMark grade={s.grade} />
+            {s.result && <ResultTag result={s.result} />}
                 <span>
                   {plural(s.turn_count, "turn", "turns")}
                   {s.duration_s != null ? `, ${clock(s.duration_s)} long` : ""}
@@ -490,6 +496,7 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
           <HrefLink href={wsHref(ws, "releases", s.release_id)}>#{s.release_id}</HrefLink>
           {release?.note && <span className="text-muted-foreground block text-sm break-words">{release.note}</span>}
         </> : "—"],
+    ["Call grade", s.grade?.ungraded_reason ?? (s.grade?.score != null ? <>{numberGrade(s.grade.before_cap)} across {s.grade.procedures} applicable procedures before the call ceiling · Final <GradeMark grade={s.grade} /></> : "Pending")],
     ["Tags", <SessionTags ws={ws} id={s.id} tags={s.tags ?? []} />],
     ["Platform version", s.version_ref ?? "—"],
     ["Platform", `${s.platform} (${s.channel})`],
@@ -509,6 +516,7 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
         aside={
           <span className="flex items-center gap-2">
             <StatusTag status={s.status} big />
+            <GradeMark grade={s.grade} />
             {s.result && <ResultTag result={s.result} big />}
           </span>
         }

@@ -38,7 +38,7 @@ const COPY: Record<CallMode, { title: string; help: string }> = {
   status: { title: "What actually happened?", help: "Pick the status this rule should have. It's kept with the session and used to recalibrate the checker." },
   missed: {
     title: "What did the checker miss?",
-    help: "The agent got this wrong and the checker passed it. It's shown here and used to recalibrate; the session's result and Insights keep what the checker found.",
+    help: "The agent got this wrong and the checker passed it. The corrected status updates the procedure and call grades and is saved for recalibration.",
   },
 };
 
@@ -101,6 +101,7 @@ export function RuleCallDialog({
       }
       onOpenChange(false);
       void qc.invalidateQueries({ queryKey: ["ws", ws, "session"] });
+      void qc.invalidateQueries({ queryKey: ["ws", ws, "sessions"] });
       void qc.invalidateQueries({ queryKey: ["ws", ws, "insights"] });
       void qc.invalidateQueries({ queryKey: ["ws", ws, "spot-checks"] });
     } catch (e) {
