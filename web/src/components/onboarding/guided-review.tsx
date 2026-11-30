@@ -16,7 +16,7 @@ import claudeLogo from "@/assets/claude-color.svg";
 import codexLogo from "@/assets/codex.svg";
 import { apiOrigin } from "@/lib/paths";
 import { useWs, wsHref } from "@/lib/workspace";
-import { setupHref } from "@/lib/setup";
+import { setupProgress } from "@/lib/setup";
 import { usePlatforms, type PlatformPick } from "@/lib/platforms";
 import { useSavePlatforms } from "../setup";
 
@@ -492,12 +492,14 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
   const isFirstReview =
     localStorage.getItem(milestoneKey) ===
     JSON.stringify([id, s.agent?.id, first?.id ?? "sample"]);
-  // The platform picked for the review is the team's platform; the wizard asks only to connect it.
+  // Home's "Finish setting up" checklist takes it from here. The platform picked for the review becomes the team's,
+  // so its "Connect calls" item names it.
   const addMore = async () => {
     const pick = REVIEW_PLATFORM[s.platform];
     if (pick && !plats.selected?.includes(pick))
       await savePlatforms([...(plats.selected ?? []), pick]).catch(() => {});
-    finish(setupHref(ws, "connect", "review"));
+    setupProgress.clear(ws);
+    finish(wsHref(ws));
   };
   const finish = (destination: string) => {
     if (!s.supports_finish || s.stage === "finished")

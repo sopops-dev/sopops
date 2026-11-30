@@ -4,15 +4,12 @@
 import { prefs } from "./prefs";
 
 export type StepKey = "name" | "account" | "team" | "people" | "models" | "platforms" | "blocks" | "agents" | "publish" | "connect";
-export type Flow = "first" | "solo" | "join" | "review";
+export type Flow = "first" | "solo" | "join";
 
 export const FLOWS: Record<Flow, StepKey[]> = {
   first: ["account", "name", "team", "people", "models", "platforms", "blocks", "agents", "publish", "connect"],
   solo: ["models", "platforms", "blocks", "agents", "publish", "connect"],
   join: ["name", "account", "platforms"],
-  // After the first call review: the account, name and team exist, the platform was picked there, and the reviewed
-  // agent is already in as drafts. Connecting comes first, for live calls; then the rest of the agents, then publishing.
-  review: ["connect", "agents", "publish"],
 };
 
 /** Each step's question, as its screen's title. */
