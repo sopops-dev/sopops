@@ -23,6 +23,48 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -135,6 +177,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -402,6 +486,48 @@
             "schema": {
               "type": "integer",
               "title": "Number"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -935,7 +1061,7 @@
             }
           },
           "404": {
-            "description": "Open sign-up is off."
+            "description": "Open sign-up is off. The detail says where accounts are made instead."
           },
           "409": {
             "description": "The email has an account (sign in instead), or nobody has one yet."
@@ -1704,17 +1830,71 @@
         ],
         "summary": "List Members",
         "operationId": "list_members",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/MemberOut"
                   },
-                  "type": "array",
                   "title": "Response List Members"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1729,14 +1909,14 @@
         "description": "Add people by email, as admins or members (owners can add owners). Someone with an account joins now; anyone\nelse gets an invite, whose link comes back to send them, and joins when they sign in with that email, any way.\nWhere a provider owns the team, it sends its own invite emails.",
         "operationId": "add_members",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AddPeopleIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1744,10 +1924,10 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PersonAdded"
                   },
-                  "type": "array",
                   "title": "Response Add Members"
                 }
               }
@@ -1904,16 +2084,60 @@
         "summary": "List Invites",
         "description": "Invites not yet used, withdrawn or expired. Where a provider owns the team, its invites, whose `id` is\nthe address they were sent to.",
         "operationId": "list_invites",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/InviteOut"
                   },
-                  "type": "array",
                   "title": "Response List Invites"
                 }
               }
@@ -1921,6 +2145,16 @@
           },
           "502": {
             "description": "The provider that owns the team wouldn't say."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       },
@@ -1932,14 +2166,14 @@
         "description": "Invite someone by email: the link comes back for you to send them (sopops sends no email). It works for 7\ndays, once, and replaces their open invite. Where a provider owns the team, the provider emails its own invite\nand `link` is empty.",
         "operationId": "create_invite",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/InviteIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -2221,17 +2455,71 @@
         "summary": "List Workspaces",
         "description": "The workspaces of the org you're working in (every workspace, with sign-in off).",
         "operationId": "list_workspaces",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/WorkspaceOut"
                   },
-                  "type": "array",
                   "title": "Response List Workspaces"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2268,6 +2556,48 @@
               "title": "Content"
             },
             "description": "Include each file's content, e.g. to export to git."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -2490,6 +2820,48 @@
               "type": "string",
               "title": "Path"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -2589,6 +2961,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -2919,6 +3333,48 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -3056,6 +3512,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -3386,6 +3884,48 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -3523,6 +4063,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -3853,6 +4435,48 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -3990,6 +4614,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -4319,6 +4985,48 @@
             "schema": {
               "type": "string",
               "title": "Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -4875,6 +5583,48 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -5079,6 +5829,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -5298,6 +6090,48 @@
                 }
               ],
               "title": "Release"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -5626,6 +6460,18 @@
             }
           },
           {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
             "name": "agent",
             "in": "query",
             "required": false,
@@ -5940,6 +6786,26 @@
               "title": "Cursor"
             },
             "description": "`next_cursor` from the previous page."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of a numbered page, instead of a cursor.",
+              "title": "Offset"
+            },
+            "description": "Start of a numbered page, instead of a cursor."
           },
           {
             "name": "limit",
@@ -7346,6 +8212,48 @@
               "title": "Imports"
             },
             "description": "Include onboarding tokens made by imports."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -7492,7 +8400,7 @@
           "patterns"
         ],
         "summary": "List Patterns",
-        "description": "Rule patterns (every finding on a rule) with their named failure modes, counted in the window, each with\nits verdict and review state; `clustered_at`: the workspace's last clustering.",
+        "description": "Return rule groups with counts and verdicts in the requested window. With `visible_rows`, each page entry\nis a named issue supported by multiple sessions. The enclosing rule supplies context.",
         "operationId": "list_patterns",
         "parameters": [
           {
@@ -7502,6 +8410,64 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "visible_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Page named failure modes supported by multiple sessions, with their rules as context.",
+              "default": false,
+              "title": "Visible Rows"
+            },
+            "description": "Page named failure modes supported by multiple sessions, with their rules as context."
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "real",
+                    "acceptable",
+                    "sop_wrong",
+                    "checker_wrong"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "any",
+                    "has",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
             }
           },
           {
@@ -7534,6 +8500,48 @@
                 }
               ],
               "title": "Rule"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           },
           {
@@ -7672,6 +8680,492 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PatternsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/patterns/ignored": {
+      "get": {
+        "tags": [
+          "patterns"
+        ],
+        "summary": "List Ignored Patterns",
+        "description": "Ignored patterns, most recently ignored first, to bring one back.",
+        "operationId": "list_ignored_patterns",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "summary_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Summary Only"
+            }
+          },
+          {
+            "name": "procedure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Procedure"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IgnoredPatternsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore": {
+      "post": {
+        "tags": [
+          "patterns"
+        ],
+        "summary": "Ignore Pattern",
+        "description": "Hide a pattern from the patterns list, the review queue and Insights callouts (a rule pattern hides its\nfailure modes too). Its findings still come in and count toward rates; restore it to see it again.",
+        "operationId": "ignore_pattern",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pattern Id"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default 365d.",
+              "title": "Window"
+            },
+            "description": "Default 365d."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Release"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "voice",
+                    "text"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sessions with this tag. Repeat for every one.",
+              "title": "Tag"
+            },
+            "description": "Only sessions with this tag. Repeat for every one."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/IgnoreIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatternDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "patterns"
+        ],
+        "summary": "Restore Pattern",
+        "description": "Bring an ignored pattern back.",
+        "operationId": "restore_pattern",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pattern Id"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default 365d.",
+              "title": "Window"
+            },
+            "description": "Default 365d."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Release"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "voice",
+                    "text"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sessions with this tag. Repeat for every one.",
+              "title": "Tag"
+            },
+            "description": "Only sessions with this tag. Repeat for every one."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatternDetail"
                 }
               }
             }
@@ -7935,7 +9429,7 @@
           "review"
         ],
         "summary": "Review Queue",
-        "description": "Active leaf patterns (a rule pattern that isn't split, else its failure modes) by review state, most\nsessions first: by default what needs a reviewer (`needs_review`, `regressed`); `state=open` for verdicts\nwaiting for a fix, and so on. `counts` has every state.",
+        "description": "Recurring named issues by review state, most sessions first. The default states are `needs_review` and\n`regressed`. Use `state=open` for verdicts waiting for a fix. `counts` covers every state.",
         "operationId": "review_queue",
         "parameters": [
           {
@@ -7946,6 +9440,104 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "procedure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Procedure"
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "real",
+                    "acceptable",
+                    "sop_wrong",
+                    "checker_wrong"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "any",
+                    "has",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "name": "named_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Show recurring named issues. Set false to inspect historical review states on unclustered rules.",
+              "default": true,
+              "title": "Named Only"
+            },
+            "description": "Show recurring named issues. Set false to inspect historical review states on unclustered rules."
+          },
+          {
+            "name": "regressed_first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Prioritize regressions before sorting by session count.",
+              "default": false,
+              "title": "Regressed First"
+            },
+            "description": "Prioritize regressions before sorting by session count."
           },
           {
             "name": "limit",
@@ -8236,6 +9828,16 @@
             }
           },
           {
+            "name": "include_choices",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Choices"
+            }
+          },
+          {
             "name": "agent",
             "in": "query",
             "required": false,
@@ -8354,6 +9956,48 @@
               "type": "string",
               "default": "value",
               "title": "Sort"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -8667,22 +10311,67 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "generating",
-                    "proposed",
-                    "applied",
-                    "dismissed",
-                    "pr_open",
-                    "merged",
-                    "failed"
-                  ],
-                  "type": "string"
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "generating",
+                      "proposed",
+                      "applied",
+                      "dismissed",
+                      "pr_open",
+                      "merged",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
                 },
                 {
                   "type": "null"
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -10826,6 +12515,48 @@
               "title": "Workspace"
             },
             "description": "The team, whose own models apply over the deployment's."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -11164,6 +12895,48 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -12070,6 +13843,48 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -12125,6 +13940,48 @@
             "schema": {
               "type": "integer",
               "title": "Installation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -12451,16 +14308,60 @@
         "summary": "List Support Teams",
         "description": "The teams you can start a support session against: each one's id, name, workspaces, and whether it allows\nsupport sessions at all. Staff only \u2014 anyone else gets the same 404 as the feature being off.",
         "operationId": "list_support_teams",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/SupportTeamOut"
                   },
-                  "type": "array",
                   "title": "Response List Support Teams"
                 }
               }
@@ -12468,6 +14369,16 @@
           },
           "404": {
             "description": "Support sessions aren't set up on this sopops (SOPOPS_SUPPORT_EMAILS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -12480,6 +14391,50 @@
         "summary": "Get Org Support",
         "description": "Who from support has opened a session on your team's workspace, when, how long for and how much they\ndid; and whether support access is allowed at all.",
         "operationId": "get_org_support",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -12493,6 +14448,16 @@
           },
           "404": {
             "description": "Support sessions aren't set up on this sopops (SOPOPS_SUPPORT_EMAILS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       },
@@ -12504,14 +14469,14 @@
         "description": "Allow or refuse support sessions against your team. Off, nobody from support can start one; a session\nalready running still ends at its own time. Owners and admins.",
         "operationId": "set_org_support",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/OrgSupportIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -12713,6 +14678,58 @@
             "schema": {
               "type": "string",
               "title": "Workspace"
+            }
+          },
+          {
+            "name": "open_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Open Only"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -13116,6 +15133,48 @@
               "type": "integer",
               "default": 0,
               "title": "After"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset.",
+              "title": "Limit"
+            },
+            "description": "Page size. When another page exists, pass the X-Next-Offset response header as offset."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -14733,6 +16792,91 @@
         }
       }
     },
+    "/v1/workspaces/{workspace}/guided": {
+      "get": {
+        "summary": "Guided Summary",
+        "description": "Whether this team has finished a first call review (a verdict, on a real or sample call), so home stops\nsending it back there.",
+        "operationId": "guided_summary",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Start Guided",
+        "operationId": "start_guided",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Start"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairing"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace}/imports/{id}/guided": {
       "get": {
         "summary": "Guided State",
@@ -14817,55 +16961,6 @@
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/workspaces/{workspace}/guided": {
-      "post": {
-        "summary": "Start Guided",
-        "operationId": "start_guided",
-        "parameters": [
-          {
-            "name": "workspace",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Workspace"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Start"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Pairing"
-                }
               }
             }
           },
@@ -19635,6 +21730,365 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "IgnoreIn": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Who ignored it, when nobody is signed in (free text)."
+          }
+        },
+        "type": "object",
+        "title": "IgnoreIn"
+      },
+      "IgnoredPatternOut": {
+        "properties": {
+          "pattern_id": {
+            "type": "string",
+            "title": "Pattern Id"
+          },
+          "procedure_id": {
+            "type": "string",
+            "title": "Procedure Id"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "sub",
+              "other"
+            ],
+            "title": "Kind",
+            "description": "`rule`: every finding on a rule; `sub`: a named failure mode of it; `other`: findings that fit none."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "theme_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "title": "Status"
+          },
+          "findings": {
+            "type": "integer",
+            "title": "Findings",
+            "description": "Findings in the window."
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Sessions with a finding in the window."
+          },
+          "total_findings": {
+            "type": "integer",
+            "title": "Total Findings",
+            "description": "All time."
+          },
+          "suppressed": {
+            "type": "integer",
+            "title": "Suppressed",
+            "description": "Suppressed findings in the window (not in `findings` or `sessions`).",
+            "default": 0
+          },
+          "first_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "theme_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Name"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleOut"
+            },
+            "type": "array",
+            "title": "Examples"
+          },
+          "session_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Session Ids",
+            "description": "In the report: the most recent sessions (up to 12)."
+          },
+          "need_attention_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need Attention Pct",
+            "description": "In the report: sessions in it that need attention / all that do."
+          },
+          "clustered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clustered At",
+            "description": "Rule patterns: the last clustering. Sub-patterns: the last recluster that changed their findings materially."
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its current verdict (its rule pattern's, when it has none of its own). On the patterns list and a pattern's page."
+          },
+          "review_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "needs_review",
+                  "open",
+                  "fixing",
+                  "fixed",
+                  "regressed",
+                  "closed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review State",
+            "description": "On the patterns list and a pattern's page. `needs_review`: no verdict, a verdict carried over by a recluster, or one older than a recluster that changed its findings. `open`: real or sop_wrong with no suggestion applied. `fixing`: a suggestion applied (draft or pull request), waiting for its release to be live and for enough sessions on it. `fixed`: no findings in 10 sessions on that release or later. `regressed`: findings came back on such sessions. `closed`: acceptable or checker_wrong."
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_verdict",
+                  "carried_over",
+                  "reclustered",
+                  "reworded",
+                  "came_back"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason",
+            "description": "Why it needs review: `no_verdict`; `carried_over` (by a recluster); `reclustered` (its findings changed since the verdict); `reworded` (the rule was reworded after an acceptable or checker_wrong verdict); `came_back` (regressed). Null otherwise."
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Name",
+            "description": "A failure mode's rule pattern."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_id",
+          "procedure_id",
+          "rule_id",
+          "parent_id",
+          "kind",
+          "name",
+          "description",
+          "theme_id",
+          "status",
+          "findings",
+          "sessions",
+          "total_findings",
+          "suppressed",
+          "first_seen",
+          "last_seen",
+          "theme_name",
+          "examples",
+          "session_ids",
+          "need_attention_pct",
+          "clustered_at",
+          "verdict",
+          "review_state",
+          "review_reason",
+          "review_note",
+          "ignored_at",
+          "ignored_by",
+          "rule",
+          "parent_name"
+        ],
+        "title": "IgnoredPatternOut"
+      },
+      "IgnoredPatternsResponse": {
+        "properties": {
+          "pattern_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pattern Ids",
+            "description": "Ignored IDs when summary metadata is requested."
+          },
+          "procedures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Procedures",
+            "description": "Procedures with ignored patterns when summary metadata is requested."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IgnoredPatternOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Most recently ignored first; `findings` and `sessions` are all time (within the findings TTL)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_ids",
+          "procedures",
+          "items"
+        ],
+        "title": "IgnoredPatternsResponse"
+      },
       "ImportOut": {
         "properties": {
           "id": {
@@ -22228,7 +24682,13 @@
             },
             "type": "array",
             "title": "Steps",
-            "description": "In order; at least one."
+            "description": "The actions to check. At least one step is required."
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "Require completed steps to follow the listed sequence. Defaults to false.",
+            "default": false
           },
           "never": {
             "items": {
@@ -23198,8 +25658,38 @@
             ],
             "title": "Review Note"
           },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
+          },
           "rule": {
             "$ref": "#/components/schemas/RuleRef"
+          },
+          "ignored_with_rule": {
+            "type": "boolean",
+            "title": "Ignored With Rule",
+            "description": "A failure mode whose rule pattern is ignored: hidden along with it.",
+            "default": false
           },
           "sub_patterns": {
             "items": {
@@ -23301,7 +25791,10 @@
           "review_state",
           "review_reason",
           "review_note",
+          "ignored_at",
+          "ignored_by",
           "rule",
+          "ignored_with_rule",
           "sub_patterns",
           "verdict_history",
           "suppressed_count",
@@ -23538,6 +26031,30 @@
               }
             ],
             "title": "Review Note"
+          },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
           }
         },
         "type": "object",
@@ -23565,12 +26082,47 @@
           "verdict",
           "review_state",
           "review_reason",
-          "review_note"
+          "review_note",
+          "ignored_at",
+          "ignored_by"
         ],
         "title": "PatternOut"
       },
       "PatternsResponse": {
         "properties": {
+          "page_pattern_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Pattern Ids",
+            "description": "Ordered ids of the recurring issues on this page when visible_rows is enabled."
+          },
+          "total_patterns": {
+            "type": "integer",
+            "title": "Total Patterns"
+          },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Themes"
+          },
+          "procedures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Procedures"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/RulePatternOut"
@@ -23594,6 +26146,10 @@
         },
         "type": "object",
         "required": [
+          "page_pattern_ids",
+          "total_patterns",
+          "themes",
+          "procedures",
           "items",
           "clustered_at"
         ],
@@ -24105,6 +26661,12 @@
             ],
             "title": "Release Id"
           },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "The SOP checked for this session explicitly required the listed step sequence.",
+            "default": false
+          },
           "applicable": {
             "type": "boolean",
             "title": "Applicable",
@@ -24265,6 +26827,7 @@
           "procedure_name",
           "procedure_version",
           "release_id",
+          "order_matters",
           "applicable",
           "excluded_reason",
           "route_reason",
@@ -24358,7 +26921,13 @@
             },
             "type": "array",
             "title": "Steps",
-            "description": "In order; at least one."
+            "description": "The actions to check. At least one step is required."
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "Require completed steps to follow the listed sequence. Defaults to false.",
+            "default": false
           },
           "never": {
             "items": {
@@ -24412,6 +26981,7 @@
           "when",
           "guidance",
           "steps",
+          "order_matters",
           "never",
           "warning_signs",
           "delivery",
@@ -24490,7 +27060,13 @@
             },
             "type": "array",
             "title": "Steps",
-            "description": "In order; at least one."
+            "description": "The actions to check. At least one step is required."
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "description": "Require completed steps to follow the listed sequence. Defaults to false.",
+            "default": false
           },
           "never": {
             "items": {
@@ -25114,6 +27690,11 @@
             "type": "string",
             "title": "Guidance",
             "default": ""
+          },
+          "order_matters": {
+            "type": "boolean",
+            "title": "Order Matters",
+            "default": false
           },
           "steps": {
             "items": {
@@ -25925,7 +28506,7 @@
           "force": {
             "type": "boolean",
             "title": "Force",
-            "description": "Recluster even if no trigger fired (a rule still needs 8 findings).",
+            "description": "Recluster even if no trigger fired. A rule needs findings from at least two sessions.",
             "default": false
           }
         },
@@ -28662,6 +31243,30 @@
             ],
             "title": "Review Note"
           },
+          "ignored_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored At",
+            "description": "When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored."
+          },
+          "ignored_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ignored By"
+          },
           "sub_patterns": {
             "items": {
               "$ref": "#/components/schemas/PatternOut"
@@ -28706,6 +31311,8 @@
           "review_state",
           "review_reason",
           "review_note",
+          "ignored_at",
+          "ignored_by",
           "sub_patterns",
           "rule"
         ],
@@ -31484,6 +34091,64 @@
         ],
         "title": "SplitRow"
       },
+      "SpotCheckChoice": {
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "procedure_id": {
+            "type": "string",
+            "title": "Procedure Id"
+          },
+          "procedure_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procedure Name"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "step",
+              "option",
+              "never",
+              "warning"
+            ],
+            "title": "Kind"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "procedure_id",
+          "procedure_name",
+          "rule_id",
+          "kind",
+          "index"
+        ],
+        "title": "SpotCheckChoice"
+      },
       "SpotCheckDrawIn": {
         "properties": {
           "size": {
@@ -31756,6 +34421,14 @@
       },
       "SpotCheckResponse": {
         "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/SpotCheckChoice"
+            },
+            "type": "array",
+            "title": "Choices",
+            "description": "Distinct batch filter options when requested."
+          },
           "batch_id": {
             "anyOf": [
               {
@@ -31815,6 +34488,7 @@
         },
         "type": "object",
         "required": [
+          "choices",
           "batch_id",
           "drawn_at",
           "size",
@@ -32743,6 +35417,10 @@
       },
       "SuggestionsResponse": {
         "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/SuggestionSummary"
@@ -32753,6 +35431,7 @@
         },
         "type": "object",
         "required": [
+          "total",
           "items"
         ],
         "title": "SuggestionsResponse"

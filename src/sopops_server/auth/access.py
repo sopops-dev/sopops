@@ -127,7 +127,7 @@ ROUTES: dict[str, str] = {
         "file_history",                                         "migrate",         "create_release", "list_releases", "get_release", "activate", "publish", "list_agents",
         "list_fetches", "list_sessions", "stream_sessions", "get_session", "set_session_tags", "list_agent_tags", "set_agent_tags", "get_capture", "set_livekit", "delete_livekit", "test_livekit",
         "set_post_call_secret", "delete_post_call_secret", "set_elevenlabs_live", "list_tokens", "create_token", "revoke_token", "list_patterns",
-        "get_pattern", "recluster_patterns", "review_queue", "set_verdict", "override_finding", "label_rule", "spot_checks", "draw_spot_checks",
+        "get_pattern", "list_ignored_patterns", "ignore_pattern", "restore_pattern", "recluster_patterns", "review_queue", "set_verdict", "override_finding", "label_rule", "spot_checks", "draw_spot_checks",
         "get_spot_check_settings", "set_spot_check_settings", "export_regression", "calibrate",
         "list_suggestions", "get_suggestion", "suggest_edit", "apply_suggestion", "rewrite_suggestion", "dismiss_suggestion", "insights_overview",
         "insights_procedure", "insights_rule", "insights_compare", "insights_versions", "insights_report", "get_rule_lineage", "link_rule", "unlink_rule",
@@ -136,7 +136,7 @@ ROUTES: dict[str, str] = {
         "list_github_installations", "list_installation_repositories", "onboarding_capabilities", "list_platform_agents", "preview_livekit_cloud", "list_imports",
         "create_import", "import_sop_project", "set_import_originals", "start_agent_import", "get_import", "import_events", "import_stream",
         "update_import_proposal", "resolve_import_finding", "get_import_review", "decide_import_group", "edit_import_variable", "apply_import",
-        "start_guided", "renew_guided_prompt", "guided_state", "guided_action", "revoke_import_token", "discard_import", "open_import_pull_request", "get_ai_settings", "list_ai_models", "estimate_ai_cost", "get_analysis",
+        "start_guided", "renew_guided_prompt", "guided_state", "guided_summary", "guided_action", "revoke_import_token", "discard_import", "open_import_pull_request", "get_ai_settings", "list_ai_models", "estimate_ai_cost", "get_analysis",
     )},
 }
 

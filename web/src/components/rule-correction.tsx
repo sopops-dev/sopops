@@ -51,6 +51,7 @@ export function RuleCallDialog({
   onClosed,
   sessionId,
   procedureId,
+  orderMatters,
   rule,
 }: {
   mode: CallMode | null;
@@ -58,6 +59,7 @@ export function RuleCallDialog({
   onClosed?: () => void;
   sessionId: string;
   procedureId: string;
+  orderMatters: boolean;
   rule: RuleResultOut;
 }) {
   const { ws } = useWs();
@@ -75,8 +77,12 @@ export function RuleCallDialog({
   }, [mode, rule.override]);
   if (!mode) return <Dialog open={false} onOpenChange={onOpenChange} />;
   // a right finding happened as some finding status (out of order rather than skipped); a wrong one as something else
-  const statuses =
-    mode === "override" ? (correct == null ? [] : KIND_STATUSES[rule.kind].filter((s) => isFinding(s) === correct)) : mode === "missed" ? MISSED_STATUSES[rule.kind] : KIND_STATUSES[rule.kind].filter((s) => s !== rule.status);
+  const choices = mode === "missed" ? MISSED_STATUSES[rule.kind] : KIND_STATUSES[rule.kind];
+  const statuses = choices.filter((s) => {
+    if (s === "out_of_order" && !orderMatters) return false;
+    if (mode === "override") return isFinding(s) === correct;
+    return s !== rule.status;
+  });
   const ready = mode === "override" ? correct != null : picked != null;
   const copy = COPY[mode];
 

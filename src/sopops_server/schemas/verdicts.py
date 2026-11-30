@@ -11,6 +11,7 @@ from .base import BaseModel
 from .checks import EvidenceOut, RuleKind, RuleStatus
 
 VerdictKind = Literal["real", "acceptable", "sop_wrong", "checker_wrong"]
+VerdictFilter = VerdictKind | Literal["any", "has", "none"]
 ReviewState = Literal["needs_review", "open", "fixing", "fixed", "regressed", "closed"]
 ReviewReason = Literal["no_verdict", "carried_over", "reclustered", "reworded", "came_back"]
 REVIEW_REASON_HELP = ("Why it needs review: `no_verdict`; `carried_over` (by a recluster); `reclustered` (its findings changed since the verdict); "
@@ -118,7 +119,17 @@ class SpotCheckItem(BaseModel):
 SpotCheckWhy = Literal["close_call", "review_changed", "sample"]
 
 
+class SpotCheckChoice(BaseModel):
+    agent_id: str | None
+    procedure_id: str
+    procedure_name: str | None
+    rule_id: str
+    kind: RuleKind
+    index: int
+
+
 class SpotCheckResponse(BaseModel):
+    choices: list[SpotCheckChoice] = Field(default_factory=list, description="Distinct batch filter options when requested.")
     batch_id: str | None = Field(description="The current batch; null before the first is drawn.")
     drawn_at: datetime | None
     size: int = Field(description="Items in the batch, less those that expired unanswered (after 7 days).")

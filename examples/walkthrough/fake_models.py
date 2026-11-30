@@ -205,7 +205,7 @@ def check_rules(inputs: dict[str, Any]) -> dict[str, Any]:
 
 def headline(reason: str) -> str:
     """A finding's reason up to its first sentence end or the note in parentheses sopops adds (a required tool step's)."""
-    return reason.removeprefix("Done out of order (after a later step). ").split(".")[0].split(" (")[0].strip()
+    return reason.removeprefix("Completed outside the sequence required by the SOP. ").split(".")[0].split(" (")[0].strip()
 
 
 def cluster(inputs: dict[str, Any]) -> dict[str, Any]:

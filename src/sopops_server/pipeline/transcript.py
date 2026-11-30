@@ -43,7 +43,8 @@ def render_procedure(p: Procedure, variables: dict[str, str], with_rule_keys: bo
         out.append(f"When it applies: {fill(p.when, variables)}")
     if p.guidance:
         out.append(f"Guidance: {fill(p.guidance, variables)}")
-    for kind, title in (("step", "Steps"), ("never", "Never"), ("warning", "Warning signs")):
+    step_heading = "Steps (listed sequence required)" if p.order_matters else "Steps (flexible sequence)"
+    for kind, title in (("step", step_heading), ("never", "Never"), ("warning", "Warning signs")):
         rules = [r for r in p.rules if r.kind == kind]
         if not rules:
             continue

@@ -11,9 +11,10 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from .. import urls
+from .errors import route_miss
 
 NO_UI = """<!doctype html><meta charset="utf-8"><title>sopops</title>
 <body style="font:15px system-ui;max-width:60ch;margin:60px auto;padding:0 16px">
@@ -39,9 +40,10 @@ def router(ui: Path | None = None) -> APIRouter:
     @r.get("/{path:path}", include_in_schema=False)
     def spa(path: str, request: Request) -> Response:
         layout, under = urls.layout(request), urls.root_prefix(request)
-        # Under a prefix that isn't the UI's (the API's /api, say), a path no route answered is the API's 404.
+        # Under a prefix that isn't the UI's (the API's /api, say), a path no route answered is the API's 404 (or
+        # 405, for a path an API route has with another method).
         if path == "v1" or path.startswith("v1/") or (under and under != layout.ui):
-            return JSONResponse(status_code=404, content={"detail": "Not Found"})
+            return route_miss(request)
         if layout.ui and under != layout.ui:
             query = f"?{request.url.query}" if request.url.query else ""
             return RedirectResponse(f"{layout.ui}/{path}{query}", status_code=302)

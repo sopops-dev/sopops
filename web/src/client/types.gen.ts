@@ -2758,6 +2758,181 @@ export type HttpValidationError = {
 };
 
 /**
+ * IgnoreIn
+ */
+export type IgnoreIn = {
+    /**
+     * By
+     *
+     * Who ignored it, when nobody is signed in (free text).
+     */
+    by?: string | null;
+};
+
+/**
+ * IgnoredPatternOut
+ */
+export type IgnoredPatternOut = {
+    /**
+     * Pattern Id
+     */
+    pattern_id: string;
+    /**
+     * Procedure Id
+     */
+    procedure_id: string;
+    /**
+     * Rule Id
+     */
+    rule_id: string;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
+    /**
+     * Kind
+     *
+     * `rule`: every finding on a rule; `sub`: a named failure mode of it; `other`: findings that fit none.
+     */
+    kind: 'rule' | 'sub' | 'other';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Theme Id
+     */
+    theme_id: string | null;
+    /**
+     * Status
+     */
+    status: 'active' | 'retired';
+    /**
+     * Findings
+     *
+     * Findings in the window.
+     */
+    findings: number;
+    /**
+     * Sessions
+     *
+     * Sessions with a finding in the window.
+     */
+    sessions: number;
+    /**
+     * Total Findings
+     *
+     * All time.
+     */
+    total_findings: number;
+    /**
+     * Suppressed
+     *
+     * Suppressed findings in the window (not in `findings` or `sessions`).
+     */
+    suppressed: number;
+    /**
+     * First Seen
+     */
+    first_seen: string | null;
+    /**
+     * Last Seen
+     */
+    last_seen: string | null;
+    /**
+     * Theme Name
+     */
+    theme_name: string | null;
+    /**
+     * Examples
+     */
+    examples: Array<ExampleOut>;
+    /**
+     * Session Ids
+     *
+     * In the report: the most recent sessions (up to 12).
+     */
+    session_ids: Array<string>;
+    /**
+     * Need Attention Pct
+     *
+     * In the report: sessions in it that need attention / all that do.
+     */
+    need_attention_pct: number | null;
+    /**
+     * Clustered At
+     *
+     * Rule patterns: the last clustering. Sub-patterns: the last recluster that changed their findings materially.
+     */
+    clustered_at: string | null;
+    /**
+     * Its current verdict (its rule pattern's, when it has none of its own). On the patterns list and a pattern's page.
+     */
+    verdict: VerdictOut | null;
+    /**
+     * Review State
+     *
+     * On the patterns list and a pattern's page. `needs_review`: no verdict, a verdict carried over by a recluster, or one older than a recluster that changed its findings. `open`: real or sop_wrong with no suggestion applied. `fixing`: a suggestion applied (draft or pull request), waiting for its release to be live and for enough sessions on it. `fixed`: no findings in 10 sessions on that release or later. `regressed`: findings came back on such sessions. `closed`: acceptable or checker_wrong.
+     */
+    review_state: 'needs_review' | 'open' | 'fixing' | 'fixed' | 'regressed' | 'closed' | null;
+    /**
+     * Review Reason
+     *
+     * Why it needs review: `no_verdict`; `carried_over` (by a recluster); `reclustered` (its findings changed since the verdict); `reworded` (the rule was reworded after an acceptable or checker_wrong verdict); `came_back` (regressed). Null otherwise.
+     */
+    review_reason: 'no_verdict' | 'carried_over' | 'reclustered' | 'reworded' | 'came_back' | null;
+    /**
+     * Review Note
+     */
+    review_note: string | null;
+    /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
+    rule: RuleRef | null;
+    /**
+     * Parent Name
+     *
+     * A failure mode's rule pattern.
+     */
+    parent_name: string | null;
+};
+
+/**
+ * IgnoredPatternsResponse
+ */
+export type IgnoredPatternsResponse = {
+    /**
+     * Pattern Ids
+     *
+     * Ignored IDs when summary metadata is requested.
+     */
+    pattern_ids: Array<string>;
+    /**
+     * Procedures
+     *
+     * Procedures with ignored patterns when summary metadata is requested.
+     */
+    procedures: Array<string>;
+    /**
+     * Items
+     *
+     * Most recently ignored first; `findings` and `sessions` are all time (within the findings TTL).
+     */
+    items: Array<IgnoredPatternOut>;
+};
+
+/**
  * ImportOut
  */
 export type ImportOut = {
@@ -4351,9 +4526,15 @@ export type NewProcedure = {
     /**
      * Steps
      *
-     * In order; at least one.
+     * The actions to check. At least one step is required.
      */
     steps: Array<StepInput>;
+    /**
+     * Order Matters
+     *
+     * Require completed steps to follow the listed sequence. Defaults to false.
+     */
+    order_matters?: boolean;
     /**
      * Never
      */
@@ -4918,7 +5099,23 @@ export type PatternDetail = {
      * Review Note
      */
     review_note: string | null;
+    /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
     rule: RuleRef;
+    /**
+     * Ignored With Rule
+     *
+     * A failure mode whose rule pattern is ignored: hidden along with it.
+     */
+    ignored_with_rule: boolean;
     /**
      * Sub Patterns
      */
@@ -5087,12 +5284,40 @@ export type PatternOut = {
      * Review Note
      */
     review_note: string | null;
+    /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
 };
 
 /**
  * PatternsResponse
  */
 export type PatternsResponse = {
+    /**
+     * Page Pattern Ids
+     *
+     * Ordered ids of the recurring issues on this page when visible_rows is enabled.
+     */
+    page_pattern_ids: Array<string> | null;
+    /**
+     * Total Patterns
+     */
+    total_patterns: number;
+    /**
+     * Themes
+     */
+    themes: Array<string>;
+    /**
+     * Procedures
+     */
+    procedures: Array<string>;
     /**
      * Items
      */
@@ -5388,6 +5613,12 @@ export type ProcedureCheckOut = {
      */
     release_id: number | null;
     /**
+     * Order Matters
+     *
+     * The SOP checked for this session explicitly required the listed step sequence.
+     */
+    order_matters: boolean;
+    /**
      * Applicable
      *
      * The procedure applied to the session (false: the router found it didn't).
@@ -5502,9 +5733,15 @@ export type ProcedureConfig = {
     /**
      * Steps
      *
-     * In order; at least one.
+     * The actions to check. At least one step is required.
      */
     steps: Array<StepOutput>;
+    /**
+     * Order Matters
+     *
+     * Require completed steps to follow the listed sequence. Defaults to false.
+     */
+    order_matters: boolean;
     /**
      * Never
      */
@@ -5573,9 +5810,15 @@ export type ProcedureIn = {
     /**
      * Steps
      *
-     * In order; at least one.
+     * The actions to check. At least one step is required.
      */
     steps: Array<StepInput>;
+    /**
+     * Order Matters
+     *
+     * Require completed steps to follow the listed sequence. Defaults to false.
+     */
+    order_matters?: boolean;
     /**
      * Never
      */
@@ -5970,6 +6213,10 @@ export type ProposedProcedure = {
      * Guidance
      */
     guidance?: string;
+    /**
+     * Order Matters
+     */
+    order_matters?: boolean;
     /**
      * Steps
      */
@@ -6462,7 +6709,7 @@ export type ReclusterRequest = {
     /**
      * Force
      *
-     * Recluster even if no trigger fired (a rule still needs 8 findings).
+     * Recluster even if no trigger fired. A rule needs findings from at least two sessions.
      */
     force?: boolean;
 };
@@ -8007,6 +8254,16 @@ export type RulePatternOut = {
      */
     review_note: string | null;
     /**
+     * Ignored At
+     *
+     * When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.
+     */
+    ignored_at: string | null;
+    /**
+     * Ignored By
+     */
+    ignored_by: string | null;
+    /**
      * Sub Patterns
      */
     sub_patterns: Array<PatternOut>;
@@ -9507,6 +9764,36 @@ export type SplitRow = {
 };
 
 /**
+ * SpotCheckChoice
+ */
+export type SpotCheckChoice = {
+    /**
+     * Agent Id
+     */
+    agent_id: string | null;
+    /**
+     * Procedure Id
+     */
+    procedure_id: string;
+    /**
+     * Procedure Name
+     */
+    procedure_name: string | null;
+    /**
+     * Rule Id
+     */
+    rule_id: string;
+    /**
+     * Kind
+     */
+    kind: 'step' | 'option' | 'never' | 'warning';
+    /**
+     * Index
+     */
+    index: number;
+};
+
+/**
  * SpotCheckDrawIn
  */
 export type SpotCheckDrawIn = {
@@ -9630,6 +9917,12 @@ export type SpotCheckItem = {
  * SpotCheckResponse
  */
 export type SpotCheckResponse = {
+    /**
+     * Choices
+     *
+     * Distinct batch filter options when requested.
+     */
+    choices: Array<SpotCheckChoice>;
     /**
      * Batch Id
      *
@@ -10154,6 +10447,10 @@ export type SuggestionSummary = {
  * SuggestionsResponse
  */
 export type SuggestionsResponse = {
+    /**
+     * Total
+     */
+    total: number;
     /**
      * Items
      */
@@ -11866,7 +12163,22 @@ export type ListDeliveryData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/runtime/delivery';
 };
 
@@ -11932,7 +12244,22 @@ export type ListPlatformsData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/runtime/platforms';
 };
 
@@ -12081,7 +12408,22 @@ export type ListPushesData = {
          */
         number: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/releases/{number}/pushes';
 };
 
@@ -12397,7 +12739,7 @@ export type SignUpData = {
 
 export type SignUpErrors = {
     /**
-     * Open sign-up is off.
+     * Open sign-up is off. The detail says where accounts are made instead.
      */
     404: unknown;
     /**
@@ -12925,9 +13267,33 @@ export type CreateJoinLinkResponse = CreateJoinLinkResponses[keyof CreateJoinLin
 export type ListMembersData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/org/members';
 };
+
+export type ListMembersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListMembersError = ListMembersErrors[keyof ListMembersErrors];
 
 export type ListMembersResponses = {
     /**
@@ -13060,16 +13426,37 @@ export type CreatePasswordLinkResponse = CreatePasswordLinkResponses[keyof Creat
 export type ListInvitesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/org/invites';
 };
 
 export type ListInvitesErrors = {
     /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
      * The provider that owns the team wouldn't say.
      */
     502: unknown;
 };
+
+export type ListInvitesError = ListInvitesErrors[keyof ListInvitesErrors];
 
 export type ListInvitesResponses = {
     /**
@@ -13274,9 +13661,33 @@ export type LintResponse2 = LintResponses[keyof LintResponses];
 export type ListWorkspacesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces';
 };
+
+export type ListWorkspacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkspacesError = ListWorkspacesErrors[keyof ListWorkspacesErrors];
 
 export type ListWorkspacesResponses = {
     /**
@@ -13304,6 +13715,20 @@ export type ListFilesData = {
          * Include each file's content, e.g. to export to git.
          */
         content?: boolean;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
     };
     url: '/v1/workspaces/{workspace}/files';
 };
@@ -13437,7 +13862,22 @@ export type FileHistoryData = {
          */
         path: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/history/{path}';
 };
 
@@ -13499,7 +13939,22 @@ export type ConfigListAgentsData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/agents';
 };
 
@@ -13680,7 +14135,22 @@ export type ConfigAgentHistoryData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/agents/{id}/history';
 };
 
@@ -13761,7 +14231,22 @@ export type ConfigListInstructionsData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/instructions';
 };
 
@@ -13942,7 +14427,22 @@ export type ConfigInstructionHistoryData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/instructions/{id}/history';
 };
 
@@ -14023,7 +14523,22 @@ export type ConfigListProceduresData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/procedures';
 };
 
@@ -14204,7 +14719,22 @@ export type ConfigProcedureHistoryData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/procedures/{id}/history';
 };
 
@@ -14285,7 +14815,22 @@ export type ConfigListGroupsData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/groups';
 };
 
@@ -14466,7 +15011,22 @@ export type ConfigGroupHistoryData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/groups/{id}/history';
 };
 
@@ -14770,7 +15330,22 @@ export type SettingsHistoryData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/config/settings/history';
 };
 
@@ -14870,7 +15445,22 @@ export type ListReleasesData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/releases';
 };
 
@@ -15038,6 +15628,20 @@ export type ListAgentsData = {
          * Release
          */
         release?: number | null;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
     };
     url: '/v1/workspaces/{workspace}/agents';
 };
@@ -15211,6 +15815,10 @@ export type ListFetchesData = {
     };
     query?: {
         /**
+         * Offset
+         */
+        offset?: number;
+        /**
          * Agent
          *
          * sop agent id.
@@ -15295,6 +15903,12 @@ export type ListSessionsData = {
          * `next_cursor` from the previous page.
          */
         cursor?: string | null;
+        /**
+         * Offset
+         *
+         * Start of a numbered page, instead of a cursor.
+         */
+        offset?: number | null;
         /**
          * Limit
          */
@@ -16141,6 +16755,20 @@ export type ListTokensData = {
          * Include onboarding tokens made by imports.
          */
         imports?: boolean;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
     };
     url: '/v1/workspaces/{workspace}/tokens';
 };
@@ -16242,6 +16870,20 @@ export type ListPatternsData = {
     };
     query?: {
         /**
+         * Visible Rows
+         *
+         * Page named failure modes supported by multiple sessions, with their rules as context.
+         */
+        visible_rows?: boolean;
+        /**
+         * Theme
+         */
+        theme?: string | null;
+        /**
+         * Verdict
+         */
+        verdict?: 'real' | 'acceptable' | 'sop_wrong' | 'checker_wrong' | 'any' | 'has' | 'none' | null;
+        /**
          * Procedure
          */
         procedure?: string | null;
@@ -16249,6 +16891,20 @@ export type ListPatternsData = {
          * Rule
          */
         rule?: string | null;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
         /**
          * Window
          *
@@ -16302,6 +16958,196 @@ export type ListPatternsResponses = {
 };
 
 export type ListPatternsResponse = ListPatternsResponses[keyof ListPatternsResponses];
+
+export type ListIgnoredPatternsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: {
+        /**
+         * Summary Only
+         */
+        summary_only?: boolean;
+        /**
+         * Procedure
+         */
+        procedure?: string | null;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
+    url: '/v1/workspaces/{workspace}/patterns/ignored';
+};
+
+export type ListIgnoredPatternsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListIgnoredPatternsError = ListIgnoredPatternsErrors[keyof ListIgnoredPatternsErrors];
+
+export type ListIgnoredPatternsResponses = {
+    /**
+     * Successful Response
+     */
+    200: IgnoredPatternsResponse;
+};
+
+export type ListIgnoredPatternsResponse = ListIgnoredPatternsResponses[keyof ListIgnoredPatternsResponses];
+
+export type RestorePatternData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Pattern Id
+         */
+        pattern_id: string;
+    };
+    query?: {
+        /**
+         * Window
+         *
+         * Default 365d.
+         */
+        window?: string | null;
+        /**
+         * Start
+         */
+        start?: string | null;
+        /**
+         * End
+         */
+        end?: string | null;
+        /**
+         * Agent
+         */
+        agent?: string | null;
+        /**
+         * Release
+         */
+        release?: Array<number> | null;
+        /**
+         * Channel
+         */
+        channel?: 'voice' | 'text' | null;
+        /**
+         * Tag
+         *
+         * Only sessions with this tag. Repeat for every one.
+         */
+        tag?: Array<string> | null;
+    };
+    url: '/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore';
+};
+
+export type RestorePatternErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RestorePatternError = RestorePatternErrors[keyof RestorePatternErrors];
+
+export type RestorePatternResponses = {
+    /**
+     * Successful Response
+     */
+    200: PatternDetail;
+};
+
+export type RestorePatternResponse = RestorePatternResponses[keyof RestorePatternResponses];
+
+export type IgnorePatternData = {
+    /**
+     * Req
+     */
+    body?: IgnoreIn | null;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Pattern Id
+         */
+        pattern_id: string;
+    };
+    query?: {
+        /**
+         * Window
+         *
+         * Default 365d.
+         */
+        window?: string | null;
+        /**
+         * Start
+         */
+        start?: string | null;
+        /**
+         * End
+         */
+        end?: string | null;
+        /**
+         * Agent
+         */
+        agent?: string | null;
+        /**
+         * Release
+         */
+        release?: Array<number> | null;
+        /**
+         * Channel
+         */
+        channel?: 'voice' | 'text' | null;
+        /**
+         * Tag
+         *
+         * Only sessions with this tag. Repeat for every one.
+         */
+        tag?: Array<string> | null;
+    };
+    url: '/v1/workspaces/{workspace}/patterns/{pattern_id}/ignore';
+};
+
+export type IgnorePatternErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type IgnorePatternError = IgnorePatternErrors[keyof IgnorePatternErrors];
+
+export type IgnorePatternResponses = {
+    /**
+     * Successful Response
+     */
+    200: PatternDetail;
+};
+
+export type IgnorePatternResponse = IgnorePatternResponses[keyof IgnorePatternResponses];
 
 export type GetPatternData = {
     body?: never;
@@ -16412,6 +17258,34 @@ export type ReviewQueueData = {
         workspace: string;
     };
     query?: {
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Procedure
+         */
+        procedure?: string | null;
+        /**
+         * Theme
+         */
+        theme?: string | null;
+        /**
+         * Verdict
+         */
+        verdict?: 'real' | 'acceptable' | 'sop_wrong' | 'checker_wrong' | 'any' | 'has' | 'none' | null;
+        /**
+         * Named Only
+         *
+         * Show recurring named issues. Set false to inspect historical review states on unclustered rules.
+         */
+        named_only?: boolean;
+        /**
+         * Regressed First
+         *
+         * Prioritize regressions before sorting by session count.
+         */
+        regressed_first?: boolean;
         /**
          * Limit
          */
@@ -16564,6 +17438,10 @@ export type SpotChecksData = {
     };
     query?: {
         /**
+         * Include Choices
+         */
+        include_choices?: boolean;
+        /**
          * Agent
          */
         agent?: string | null;
@@ -16595,6 +17473,20 @@ export type SpotChecksData = {
          * Sort
          */
         sort?: 'value' | 'newest';
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
     };
     url: '/v1/workspaces/{workspace}/spot-checks';
 };
@@ -16787,7 +17679,21 @@ export type ListSuggestionsData = {
         /**
          * Status
          */
-        status?: 'generating' | 'proposed' | 'applied' | 'dismissed' | 'pr_open' | 'merged' | 'failed' | null;
+        status?: Array<'generating' | 'proposed' | 'applied' | 'dismissed' | 'pr_open' | 'merged' | 'failed'> | null;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
     };
     url: '/v1/workspaces/{workspace}/suggestions';
 };
@@ -17736,6 +18642,20 @@ export type ModelPricesData = {
          * The team, whose own models apply over the deployment's.
          */
         workspace?: string | null;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
     };
     url: '/v1/model-prices';
 };
@@ -17958,7 +18878,22 @@ export type ListAiModelsData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/ai/models';
 };
 
@@ -18597,7 +19532,22 @@ export type ListGithubInstallationsData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/github/installations';
 };
 
@@ -18633,7 +19583,22 @@ export type ListInstallationRepositoriesData = {
          */
         installation_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/github/installations/{installation_id}/repositories';
 };
 
@@ -18877,7 +19842,22 @@ export type GetSupportStateResponse = GetSupportStateResponses[keyof GetSupportS
 export type ListSupportTeamsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/support/teams';
 };
 
@@ -18886,7 +19866,13 @@ export type ListSupportTeamsErrors = {
      * Support sessions aren't set up on this sopops (SOPOPS_SUPPORT_EMAILS).
      */
     404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
 };
+
+export type ListSupportTeamsError = ListSupportTeamsErrors[keyof ListSupportTeamsErrors];
 
 export type ListSupportTeamsResponses = {
     /**
@@ -18902,7 +19888,22 @@ export type ListSupportTeamsResponse = ListSupportTeamsResponses[keyof ListSuppo
 export type GetOrgSupportData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/org/support';
 };
 
@@ -18911,7 +19912,13 @@ export type GetOrgSupportErrors = {
      * Support sessions aren't set up on this sopops (SOPOPS_SUPPORT_EMAILS).
      */
     404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
 };
+
+export type GetOrgSupportError = GetOrgSupportErrors[keyof GetOrgSupportErrors];
 
 export type GetOrgSupportResponses = {
     /**
@@ -19054,7 +20061,26 @@ export type ListImportsData = {
          */
         workspace: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Open Only
+         */
+        open_only?: boolean;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
+    };
     url: '/v1/workspaces/{workspace}/imports';
 };
 
@@ -19317,6 +20343,20 @@ export type ImportEventsData = {
          * After
          */
         after?: number;
+        /**
+         * Limit
+         *
+         * Page size. When another page exists, pass the X-Next-Offset response header as offset.
+         */
+        limit?: number | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Include Total
+         */
+        include_total?: boolean;
     };
     url: '/v1/workspaces/{workspace}/imports/{id}/events';
 };
@@ -20174,6 +21214,64 @@ export type OnboardingCheckResponses = {
 
 export type OnboardingCheckResponse = OnboardingCheckResponses[keyof OnboardingCheckResponses];
 
+export type GuidedSummaryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/guided';
+};
+
+export type GuidedSummaryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GuidedSummaryError = GuidedSummaryErrors[keyof GuidedSummaryErrors];
+
+export type GuidedSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type StartGuidedData = {
+    body: Start;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/guided';
+};
+
+export type StartGuidedErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartGuidedError = StartGuidedErrors[keyof StartGuidedErrors];
+
+export type StartGuidedResponses = {
+    /**
+     * Successful Response
+     */
+    201: Pairing;
+};
+
+export type StartGuidedResponse = StartGuidedResponses[keyof StartGuidedResponses];
+
 export type GuidedStateData = {
     body?: never;
     path: {
@@ -20237,36 +21335,6 @@ export type GuidedActionResponses = {
      */
     200: unknown;
 };
-
-export type StartGuidedData = {
-    body: Start;
-    path: {
-        /**
-         * Workspace
-         */
-        workspace: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/guided';
-};
-
-export type StartGuidedErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type StartGuidedError = StartGuidedErrors[keyof StartGuidedErrors];
-
-export type StartGuidedResponses = {
-    /**
-     * Successful Response
-     */
-    201: Pairing;
-};
-
-export type StartGuidedResponse = StartGuidedResponses[keyof StartGuidedResponses];
 
 export type RenewGuidedPromptData = {
     body?: never;

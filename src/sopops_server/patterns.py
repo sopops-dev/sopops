@@ -3,14 +3,14 @@
 - Every rule with findings has one **rule pattern** (`kind = rule`), named once when it's made by the reasoning model
   (`sopops_server.ai.programs.NamePattern`: what the agent did wrong, "Didn't read the order back"), or from the rule's text
   without one (`rule_phrase`). A pattern named without a model is named again by the next recluster (`name`).
-- Once a rule has `SPLIT_AT` findings, the reasoning model splits its findings into at most 5 named failure modes:
-  **sub-patterns** (`kind = sub`), plus one `other` sub-pattern for findings that fit none.
+- The inline pass starts at `SPLIT_AT` findings. The daily and on-demand passes can discover issues on smaller rules.
+  A new **sub-pattern** needs the same evidenced mistake in at least two sessions. Ungrouped findings are internal.
 - New findings on a split rule are **assigned** to one of its sub-patterns, or to `other`, by a decision (`sopops_server.ai.decide`).
 - A rule is **reclustered** when `RECLUSTER_NEW` findings arrived since its last clustering, or when `other` holds
   more than `OTHER_SHARE` of its findings (and at least `OTHER_MIN_NEW` arrived since), plus by the daily cron
   (`recluster_due`) and on demand (`sopops recluster`, `POST .../patterns/recluster`).
-- Reclustering keeps ids and names stable: each new cluster is matched to the old sub-pattern it shares the most
-  findings with (Jaccard over finding ids, at least `MATCH_JACCARD`), and keeps that pattern's id and name, so
+- Reclustering keeps ids and names stable: the model can identify an existing mode directly. For a new proposal, a matching
+  existing pattern with the same title and sampled membership Jaccard of at least `MATCH_JACCARD` also keeps its id, so
   verdicts on it keep applying. Old sub-patterns that match nothing are retired, not deleted; a retired one's verdict
   carries over to the cluster that took most of its findings (at least `MATCH_JACCARD`), unless that has its own. A
   sub-pattern's `clustered_at` is when a recluster last changed its members materially (made it, or matched it below
@@ -20,6 +20,14 @@
 - **Themes** group a procedure's rule patterns by the phase of the session where they happen; a model names and
   orders them, reusing existing theme names where they still fit (by key, else by member overlap).
 
+- Findings have a **TTL** (`FINDING_TTL`, 30 days; `SOPOPS_FINDING_TTL_DAYS`, 0 for none): a finding on a session that
+  started longer ago than that is left out of patterns. It isn't assigned (no model call), clustering doesn't see it,
+  and counts leave it out. The daily pass refreshes counts so findings age out; the patterns API counts no further back.
+
+- A pattern can be **ignored** (`ignore`, `restore`): it's left off the patterns page, the review queue and Insights
+  callouts (an ignored rule pattern takes its failure modes with it), and listed under `ignored`. Clustering goes on as
+  before, so a restored pattern is up to date; a retired failure mode's ignore carries over like its verdict.
+
 A finding's `pattern_id` is its most specific pattern: its sub-pattern once the rule is split, else the rule pattern.
 Each function takes an `AI` (tests pass a fake) and is plain, so it runs inline and as a Hatchet task.
 """
@@ -27,12 +35,13 @@ Each function takes an `AI` (tests pass a fake) and is plain, so it runs inline 
 from __future__ import annotations
 
 import logging
+import os
 import re
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING
+from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING, Any
 
 from sqlmodel import Session, func, select
 
@@ -51,7 +60,11 @@ from .ai.signatures import (
     ThemeIn,
 )
 from .orm import Finding, Pattern, ProcedureCheck, RuleResult, SessionRecord, Suggestion, Theme, Verdict
-from .verdicts import carry_over, refresh_findings
+from .auth import actor
+from .errors import NotFound
+from .labels import latest_calls
+from .pipeline.rollup import first_turn
+from .verdicts import carry_over, procedure_step_turns, refresh_findings
 
 if TYPE_CHECKING:
     from .ai.lm import AI
@@ -59,16 +72,18 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("sopops.patterns")
 
-SPLIT_AT = 8  # findings on a rule before it's split into failure modes
+SPLIT_AT = 8  # findings that trigger the first inline clustering pass
+MIN_PATTERN_SESSIONS = 2
 MAX_MODES = 5
 RECLUSTER_NEW = 25  # findings since the last clustering
 OTHER_SHARE = 0.25
 OTHER_MIN_NEW = 5  # the "other" trigger needs at least this many new findings since the last clustering
 MATCH_JACCARD = 0.3
 MATERIAL_JACCARD = 0.5  # a matched failure mode sharing less than this with its old members changed materially
-CLUSTER_SAMPLE = 150  # most recent findings shown to the model; older ones are assigned like new ones
+CLUSTER_SAMPLE = 150  # recent findings mixed with a sample of each older assignment
 ASSIGN_BATCH = 25
 MAX_THEMES = 6
+FINDING_TTL = timedelta(days=int(os.environ.get("SOPOPS_FINDING_TTL_DAYS", "30") or 0))  # 0: findings never age out
 
 KIND_LABEL = {"step": "Step", "option": "Step", "never": "Never", "warning": "Warning sign"}  # an OR option is part of its step
 INDEX_NAME = re.compile(r"^(Step \d+ missed|Never rule \d+ broken|Warning sign \d+ not acted on|Rule \d+)$")  # before names came from the rule
@@ -76,6 +91,17 @@ INDEX_NAME = re.compile(r"^(Step \d+ missed|Never rule \d+ broken|Warning sign \
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def ttl_cutoff() -> datetime | None:
+    """Sessions that started before this are too old for patterns (None: no TTL)."""
+    return _now() - FINDING_TTL if FINDING_TTL else None
+
+
+def _fresh(q):
+    """Only findings on sessions inside the TTL, for a query joined to sessions."""
+    cut = ttl_cutoff()
+    return q if cut is None else q.where(SessionRecord.started_at >= cut)
 
 
 def _id() -> str:
@@ -101,35 +127,131 @@ class FindingView:
     status: str
     reason: str
     quotes: list[str]
-    started_at: datetime | None = None
+    turns: list[str]
+    sequence: list[str]
 
+    def model_input(self, key: str) -> FindingIn:
+        return FindingIn(key=key, rule=self.rule_text, status=self.status, reason=self.reason,
+                         quotes=[q[:300] for q in self.quotes[:3]], turns=self.turns, sequence=self.sequence)
+
+    def has_evidence(self) -> bool:
+        return bool(self.turns or self.quotes) and (self.status != "out_of_order" or bool(self.sequence))
+
+
+def _finding_context(r: RuleResult, turns: list[dict[str, Any]], steps: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    evidence = r.evidence or []
+    anchors = [e["turn"] for e in evidence if isinstance(e.get("turn"), int) and 0 <= e["turn"] < len(turns)][:3]
+    sequence = []
+    if r.status == "out_of_order":
+        turn = first_turn([e for e in evidence if not e.get("approximate")])
+        if turn is not None and 0 <= turn < len(turns):
+            for step in sorted(steps, key=lambda step: abs(step["index"] - r.index)):
+                at = step["turn"]
+                if (step["status"] in ("done", "out_of_order") and at is not None and 0 <= at < len(turns)
+                        and (step["index"] - r.index) * (at - turn) < 0):
+                    sequence.append(f"Step {step['index']} at turn {at}: {step['text']}")
+                    anchors.append(at)
+                    if len(sequence) == 2:
+                        break
+            if sequence:
+                sequence.insert(0, f"Flagged step {r.index} at turn {turn}: {r.rule_text}")
+    if not anchors:
+        anchors = [0, len(turns) - 1]
+    nearby = list(range(len(turns))) if len(turns) <= 8 else list(dict.fromkeys(
+        i for offset in (0, -1, 1) for at in anchors if 0 <= (i := at + offset) < len(turns)
+    ))[:8]
+    excerpts = []
+    for i in sorted(nearby):
+        text = turns[i].get("text") or ""
+        if text:
+            excerpt = text if len(text) <= 240 else text[:240] + "…"
+            excerpts.append(f"[{i}] {turns[i].get('role', '')}: {excerpt}")
+    return excerpts, sequence
 
 
 def _views(db: Session, findings: list[Finding]) -> list[FindingView]:
     if not findings:
         return []
     rr = {r.id: r for r in db.exec(select(RuleResult).where(RuleResult.id.in_([f.rule_result_id for f in findings])))}
+    sessions = {f.session_id for f in findings}
+    turns = dict(db.exec(select(SessionRecord.id, SessionRecord.turns).where(SessionRecord.id.in_(sessions))).all())
+    calls = latest_calls(db, sessions)
+    steps = procedure_step_turns(db, {(r.session_id, r.procedure_id) for r in rr.values() if r.status == "out_of_order"}, verified_only=True)
     out = []
     for f in findings:
         r = rr.get(f.rule_result_id)
         if r is None:
             continue
-        quotes = [str(e.get("quote")) for e in (r.evidence or []) if e.get("quote") and e.get("source", "transcript") == "transcript"]
-        out.append(FindingView(f.id, f.session_id, f.procedure_id, f.rule_id, r.kind, r.index, r.rule_text, r.status, (r.reason or "").split(" (Lenient:")[0], quotes))
+        quotes = [str(e["quote"]) for e in (r.evidence or []) if e.get("quote") and not e.get("approximate")]
+        excerpts, sequence = _finding_context(r, turns.get(f.session_id, []), steps.get((f.session_id, r.procedure_id), []))
+        call = calls.get((f.session_id, f.procedure_id, f.rule_id))
+        if call and not call.correct:
+            quotes, excerpts, sequence = [], [], []  # A corrected false positive cannot support an issue.
+        out.append(FindingView(f.id, f.session_id, f.procedure_id, f.rule_id, r.kind, r.index, r.rule_text,
+                               r.status, r.reason or "", quotes, excerpts, sequence))
     return out
 
 
-def clusters_of(modes: list[FailureMode], keys: dict[str, FindingView]) -> list[tuple[str, str, set[str]]]:
-    """The model's failure modes as (name, description, finding ids): known keys only, each finding in at most one
-    mode, modes with at least 2 findings, at most MAX_MODES."""
+@dataclass
+class Cluster:
+    name: str
+    description: str
+    members: set[str]
+    existing_id: str | None
+
+
+def clusters_of(modes: list[FailureMode], keys: dict[str, FindingView], existing: dict[str, Pattern]) -> list[Cluster]:
+    """Resolve known modes first. Omitted findings and unsubstantiated new modes stay ungrouped."""
     seen: set[str] = set()
+    by_id: dict[str, Cluster] = {}
     out = []
-    for m in modes:
-        ids = {keys[k].id for k in dict.fromkeys(m.findings) if k in keys and k not in seen}
-        seen |= {k for k in m.findings if k in keys}
-        if len(ids) >= 2 and len(out) < MAX_MODES:
-            out.append((m.name.strip()[:200], m.description.strip(), ids))
+    for m in sorted(modes, key=lambda mode: mode.existing_mode is None):
+        prior = existing.get(m.existing_mode) if m.existing_mode else None
+        if m.existing_mode and prior is None:
+            continue
+        valid = [keys[k] for k in dict.fromkeys(m.findings) if k in keys and k not in seen and keys[k].has_evidence()]
+        if not valid:
+            continue
+        name = m.name.strip()[:200]
+        if prior is None and (len({v.session_id for v in valid}) < MIN_PATTERN_SESSIONS
+                              or name.casefold() in ("", "other", "miscellaneous", "unknown", "ungrouped", "uncategorized")
+                              or not m.description.strip()):
+            continue
+        members = {v.id for v in valid}
+        if prior is not None and prior.id in by_id:
+            by_id[prior.id].members.update(members)
+        elif len(out) < MAX_MODES:
+            cluster = Cluster(prior.name if prior else name, m.description.strip(), members, prior.id if prior else None)
+            out.append(cluster)
+            if prior is not None:
+                by_id[prior.id] = cluster
+        else:
+            continue
+        seen.update(k for k in m.findings if k in keys)
     return out
+
+
+def _cluster_sample(findings: list[Finding], limit: int) -> list[Finding]:
+    """Mix recent calls with examples spread across older assignments, including the ungrouped backlog."""
+    if len(findings) <= limit:
+        return findings
+    recent = findings[:limit // 2]
+    buckets: dict[str | None, list[Finding]] = defaultdict(list)
+    for finding in findings[len(recent):]:
+        buckets[finding.pattern_id].append(finding)
+    remaining = limit - len(recent)
+    quota: dict[str | None, int] = defaultdict(int)
+    while remaining:
+        for pid, bucket in buckets.items():
+            if quota[pid] < len(bucket):
+                quota[pid] += 1
+                remaining -= 1
+                if not remaining:
+                    break
+    for pid, count in quota.items():
+        bucket = buckets[pid]
+        recent.extend(bucket[(2 * i + 1) * len(bucket) // (2 * count)] for i in range(count))
+    return recent
 
 
 def themes_of(themes: list[ThemeGroup], pkeys: dict[str, Pattern], tkeys: dict[str, Theme]) -> list[tuple[str, str, str, list[str]]]:
@@ -186,14 +308,15 @@ class Patterns:
         """Put a checked session's unassigned findings into patterns, then recluster and regroup what's due
         (`recluster=False`: only report what's due, for a background job to pick up)."""
         with self._db() as db:
-            findings = list(db.exec(select(Finding).where(Finding.workspace_id == workspace, Finding.session_id == session_id, Finding.pattern_id.is_(None))))
+            q = _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id))
+            findings = list(db.exec(q.where(Finding.workspace_id == workspace, Finding.session_id == session_id, Finding.pattern_id.is_(None))))
         return self._assign_and_follow_up(workspace, findings, ai, recluster)
 
     def assign_pending(self, workspace: str | None = None, ai: AI | None = None, recluster: bool = True) -> Outcome:
         """Every finding without a pattern (a backfill, or after a model outage)."""
         out = Outcome()
         with self._db() as db:
-            q = select(Finding).where(Finding.pattern_id.is_(None))
+            q = _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id)).where(Finding.pattern_id.is_(None))
             if workspace:
                 q = q.where(Finding.workspace_id == workspace)
             findings = list(db.exec(q))
@@ -233,27 +356,30 @@ class Patterns:
     def _assign(self, ws: str, findings: list[Finding], ai: AI) -> int:
         """Rule pattern for every finding (created, then named, if new); the fast model picks a sub-pattern on split rules."""
         with spend.scope(self.store.engine, ws, "cluster", _only({f.session_id for f in findings})):
-            return self._assign_in_scope(ws, findings, ai)
+            return sum(self._assign_in_scope(ws, findings[i:i + CLUSTER_SAMPLE], ai) for i in range(0, len(findings), CLUSTER_SAMPLE))
 
     def _assign_in_scope(self, ws: str, findings: list[Finding], ai: AI) -> int:
         now = _now()
         created: list[str] = []
         with self._db() as db, db.begin():
             ids = [f.id for f in findings]
-            findings = list(db.exec(select(Finding).where(Finding.id.in_(ids))))
-            views = {v.id: v for v in _views(db, findings)}
+            findings = list(db.exec(select(Finding).where(Finding.id.in_(ids), Finding.pattern_id.is_(None)).order_by(Finding.id).with_for_update()))
+            if not findings:
+                return 0
             lins = lineage.lineages(db, ws)
             key = {f.id: (f.procedure_id, lins.get((f.procedure_id, f.rule_id), f.rule_id)) for f in findings}  # a rule's pattern is its lineage's
             rule_pats: dict[tuple[str, str], Pattern] = {}
             for f in findings:
                 if key[f.id] not in rule_pats:
-                    rule_pats[key[f.id]] = _rule_pattern(db, ws, *key[f.id], views.get(f.id), now, created)
+                    rule_pats[key[f.id]] = _rule_pattern(db, ws, *key[f.id], f.rule_result_id, now, created)
             subs = self._subs_by_rule(db, ws, list(rule_pats.values()))
             simple = [f for f in findings if not subs.get(rule_pats[key[f.id]].id)]
             for f in simple:
                 f.pattern_id = rule_pats[key[f.id]].id
                 db.add(f)
-            split = [f for f in findings if subs.get(rule_pats[key[f.id]].id) and f.id in views]
+            split = [f for f in findings if subs.get(rule_pats[key[f.id]].id)]
+            views = {v.id: v for v in _views(db, split)}
+            split = [f for f in split if f.id in views]
             for i in range(0, len(split), ASSIGN_BATCH):
                 batch = split[i : i + ASSIGN_BATCH]
                 choice = self._choose(ai, [views[f.id] for f in batch], {f.id: subs[rule_pats[key[f.id]].id] for f in batch})
@@ -320,25 +446,22 @@ class Patterns:
         """{finding id: pattern id}: a decision picks among each finding's rule's sub-patterns (other included)."""
         keys = {v.id: f"f{i + 1}" for i, v in enumerate(views)}
         mode_key: dict[str, str] = {}
-        rules: dict[str, list[FindingView]] = defaultdict(list)
+        rules: dict[tuple[str, str], list[FindingView]] = defaultdict(list)
         for v in views:
-            rules[v.rule_id].append(v)
+            if v.has_evidence():
+                rules[v.procedure_id, v.rule_id].append(v)
         groups = []
         for vs in rules.values():
             modes = {}
             for pat in options[vs[0].id]:
                 if pat.kind != "other":
-                    mode_key[pat.id] = f"m{len(mode_key) + 1}"
-                    modes[mode_key[pat.id]] = f"{pat.name}. {pat.description or ''}".strip()
+                    key = mode_key.setdefault(pat.id, f"m{len(mode_key) + 1}")
+                    modes[key] = f"{pat.name}. {pat.description or ''}".strip()
             groups.append(decide.AssignGroup(
                 rule=_rule_line(vs[0].kind, vs[0].index, vs[0].rule_text), modes=modes,
-                findings={keys[v.id]: {"status": v.status, "reason": v.reason, "quotes": v.quotes[:3]} for v in vs},
+                findings={keys[v.id]: v.model_input(keys[v.id]).model_dump(exclude={"key"}) for v in vs},
             ))
-        try:
-            picked = decide.assign(ai, groups)
-        except Exception:
-            log.exception("assigning findings to patterns failed; they go to other")
-            picked = {}
+        picked = decide.assign(ai, groups)
         return self._picked(views, options, keys, mode_key, picked)
 
     def _picked(self, views: list[FindingView], options: dict[str, list[Pattern]], keys: dict[str, str], mode_key: dict[str, str], picked: dict[str, str]) -> dict[str, str]:
@@ -372,26 +495,47 @@ class Patterns:
             return reason_due(rp, subs) is not None
 
     def recluster_due(self, workspace: str | None = None, ai: AI | None = None) -> Outcome:
-        """The daily pass: every rule whose triggers fire, or that gained findings since it was last clustered and has
-        enough to split; then themes for procedures that changed. Workspaces whose analysis is paused are skipped."""
+        """Retry assignments and revisit rules with at least two sessions when their evidence or clustering prompt changed.
+        Skip paused workspaces and regroup themes for changed procedures."""
         out = Outcome()
-        with self._db() as db:
-            q = select(Pattern).where(Pattern.kind == "rule")
-            if workspace:
-                q = q.where(Pattern.workspace_id == workspace)
-            rule_pats = list(db.exec(q))
-        paused = {ws for ws in {rp.workspace_id for rp in rule_pats} if self.store.analysis.paused(ws)}
-        rule_pats = [rp for rp in rule_pats if rp.workspace_id not in paused]
-        for ws in sorted({rp.workspace_id for rp in rule_pats}):  # rule patterns named without a model get the model's name
-            self.name(ws, ai=ai or self.store.ai_keys.ai(ws))
-        touched: set[tuple[str, str]] = set()
+        if workspace is None:
+            with self._db() as db:
+                pending = _fresh(select(Finding.workspace_id).join(SessionRecord, SessionRecord.id == Finding.session_id)).where(Finding.pattern_id.is_(None))
+                workspaces = set(db.exec(select(Pattern.workspace_id).distinct())) | set(db.exec(pending.distinct()))
+            failures = []
+            for ws in sorted(workspaces):
+                try:
+                    done = self.recluster_due(ws, ai)
+                except Exception as exc:
+                    log.exception("daily clustering failed for workspace %s", ws)
+                    failures.append(exc)
+                    continue
+                out.assigned += done.assigned
+                out.reclustered.extend(done.reclustered)
+                out.themed.extend(done.themed)
+            if failures:
+                raise ExceptionGroup("Daily clustering failed in some workspaces", failures)
+            return out
+
+        if self.store.analysis.paused(workspace):
+            return out
+        out.assigned = self.assign_pending(workspace, ai, recluster=False).assigned
+        with self._db() as db, db.begin():
+            rule_pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == workspace, Pattern.kind == "rule")))
+            for rp in rule_pats:
+                refresh_counts(db, rp)
+        if not rule_pats:
+            return out
+        ai = ai or self.store.ai_keys.ai(workspace)
+        self.name(workspace, ai=ai)
+        touched = set()
         for rp in rule_pats:
-            daily = rp.finding_count >= SPLIT_AT and rp.finding_count != rp.clustered_count
-            if (daily or self.due(rp.workspace_id, rp.procedure_id, rp.rule_id)) and self.recluster(rp.workspace_id, rp.procedure_id, rp.rule_id, ai or self.store.ai_keys.ai(rp.workspace_id), force=True):
+            changed = rp.finding_count != rp.clustered_count or rp.prompt_version != VERSIONS["cluster"]
+            if rp.session_count >= MIN_PATTERN_SESSIONS and changed and self.recluster(workspace, rp.procedure_id, rp.rule_id, ai, force=True):
                 out.reclustered.append(rp.rule_id)
-                touched.add((rp.workspace_id, rp.procedure_id))
-        for ws, pid in sorted({(p.workspace_id, p.procedure_id) for p in rule_pats}):
-            if ((ws, pid) in touched or self.themes_due(ws, pid)) and self.regroup_themes(ws, pid, ai or self.store.ai_keys.ai(ws), force=(ws, pid) in touched):
+                touched.add(rp.procedure_id)
+        for pid in sorted({p.procedure_id for p in rule_pats}):
+            if (pid in touched or self.themes_due(workspace, pid)) and self.regroup_themes(workspace, pid, ai, force=pid in touched):
                 out.themed.append(pid)
         return out
 
@@ -414,9 +558,8 @@ class Patterns:
         return out
 
     def recluster(self, ws: str, procedure_id: str, rule_id: str, ai: AI | None = None, force: bool = False) -> bool:
-        """Split a rule's findings (every wording's: `rule_id` is any rule of the lineage) into failure modes and match
-        them to the existing sub-patterns. Returns whether it ran (not when nothing is due, unless `force`; never with
-        fewer than SPLIT_AT findings)."""
+        """Reconcile findings across all wordings of a rule with its existing modes. Return whether it ran.
+        A forced pass still requires at least two distinct sessions."""
         with spend.scope(self.store.engine, ws, "cluster"):
             return self._recluster(ws, procedure_id, rule_id, ai, force)
 
@@ -428,85 +571,103 @@ class Patterns:
             if rp is None:
                 return False
             subs = list(db.exec(select(Pattern).where(Pattern.parent_id == rp.id, Pattern.status == "active")))
-            if rp.finding_count < SPLIT_AT or (not force and reason_due(rp, subs) is None):
+            if rp.session_count < MIN_PATTERN_SESSIONS or (not force and reason_due(rp, subs) is None):
                 return False
             findings = list(
                 db.exec(
-                    select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id)
+                    _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id))
                     .where(Finding.workspace_id == ws, Finding.procedure_id == procedure_id, lineage.in_lineage(Finding.rule_id, ws, procedure_id, rule_id))
                     .order_by(SessionRecord.started_at.desc(), Finding.id)
                 )
             )
-            sample = findings[:CLUSTER_SAMPLE]
+            sample = _cluster_sample(findings, CLUSTER_SAMPLE)
             views = _views(db, sample)
-        if len(views) < SPLIT_AT:
+        if len({f.session_id for f in findings}) < MIN_PATTERN_SESSIONS:
             return False
-        keys = {f"f{i + 1}": v for i, v in enumerate(views)}
-        v0 = views[0]
-        reply = ai.predict(
-            "reasoning", ClusterFindings, rule=_rule_line(v0.kind, v0.index, v0.rule_text),
-            findings=[FindingIn(key=k, status=v.status, reason=v.reason, quotes=v.quotes[:3]) for k, v in keys.items()],
-        )
-        self._apply_clusters(ws, rp.id, clusters_of(reply.modes, keys), [v.id for v in views], ai.model("reasoning"), VERSIONS["cluster"])
-        rest = [f.id for f in findings[CLUSTER_SAMPLE:]]
-        if rest:  # findings older than the model saw keep their sub-pattern if it's still active, else get assigned
-            with self._db() as db, db.begin():
-                active = set(db.exec(select(Pattern.id).where(Pattern.parent_id == rp.id, Pattern.status == "active", Pattern.kind == "sub")))
-                moved = [f for f in db.exec(select(Finding).where(Finding.id.in_(rest))) if f.pattern_id not in active]
-                for f in moved:
-                    f.pattern_id = None
-                    db.add(f)
-            if moved:
-                self._assign(ws, moved, ai)
+        keys = {f"f{i + 1}": v for i, v in enumerate(views) if v.has_evidence()}
+        existing = {f"m{i + 1}": p for i, p in enumerate(sorted((p for p in subs if p.kind == "sub"), key=lambda p: p.id))}
+        modes = []
+        if keys and (existing or len({v.session_id for v in keys.values()}) >= MIN_PATTERN_SESSIONS):
+            v0 = next(iter(keys.values()))
+            reply = ai.predict(
+                "reasoning", ClusterFindings, rule=_rule_line(v0.kind, v0.index, v0.rule_text),
+                existing_modes={key: f"{p.name}. {p.description or ''}".strip() for key, p in existing.items()},
+                findings=[v.model_input(key) for key, v in keys.items()],
+            )
+            modes = reply.modes
+        seen = {f.id for f in sample}
+        moved = self._apply_clusters(ws, rp, clusters_of(modes, keys, existing), seen, [f.id for f in findings if f.id not in seen],
+                                     ai.model("reasoning"), VERSIONS["cluster"])
+        if moved is None:
+            return False  # Another run already reconciled this snapshot.
+        if moved:
+            self._assign(ws, moved, ai)
         self.store.verdicts.refresh(ws, rules=[(procedure_id, rule_id)])
         return True
 
-    def _apply_clusters(self, ws: str, rule_pattern_id: str, clusters: list[tuple[str, str, set[str]]], seen: list[str], model: str | None, version: str) -> None:
+    def _apply_clusters(self, ws: str, snapshot: Pattern, clusters: list[Cluster], seen: set[str],
+                        rest: list[str], model: str | None, version: str) -> list[Finding] | None:
         now = _now()
         with self._db() as db, db.begin():
-            rp = db.get(Pattern, rule_pattern_id)
-            assert rp is not None
+            rp = db.exec(select(Pattern).where(Pattern.id == snapshot.id).with_for_update()).first()
+            if rp is None or rp.clustered_at != snapshot.clustered_at:
+                return None
             old = list(db.exec(select(Pattern).where(Pattern.parent_id == rp.id)))
             old_subs = [p for p in old if p.kind == "sub"]
             members: dict[str, set[str]] = defaultdict(set)
-            for fid, pid in db.exec(select(Finding.id, Finding.pattern_id).where(Finding.pattern_id.in_([p.id for p in old_subs]))):
+            for fid, pid in db.exec(select(Finding.id, Finding.pattern_id).where(Finding.pattern_id.in_([p.id for p in old_subs]), Finding.id.in_(seen))):
                 members[pid].add(fid)
-            # greedy one-to-one matching, best overlap first
+            # An existing key identifies the issue. Overlap alone cannot give a new diagnosis an old name or verdict.
             pairs = sorted(
-                ((jaccard(c[2], members[p.id]), i, p.id) for i, c in enumerate(clusters) for p in old_subs),
+                ((jaccard(c.members, members[p.id]), i, p.id) for i, c in enumerate(clusters) for p in old_subs
+                 if c.existing_id is None and c.name.casefold() == p.name.casefold()),
                 key=lambda x: (-x[0], x[1], x[2]),
             )
             match: dict[int, Pattern] = {}
             score_of: dict[int, float] = {}
             used: set[str] = set()
             by_id = {p.id: p for p in old_subs}
+            for i, cluster in enumerate(clusters):
+                if cluster.existing_id in by_id:
+                    pid = cluster.existing_id
+                    match[i] = by_id[pid]
+                    score_of[i] = jaccard(cluster.members, members[pid])
+                    used.add(pid)
             for score, i, pid in pairs:
                 if score < MATCH_JACCARD or i in match or pid in used:
                     continue
-                match[i], score_of[i], _ = by_id[pid], score, used.add(pid)
+                match[i], score_of[i] = by_id[pid], score
+                used.add(pid)
             target: dict[str, str] = {}
             successor: dict[int, str] = {}
-            for i, (name, desc, fids) in enumerate(clusters):
+            for i, cluster in enumerate(clusters):
                 p = match.get(i)
                 if p is None:
-                    p = Pattern(id=_id(), workspace_id=ws, procedure_id=rp.procedure_id, rule_id=rp.rule_id, parent_id=rp.id, kind="sub", name=name,
-                                description=desc, theme_id=rp.theme_id, created_at=now, updated_at=now)
+                    p = Pattern(id=_id(), workspace_id=ws, procedure_id=rp.procedure_id, rule_id=rp.rule_id, parent_id=rp.id, kind="sub", name=cluster.name,
+                                description=cluster.description, theme_id=rp.theme_id, created_at=now, updated_at=now)
+                if cluster.description:
+                    p.description = cluster.description
                 p.status, p.model, p.prompt_version, p.updated_at = "active", model, version, now  # a matched pattern keeps its id and name
                 if score_of.get(i, 0.0) < MATERIAL_JACCARD:
                     p.clustered_at = now
                 db.add(p)
                 successor[i] = p.id
-                for fid in fids:
+                for fid in cluster.members:
                     target[fid] = p.id
             carried = []
             for p in old_subs:
                 if p.id not in used:
                     p.status, p.updated_at = "retired", now
                     db.add(p)
-                    best = max(((jaccard(c[2], members[p.id]), i) for i, c in enumerate(clusters)), default=(0.0, -1))
+                    best = max(((jaccard(c.members, members[p.id]), i) for i, c in enumerate(clusters) if i in match), default=(0.0, -1))
                     if best[0] >= MATCH_JACCARD:
                         carried.append((p.id, successor[best[1]]))
             carry_over(db, ws, carried, now)
+            for old_id, new_id in carried:  # an ignored failure mode stays ignored under its successor
+                was, nxt = by_id[old_id], db.get(Pattern, new_id)
+                if was.ignored_at is not None and nxt is not None and nxt.ignored_at is None:
+                    nxt.ignored_at, nxt.ignored_by = now, was.ignored_by
+                    db.add(nxt)
             other = next((p for p in old if p.kind == "other"), None)
             if other is None:
                 other = Pattern(id=_id(), workspace_id=ws, procedure_id=rp.procedure_id, rule_id=rp.rule_id, parent_id=rp.id, kind="other",
@@ -517,10 +678,45 @@ class Patterns:
             for f in db.exec(select(Finding).where(Finding.id.in_(seen))):
                 f.pattern_id = target.get(f.id, other.id)
                 db.add(f)
+            # Make unsampled findings pending in the same transaction as the new modes. A failed
+            # batch can then be retried without marking its findings as genuine mismatches.
+            moved = []
+            active_ids = set(successor.values())
+            for i in range(0, len(rest), 500):
+                for f in db.exec(select(Finding).where(Finding.id.in_(rest[i:i + 500])).with_for_update()):
+                    if rp.prompt_version != version or f.pattern_id not in active_ids:
+                        f.pattern_id = None
+                        db.add(f)
+                        moved.append(f)
             db.flush()
             refresh_counts(db, rp)
-            rp.clustered_count, rp.clustered_at, rp.model, rp.prompt_version = rp.finding_count, now, model, version
+            rp.clustered_count, rp.clustered_at, rp.model, rp.prompt_version = len(seen) + len(rest), now, model, version
             db.add(rp)
+        return moved
+
+    # --- ignoring --------------------------------------------------------------------------------------------------
+
+    def ignore(self, ws: str, pattern_id: str, by: str | None = None) -> Pattern:
+        """Hide a pattern (already ignored: unchanged). `by` is who, unless someone is signed in."""
+        a = actor.get()
+        with self._db() as db, db.begin():
+            p = _owned(db, ws, pattern_id)
+            if p.ignored_at is None:
+                p.ignored_at, p.ignored_by = _now(), ((a.name or a.email) if a else by) or None
+                db.add(p)
+        return p
+
+    def restore(self, ws: str, pattern_id: str) -> Pattern:
+        with self._db() as db, db.begin():
+            p = _owned(db, ws, pattern_id)
+            p.ignored_at = p.ignored_by = None
+            db.add(p)
+        return p
+
+    def ignored(self, ws: str) -> list[Pattern]:
+        """Ignored patterns, most recently ignored first."""
+        with self._db() as db:
+            return list(db.exec(select(Pattern).where(Pattern.workspace_id == ws, Pattern.ignored_at.is_not(None)).order_by(Pattern.ignored_at.desc(), Pattern.id)))
 
     # --- themes ----------------------------------------------------------------------------------------------------
 
@@ -602,12 +798,13 @@ class Patterns:
                     db.delete(t)
 
 
-def _rule_pattern(db: Session, ws: str, procedure_id: str, lineage_id: str, view: FindingView | None, now: datetime, created: list[str] | None = None) -> Pattern:
+def _rule_pattern(db: Session, ws: str, procedure_id: str, lineage_id: str, rule_result_id: str, now: datetime, created: list[str] | None = None) -> Pattern:
     """The rule pattern of a lineage (created if new, named from the finding's rule's text; its id is added to
     `created`, for `Patterns.name`)."""
     p = db.exec(select(Pattern).where(Pattern.workspace_id == ws, Pattern.procedure_id == procedure_id, Pattern.rule_id == lineage_id, Pattern.kind == "rule")).first()
     if p is None:
-        text = view.rule_text if view else ""
+        result = db.get(RuleResult, rule_result_id)
+        text = result.rule_text if result else ""
         p = Pattern(id=_id(), workspace_id=ws, procedure_id=procedure_id, rule_id=lineage_id, kind="rule", name=rule_phrase(text)[:256],
                     description=text, created_at=now, updated_at=now)
         db.add(p)
@@ -617,6 +814,25 @@ def _rule_pattern(db: Session, ws: str, procedure_id: str, lineage_id: str, view
     return p
 
 
+def _owned(db: Session, ws: str, pattern_id: str) -> Pattern:
+    p = db.get(Pattern, pattern_id)
+    if p is None or p.workspace_id != ws:
+        raise NotFound(f"no pattern '{pattern_id}'")
+    return p
+
+
+def is_recurring_issue(p: Pattern) -> bool:
+    """A named mode backed by independent sessions, eligible for the customer-facing lists."""
+    return p.kind == "sub" and p.status == "active" and p.session_count >= MIN_PATTERN_SESSIONS
+
+
+def hidden(pats: list[Pattern], parents: dict[str, Pattern] | None = None) -> set[str]:
+    """Ids of the patterns an ignore hides: ignored ones, and the failure modes of an ignored rule pattern (`parents`:
+    rule patterns not in `pats`, by id)."""
+    by_id = {**(parents or {}), **{p.id: p for p in pats}}
+    return {p.id for p in pats if p.ignored_at is not None or (p.parent_id and (q := by_id.get(p.parent_id)) is not None and q.ignored_at is not None)}
+
+
 def named_by_model(p: Pattern, texts: list[str]) -> bool:
     """Whether a rule pattern's name came from a model: not an index name, and not one of its rule's texts trimmed
     (what it gets without a model)."""
@@ -624,19 +840,19 @@ def named_by_model(p: Pattern, texts: list[str]) -> bool:
 
 
 def refresh_counts(db: Session, rule_pat: Pattern) -> None:
-    """Counts and first/last seen for a rule pattern (every finding on its lineage) and its sub-patterns."""
+    """Counts and first/last seen for a rule pattern (every finding on its lineage) and its sub-patterns, inside the TTL."""
     family = [rule_pat, *db.exec(select(Pattern).where(Pattern.parent_id == rule_pat.id))]
     ids = [p.id for p in family]
     rows = db.exec(
-        select(Finding.pattern_id, func.count(Finding.id), func.count(func.distinct(Finding.session_id)), func.min(SessionRecord.started_at), func.max(SessionRecord.started_at))
-        .join(SessionRecord, SessionRecord.id == Finding.session_id)
+        _fresh(select(Finding.pattern_id, func.count(Finding.id), func.count(func.distinct(Finding.session_id)), func.min(SessionRecord.started_at), func.max(SessionRecord.started_at))
+        .join(SessionRecord, SessionRecord.id == Finding.session_id))
         .where(Finding.pattern_id.in_(ids))
         .group_by(Finding.pattern_id)
     ).all()
     stats = {r[0]: r[1:] for r in rows}
     total = db.exec(
-        select(func.count(Finding.id), func.count(func.distinct(Finding.session_id)), func.min(SessionRecord.started_at), func.max(SessionRecord.started_at))
-        .join(SessionRecord, SessionRecord.id == Finding.session_id)
+        _fresh(select(func.count(Finding.id), func.count(func.distinct(Finding.session_id)), func.min(SessionRecord.started_at), func.max(SessionRecord.started_at))
+        .join(SessionRecord, SessionRecord.id == Finding.session_id))
         .where(Finding.workspace_id == rule_pat.workspace_id, Finding.procedure_id == rule_pat.procedure_id,
                lineage.in_lineage(Finding.rule_id, rule_pat.workspace_id, rule_pat.procedure_id, rule_pat.rule_id))
     ).one()
@@ -684,11 +900,10 @@ def rekey(db: Session, ws: str, procedure_id: str) -> None:
     family |= {c.id: family[c.parent_id] for c in db.exec(select(Pattern).where(Pattern.parent_id.in_(list(family))))}  # type: ignore[index]
     stray = [f for f in db.exec(select(Finding).where(Finding.workspace_id == ws, Finding.procedure_id == procedure_id, Finding.pattern_id.in_(list(family))))
              if family[f.pattern_id] != lin(f.rule_id)]  # type: ignore[index]
-    views = {v.id: v for v in _views(db, stray)}
     for f in stray:
         lid = lin(f.rule_id)
         if lid not in keep:
-            keep[lid] = _rule_pattern(db, ws, procedure_id, lid, views.get(f.id), now)
+            keep[lid] = _rule_pattern(db, ws, procedure_id, lid, f.rule_result_id, now)
         touched |= {lid, family[f.pattern_id]}  # type: ignore[index]
         f.pattern_id = _landing(db, ws, keep[lid], now).id
         db.add(f)

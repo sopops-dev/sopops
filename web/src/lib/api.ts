@@ -54,6 +54,36 @@ export async function call<T>(p: Promise<{ data?: T; error?: unknown; response?:
   return r.data as T;
 }
 
+export type PageParams = { offset: number; limit: number; include_total?: boolean };
+type PageRequest<T> = (page: PageParams) => Promise<{ data?: T; error?: unknown; response?: Response }>;
+
+export async function readPage<T>(request: PageRequest<T>, page: PageParams) {
+  const pending = request(page);
+  const value = await call(pending);
+  const headers = (await pending).response!.headers;
+  const header = headers.get("X-Next-Offset");
+  const next = header === null ? null : Number(header);
+  if (next !== null && (!Number.isSafeInteger(next) || next <= page.offset)) throw new Error("Invalid next page offset.");
+  const total = headers.get("X-Total-Count");
+  return { value, next, total: total === null ? undefined : Number(total) };
+}
+
+/** A picker or cross-reference may need the whole collection. Table views request one page at a time. */
+export async function allPages<T>(request: PageRequest<T>, combine: (pages: T[]) => T): Promise<T> {
+  const pages: T[] = [];
+  let offset: number | null = 0;
+  do {
+    const page: { value: T; next: number | null } = await readPage(request, { offset, limit: 200 });
+    pages.push(page.value);
+    offset = page.next;
+  } while (offset !== null);
+  return pages.length === 1 ? pages[0] : combine(pages);
+}
+
+export function allRows<T>(request: PageRequest<T[]>) {
+  return allPages(request, (pages) => pages.flat());
+}
+
 /** The session ended (expired, or signed out elsewhere): to the sign-in page, then back here. */
 export function toSignIn() {
   const here = appPath() + window.location.search;
@@ -92,7 +122,7 @@ const path = (workspace: string) => ({ path: { workspace } });
 
 export const q = {
   auth: () => queryOptions({ queryKey: ["auth"], queryFn: () => call(sdk.authSession()), staleTime: 60_000 }),
-  workspaces: () => queryOptions({ queryKey: ["workspaces"], queryFn: () => call(sdk.listWorkspaces()) }),
+  workspaces: () => queryOptions({ queryKey: ["workspaces"], queryFn: () => allRows((query) => sdk.listWorkspaces({ query })) }),
   config: (ws: string) =>
     queryOptions({
       queryKey: ["ws", ws, "config"],
@@ -108,7 +138,7 @@ export const q = {
       },
     }),
   draft: (ws: string) => queryOptions({ queryKey: ["ws", ws, "draft"], queryFn: () => call(sdk.draft(path(ws))) }),
-  releases: (ws: string) => queryOptions({ queryKey: ["ws", ws, "releases"], queryFn: () => call(sdk.listReleases(path(ws))) }),
+  releases: (ws: string) => queryOptions({ queryKey: ["ws", ws, "releases"], queryFn: () => allRows((query) => sdk.listReleases({ ...path(ws), query })) }),
   sessions: (ws: string, filters: SessionFilters) =>
     infiniteQueryOptions({
       queryKey: ["ws", ws, "sessions", filters],
@@ -119,7 +149,7 @@ export const q = {
     }),
   agentTags: (ws: string) => queryOptions({ queryKey: ["ws", ws, "agent-tags"], queryFn: () => call(sdk.listAgentTags(path(ws))) }),
   session: (ws: string, id: string) => queryOptions({ queryKey: ["ws", ws, "session", id], queryFn: () => call(sdk.getSession({ path: { workspace: ws, id } })) }),
-  tokens: (ws: string) => queryOptions({ queryKey: ["ws", ws, "tokens"], queryFn: () => call(sdk.listTokens(path(ws))) }),
+  tokens: (ws: string) => queryOptions({ queryKey: ["ws", ws, "tokens"], queryFn: () => allRows((query) => sdk.listTokens({ ...path(ws), query })) }),
   release: (ws: string, number: number) =>
     queryOptions({ queryKey: ["ws", ws, "release", number], queryFn: () => call(sdk.getRelease({ path: { workspace: ws, number } })), staleTime: Infinity }),
   insightsOverview: (ws: string, f: InsightFilters) =>
@@ -163,7 +193,7 @@ export const q = {
   insightsReport: (ws: string, f: InsightFilters) =>
     queryOptions({ queryKey: ["ws", ws, "insights", "report", f], queryFn: () => call(sdk.insightsReport({ path: { workspace: ws }, query: insightQuery(f) })) }),
   patterns: (ws: string, procedure?: string) =>
-    queryOptions({ queryKey: ["ws", ws, "patterns", procedure], queryFn: () => call(sdk.listPatterns({ path: { workspace: ws }, query: { procedure } })) }),
+    queryOptions({ queryKey: ["ws", ws, "patterns", procedure], queryFn: () => allPages((page) => sdk.listPatterns({ path: { workspace: ws }, query: { ...page, procedure } }), (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) })) }),
   pattern: (ws: string, id: string) =>
     queryOptions({ queryKey: ["ws", ws, "pattern", id], queryFn: () => call(sdk.getPattern({ path: { workspace: ws, pattern_id: id } })) }),
 };
@@ -224,7 +254,7 @@ export type SessionFilters = {
   tag?: string[];
 };
 
-function sessionQuery(f: SessionFilters) {
+export function sessionQuery(f: SessionFilters) {
   const iso = (local?: string) => (local ? new Date(local).toISOString() : undefined);
   return {
     agent: f.agent,

@@ -42,12 +42,13 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from sqlmodel import Session, and_, case, func, or_, select
 
 from . import lineage
 from . import tags as tag_lib
+from .patterns import hidden as ignored_ids, is_recurring_issue
 from .orm import Finding, Pattern, ProcedureCheck, PromptText, RuleResult, SessionRecord, Theme, Workspace
 from .pipeline.procedures import agent_variables, fill
 from .pipeline.rollup import SEVERITY
@@ -234,6 +235,23 @@ UNSUPPRESSED = RuleResult.id.not_in(select(Finding.rule_result_id).where(Finding
 # --- the queries -------------------------------------------------------------------------------------------------------
 
 
+def _memo(db: Session, key: tuple, make: Callable[[], Any]) -> Any:
+    """`make()` once per database session: a view asks for the same checks, rule rows and rule texts many times (the
+    current and prior window, every procedure's ladder and callouts), and each is a scan of the window's sessions."""
+    memo = db.info.setdefault("insights_memo", {})
+    if key not in memo:
+        memo[key] = make()
+    return memo[key]
+
+
+def _lineages(db: Session, ws: str, procedure_id: str | None) -> dict[tuple[str, str], str]:
+    return _memo(db, ("lineages", ws, procedure_id), lambda: lineage.lineages(db, ws, procedure_id))
+
+
+def _wordings(db: Session, ws: str, procedure_id: str | None) -> dict[tuple[str, str], list]:
+    return _memo(db, ("wordings", ws, procedure_id), lambda: lineage.wordings(db, ws, procedure_id))
+
+
 class Insights:
     def __init__(self, store: Store):
         self.store = store
@@ -251,7 +269,7 @@ class Insights:
         q = f.sessions(q).where(ELIGIBLE, PC.result.is_not(None))
         if f.procedure:
             q = q.where(PC.procedure_id == f.procedure)
-        return list(db.exec(q))
+        return _memo(db, ("checks", f), lambda: list(db.exec(q)))
 
     def _counts(self, db: Session, f: Filters) -> dict[str, int]:
         """Sessions by status in the window, with the procedure filter meaning "the router considered it"."""
@@ -338,8 +356,8 @@ class Insights:
         pid = procedure_id or f.procedure
         if pid:
             q = q.where(R.procedure_id == pid)
-        lins = lineage.lineages(db, f.workspace, pid)
-        return [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:]) for r in db.exec(q.group_by(*cols[:-1])).all()]
+        lins = _lineages(db, f.workspace, pid)
+        return _memo(db, ("rule_rows", f, pid, by), lambda: [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:]) for r in db.exec(q.group_by(*cols[:-1])).all()])
 
     @staticmethod
     def _rule_stats(rows: Iterable[tuple]) -> dict[str, Any]:
@@ -366,9 +384,12 @@ class Insights:
         """{(procedure id, lineage id): the rule as sessions ran it most recently (`rule_id`, kind, index, text), how
         many wordings it has had, each with the release that published it (`history`), and `reworded_in`}. Filtered
         to one agent, the text has that agent's values for its `{{placeholders}}`; across agents it keeps them."""
+        return _memo(db, ("rule_texts", f, procedure_id), lambda: self._rule_texts_now(db, f, procedure_id))
+
+    def _rule_texts_now(self, db: Session, f: Filters, procedure_id: str | None) -> dict[tuple[str, str], dict[str, Any]]:
         values = self._variables(db, f)
         out: dict[tuple[str, str], dict[str, Any]] = {}
-        for key, group in lineage.wordings(db, f.workspace, procedure_id).items():
+        for key, group in _wordings(db, f.workspace, procedure_id).items():
             cur = lineage.current(group)
             out[key] = {"rule_id": cur.rule_id, "kind": cur.kind, "index": cur.index, "option": cur.option, "option_of": cur.option_of, "text": fill(cur.text, values),
                         "text_hash": cur.text_hash, "wordings": len(group),
@@ -381,8 +402,12 @@ class Insights:
         agent, release = agent or f.agent, None
         if f.version is not None:
             agent, release = agent or f.version[0], f.version[1]
-        release = release or db.exec(select(Workspace.current_release).where(Workspace.workspace == f.workspace)).first()
-        return agent_variables(self.store, f.workspace, release, agent, known=True) if agent and release is not None else {}
+        if not agent:
+            return {}
+        release = release or _memo(db, ("current_release", f.workspace), lambda: db.exec(select(Workspace.current_release).where(Workspace.workspace == f.workspace)).first())
+        if release is None:
+            return {}
+        return _memo(db, ("variables", f.workspace, release, agent), lambda: agent_variables(self.store, f.workspace, release, agent, known=True))
 
     def _pattern_window_counts(self, db: Session, f: Filters, procedure_id: str | None = None, suppressed: bool = False) -> dict[str, tuple[int, int]]:
         """{pattern_id: (findings, sessions)} for findings of sessions in the window (only suppressed ones with `suppressed`)."""
@@ -392,11 +417,12 @@ class Insights:
         pid = procedure_id or f.procedure
         if pid:
             q = q.where(F.procedure_id == pid)
-        return {p: (n, s) for p, n, s in db.exec(q.group_by(F.pattern_id)).all()}
+        return _memo(db, ("pattern_counts", f, pid, suppressed), lambda: {p: (n, s) for p, n, s in db.exec(q.group_by(F.pattern_id)).all()})
 
-    def _patterns(self, db: Session, f: Filters, procedure_id: str | None, rule_id: str | None = None) -> list[dict[str, Any]]:
+    def _patterns(self, db: Session, f: Filters, procedure_id: str | None, rule_id: str | None = None, ignored: bool = False, named_only: bool = False) -> list[dict[str, Any]]:
         """Rule patterns with their sub-patterns, counts in the window (all-time counts alongside), and `rule`: the rule
-        as sessions ran it most recently (its lineage's current wording), which is also a rule pattern's description."""
+        as sessions ran it most recently (its lineage's current wording), which is also a rule pattern's description.
+        Ignored patterns are left out (an ignored failure mode doesn't count toward its rule's numbers), unless `ignored`."""
         P = Pattern
         q = select(P).where(P.workspace_id == f.workspace)
         if procedure_id:
@@ -404,6 +430,9 @@ class Insights:
         if rule_id:  # any wording of the rule: its pattern is keyed by the lineage id
             q = q.where(P.rule_id.in_(lineage.expand(db, f.workspace, rule_id, procedure_id)[0]))
         pats = list(db.exec(q))
+        if not ignored:
+            gone = ignored_ids(pats)
+            pats = [p for p in pats if p.id not in gone]
         counts = self._pattern_window_counts(db, f, procedure_id)
         hidden = self._pattern_window_counts(db, f, procedure_id, suppressed=True)
         theme_names = dict(db.exec(select(Theme.id, Theme.name).where(Theme.workspace_id == f.workspace)).all())
@@ -419,13 +448,20 @@ class Insights:
             subs = []
             for c in sorted(children.get(p.id, []), key=lambda c: (c.kind == "other", -counts.get(c.id, (0, 0))[0], c.name)):
                 n, s = counts.get(c.id, (0, 0))
+                if named_only and (not is_recurring_issue(c)
+                                   or (n == 0 and not hidden.get(c.id, (0, 0))[0])):
+                    continue
                 if c.status != "active" and n == 0:
                     continue
                 subs.append({**_pattern_out(c, n, s), "theme_name": theme_names.get(c.theme_id or ""), "suppressed": hidden.get(c.id, (0, 0))[0]})
-            own = counts.get(p.id, (0, 0))
+            if named_only and not subs:
+                continue
+            own = (0, 0) if named_only else counts.get(p.id, (0, 0))
             n = own[0] + sum(x["findings"] for x in subs)
             s = own[1] + sum(x["sessions"] for x in subs)  # a session has at most one finding per rule
-            gone = hidden.get(p.id, (0, 0))[0] + sum(hidden.get(c.id, (0, 0))[0] for c in children.get(p.id, []))
+            gone = sum(sub["suppressed"] for sub in subs) + (0 if named_only else hidden.get(p.id, (0, 0))[0])
+            if n == 0 and gone == 0:  # nothing in the window (or every finding aged out)
+                continue
             t = texts.get((p.procedure_id, p.rule_id), {})
             rule = {"kind": t.get("kind"), "index": t.get("index"), "text": t.get("text")}
             out.append({**_pattern_out(p, n, s), "description": t.get("text") or p.description, "theme_name": theme_names.get(p.theme_id or ""), "suppressed": gone,
@@ -560,22 +596,18 @@ class Insights:
                             "rule_id": w["rule_id"], "title": f"{name} passes less often when warning sign {w['index']} comes up",
                             "body": f"Pass rate {w['present_pass_rate']}% of {w['present_n']} checks with the sign, against {w['absent_pass_rate']}% of {w['absent_n']} without it: “{w['text']}”",
                             "drill": {"procedure": procedure_id, "rule": w["rule_id"], "rule_status": list(WARNING_PRESENT)}})
-        # rising patterns: at least RISING_MIN findings and at least twice the prior window's. A rule pattern counts its
-        # whole family (findings wait in its "other" until they're clustered); a named sub-pattern counts on its own.
+        # Rising patterns use the same named, recurring issues as the review queue.
         now, before = self._pattern_window_counts(db, f, procedure_id), self._pattern_window_counts(db, f.prior(), procedure_id)
         pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == f.workspace, Pattern.procedure_id == procedure_id)).all())
-        family = {p.id: [p.id] + [c.id for c in pats if c.parent_id == p.id] for p in pats if p.kind == "rule"}
-        count = lambda counts, ids: sum(counts.get(i, (0, 0))[0] for i in ids)  # noqa: E731
-        rising = [(p, count(now, family[p.id] if p.kind == "rule" else [p.id]), count(before, family[p.id] if p.kind == "rule" else [p.id]))
-                  for p in pats if p.kind in ("rule", "sub")]
-        fired = set()
+        gone = ignored_ids(pats)
+        rising = [(p, now.get(p.id, (0, 0))[0], before.get(p.id, (0, 0))[0]) for p in pats
+                  if p.id not in gone and is_recurring_issue(p)]
         prior_checks = sum(1 for c in self._checks(db, f.prior().with_(procedure=procedure_id)) if c[3] in MEASURABLE)
         if prior_checks < MIN_N:  # nothing to rise from: a window before any sessions would make every pattern "rising"
             rising = []
-        for p, n, was in sorted(rising, key=lambda x: (x[0].kind != "rule", -x[1])):
-            if n < RISING_MIN or n < 2 * was or (p.parent_id and p.parent_id in fired):
+        for p, n, was in sorted(rising, key=lambda x: -x[1]):
+            if n < RISING_MIN or n < 2 * was:
                 continue
-            fired.add(p.id)
             out.append({"id": f"rising:{p.id}", "kind": "rising_pattern", "tone": "bad", "procedure_id": procedure_id, "procedure_name": name, "rule_id": p.rule_id,
                         "title": f"“{p.name}” is rising on {name}", "body": f"{n} findings in this time range, up from {was} in the period before ({prior_checks} checks then).",
                         "drill": {"pattern": p.id}})
@@ -649,6 +681,8 @@ class Insights:
         counts = self._pattern_window_counts(db, f)
         hidden = self._pattern_window_counts(db, f, suppressed=True)
         pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == f.workspace)))
+        visible_issues = [p for p in pats if is_recurring_issue(p)]
+        excluded_ids = ignored_ids(pats)
         excluded = dict(db.exec(f.sessions(select(ProcedureCheck.procedure_id, func.count(ProcedureCheck.id)).join(SessionRecord, SessionRecord.id == ProcedureCheck.session_id))
                                 .where(ProcedureCheck.excluded_reason.is_not(None)).group_by(ProcedureCheck.procedure_id)).all())
         out = []
@@ -670,7 +704,7 @@ class Insights:
                     worst.append({"rule_id": t.get("rule_id", rid), "kind": t.get("kind"), "index": t.get("index"), "text": t.get("text"), "n": st["n"], "fails": st["fails"],
                                   "fail_rate": st["fail_rate"], "tone": fail_tone(st["fail_rate"], st["n"])})
             worst.sort(key=lambda r: (-(r["fail_rate"] or 0), -r["n"]))
-            open_patterns = sum(1 for p in pats if p.procedure_id == pid and counts.get(p.id, (0, 0))[0] > 0)  # leaves with findings in the window
+            open_patterns = sum(1 for p in visible_issues if p.id not in excluded_ids and p.procedure_id == pid and counts.get(p.id, (0, 0))[0] > 0)  # leaves with findings in the window
             suppressed = sum(hidden.get(p.id, (0, 0))[0] for p in pats if p.procedure_id == pid)
             out.append({
                 "procedure_id": pid, "procedure_name": names.get(pid) or (prior_by[pid][0][2] if prior_by.get(pid) else pid),
@@ -710,13 +744,14 @@ class Insights:
         counts = self._pattern_window_counts(db, f, procedure_id)
         hidden = self._pattern_window_counts(db, f, procedure_id, suppressed=True)
         pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == f.workspace, Pattern.procedure_id == procedure_id)))
+        excluded_ids = ignored_ids(pats)
         rows = []
         order = {"step": 0, "option": 0, "never": 1, "warning": 2}  # an OR option right after its step
         for (pid, rid), t in texts.items():
             st = self._rule_stats(per.get(rid, []))
             mine = [p for p in pats if p.rule_id == rid]
             rule_pat = next((p for p in mine if p.kind == "rule"), None)
-            n_pat = sum(1 for p in mine if p.kind == "sub" and p.status == "active" and counts.get(p.id, (0, 0))[0] > 0)
+            n_pat = sum(1 for p in mine if is_recurring_issue(p) and p.id not in excluded_ids and counts.get(p.id, (0, 0))[0] > 0)
             findings = sum(counts.get(p.id, (0, 0))[0] for p in mine)
             suppressed = sum(hidden.get(p.id, (0, 0))[0] for p in mine)
             c = st["counts"]
@@ -765,7 +800,7 @@ class Insights:
         q = f.sessions(select(R.rule_id, R.status, PC.result, func.count(R.id)).join(S, S.id == R.session_id).join(PC, and_(PC.session_id == R.session_id, PC.procedure_id == R.procedure_id)))
         q = q.where(ELIGIBLE, UNSUPPRESSED, R.procedure_id == procedure_id, R.kind == "warning", PC.result.in_(MEASURABLE)).group_by(R.rule_id, R.status, PC.result)
         c: dict[str, Counter] = defaultdict(Counter)
-        lins = lineage.lineages(db, f.workspace, procedure_id)
+        lins = _lineages(db, f.workspace, procedure_id)
         for rid, status, result, n in db.exec(q).all():
             side = "present" if status in WARNING_PRESENT else "absent"
             lid = lins.get((procedure_id, rid), rid)
@@ -783,11 +818,11 @@ class Insights:
         return out
 
     def _themes(self, db: Session, f: Filters, procedure_id: str) -> list[dict[str, Any]]:
-        pats = self._patterns(db, f, procedure_id)
+        pats = self._patterns(db, f, procedure_id, named_only=True)
         themes = list(db.exec(select(Theme).where(Theme.workspace_id == f.workspace, Theme.procedure_id == procedure_id).order_by(Theme.position)))
         S, F = SessionRecord, Finding
         sessions_of: dict[str, set[str]] = defaultdict(set)  # rule pattern id -> sessions with a finding on it
-        parent = {p["pattern_id"]: p["pattern_id"] for p in pats} | {s["pattern_id"]: p["pattern_id"] for p in pats for s in p["sub_patterns"]}
+        parent = {s["pattern_id"]: p["pattern_id"] for p in pats for s in p["sub_patterns"]}
         for pat_id, sid in db.exec(f.sessions(select(F.pattern_id, F.session_id).join(S, S.id == F.session_id)).where(ELIGIBLE, F.procedure_id == procedure_id, F.suppressed.is_(False))).all():
             if pat_id in parent:
                 sessions_of[parent[pat_id]].add(sid)
@@ -812,7 +847,7 @@ class Insights:
         S, R, F = SessionRecord, RuleResult, Finding
         with self._db() as db:
             lid = lineage.lineage_of(db, f.workspace, procedure_id, rule_id)
-            seen = lineage.wordings(db, f.workspace, procedure_id).get((procedure_id, lid), [])
+            seen = _wordings(db, f.workspace, procedure_id).get((procedure_id, lid), [])
             cur = lineage.current(seen) if seen else None
             values = self._variables(db, f)
             wordings = [{**w.out(), "text": fill(w.text, values), "text_hash": w.text_hash, "first_seen": w.first_seen, "last_seen": w.last_seen, "results": w.results} for w in seen]
@@ -835,7 +870,7 @@ class Insights:
                 if rid == rule_id:
                     by_agent[agent].append((k, s, n))
             agents = [{"agent": a, **_rate_out(self._rule_stats(v))} for a, v in sorted(by_agent.items(), key=lambda kv: str(kv[0]))]
-            patterns = self._patterns(db, f, procedure_id, rule_id)
+            patterns = self._patterns(db, f, procedure_id, rule_id, named_only=True)
             q = f.sessions(select(F, R, S.started_at).join(R, R.id == F.rule_result_id).join(S, S.id == F.session_id))
             q = q.where(ELIGIBLE, F.procedure_id == procedure_id, lineage.in_lineage(F.rule_id, f.workspace, procedure_id, lid), F.suppressed.is_(False))
             recent = [
@@ -862,7 +897,7 @@ class Insights:
             rows_a = self._rule_rows(db, f.with_(releases=(a,)), f.procedure) if a is not None else []
             rows_b = self._rule_rows(db, f.with_(releases=(b,)), f.procedure) if b is not None else []
             # which wording (rule id) of each lineage each release ran; a different one on B: reworded
-            lins = lineage.lineages(db, f.workspace, f.procedure)
+            lins = _lineages(db, f.workspace, f.procedure)
             ran: dict[tuple[str, str, int], set[str]] = defaultdict(set)
             for pid, rid, rel in db.exec(f.sessions(select(R.procedure_id, R.rule_id, S.release_id).join(S, S.id == R.session_id))
                                          .where(S.release_id.in_([x for x in (a, b) if x is not None])).distinct()).all():
@@ -1052,10 +1087,10 @@ class Insights:
                 procs.append({"procedure_id": pid, "procedure_name": name, "themes": themes})
         return {"filters": f.as_dict(), "headline": {**tiles, "multi_problem_sessions": multi}, "procedures": procs}
 
-    def patterns(self, f: Filters, procedure_id: str | None = None, rule_id: str | None = None) -> dict[str, Any]:
+    def patterns(self, f: Filters, procedure_id: str | None = None, rule_id: str | None = None, named_only: bool = False) -> dict[str, Any]:
         with self._db() as db:
-            pats = self._patterns(db, f, procedure_id or f.procedure, rule_id)
-        pats.sort(key=lambda p: (p["procedure_id"], -p["findings"], p["name"]))
+            pats = self._patterns(db, f, procedure_id or f.procedure, rule_id, named_only=named_only)
+        pats.sort(key=lambda p: (p["procedure_id"], -p["findings"], p["name"], p["pattern_id"]))
         return {"items": pats}
 
     def pattern(self, f: Filters, pattern_id: str, examples: int = 5) -> dict[str, Any] | None:
@@ -1067,11 +1102,13 @@ class Insights:
             if p is None or p.workspace_id != f.workspace:
                 return None
             rule_pid = p.parent_id or p.id
-            family = self._patterns(db, f.with_(procedure=None), p.procedure_id, p.rule_id)
+            family = self._patterns(db, f.with_(procedure=None), p.procedure_id, p.rule_id, ignored=True)
             rule = next((x for x in family if x["pattern_id"] == rule_pid), None)
             me = rule if p.kind == "rule" else next((x for x in (rule or {}).get("sub_patterns", []) if x["pattern_id"] == p.id), None)
             if me is None:
                 me = _pattern_out(p, 0, 0)
+            parent = db.get(Pattern, p.parent_id) if p.parent_id else None
+            me = {**me, "ignored_with_rule": bool(parent and parent.ignored_at)}
             ids = [p.id] + ([x["pattern_id"] for x in rule["sub_patterns"]] if p.kind == "rule" and rule else [])
             rows = db.exec(
                 f.sessions(select(F.pattern_id, F.session_id, R.evidence, R.status, S.started_at).join(R, R.id == F.rule_result_id).join(S, S.id == F.session_id))
@@ -1081,6 +1118,22 @@ class Insights:
             t = self._rule_texts(db, f, p.procedure_id).get((p.procedure_id, p.rule_id), {})
         return {**me, "rule": {"kind": t.get("kind"), "index": t.get("index"), "text": t.get("text")}, "sub_patterns": (rule or {}).get("sub_patterns", []) if p.kind == "rule" else [],
                 "examples": _examples(got, examples), "session_ids": list(dict.fromkeys(g[0] for g in got))}
+
+    def ignored_patterns(self, workspace: str) -> list[dict[str, Any]]:
+        """Ignored patterns, most recently ignored first, with their rule and (a failure mode's) rule pattern."""
+        pats = self.store.patterns.ignored(workspace)
+        f = Filters.make(workspace, "365d")
+        with self._db() as db:
+            parents = {p.id: p for p in db.exec(select(Pattern).where(Pattern.id.in_({p.parent_id for p in pats if p.parent_id})))} if pats else {}
+            texts: dict[tuple[str, str], dict[str, Any]] = {}
+            for pid in {p.procedure_id for p in pats}:
+                texts.update(self._rule_texts(db, f, pid))
+        out = []
+        for p in pats:
+            t = texts.get((p.procedure_id, p.rule_id), {})
+            out.append({**_pattern_out(p, p.finding_count, p.session_count), "rule": {"kind": t.get("kind"), "index": t.get("index"), "text": t.get("text")},
+                        "parent_name": parents[p.parent_id].name if p.parent_id in parents else None})
+        return out
 
     def releases(self, workspace: str) -> list[int]:
         with self._db() as db:
@@ -1127,7 +1180,8 @@ def _procedure_cell(v: dict[str, Any], mine: list[tuple]) -> dict[str, Any]:
 def _pattern_out(p: Pattern, findings: int, sessions: int) -> dict[str, Any]:
     return {"pattern_id": p.id, "procedure_id": p.procedure_id, "rule_id": p.rule_id, "parent_id": p.parent_id, "kind": p.kind, "name": p.name,
             "description": p.description, "theme_id": p.theme_id, "status": p.status, "findings": findings, "sessions": sessions,
-            "total_findings": p.finding_count, "first_seen": _utc(p.first_seen), "last_seen": _utc(p.last_seen), "clustered_at": _utc(p.clustered_at)}
+            "total_findings": p.finding_count, "first_seen": _utc(p.first_seen), "last_seen": _utc(p.last_seen), "clustered_at": _utc(p.clustered_at),
+            "ignored_at": _utc(p.ignored_at), "ignored_by": p.ignored_by}
 
 
 def _examples(rows: list, k: int) -> list[dict[str, Any]]:

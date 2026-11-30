@@ -80,6 +80,8 @@ class PatternOut(BaseModel):
     review_state: ReviewState | None = Field(None, description=f"On the patterns list and a pattern's page. {REVIEW_STATE_HELP}")
     review_reason: ReviewReason | None = Field(None, description=REVIEW_REASON_HELP)
     review_note: str | None = None
+    ignored_at: datetime | None = Field(None, description="When it was ignored: hidden from the patterns list, the review queue and Insights callouts until restored.")
+    ignored_by: str | None = None
 
 
 class RuleRef(BaseModel):
@@ -94,12 +96,17 @@ class RulePatternOut(PatternOut):
 
 
 class PatternsResponse(BaseModel):
+    page_pattern_ids: list[str] | None = Field(None, description="Ordered ids of the recurring issues on this page when visible_rows is enabled.")
+    total_patterns: int
+    themes: list[str]
+    procedures: list[str]
     items: list[RulePatternOut]
     clustered_at: datetime | None = Field(None, description="The workspace's last clustering of any rule.")
 
 
 class PatternDetail(PatternOut):
     rule: RuleRef
+    ignored_with_rule: bool = Field(False, description="A failure mode whose rule pattern is ignored: hidden along with it.")
     sub_patterns: list[PatternOut]
     verdict_history: list[VerdictOut] = Field(default_factory=list, description="Its own verdicts, newest first.")
     suppressed_count: int = Field(0, description="Suppressed findings, all time.")
@@ -110,10 +117,25 @@ class PatternDetail(PatternOut):
     review_examples: list[ReviewExample] = Field(default_factory=list, description="Its most recent findings (suppressed ones last), as the review queue shows them.")
 
 
+class IgnoreIn(BaseModel):
+    by: str | None = Field(None, description="Who ignored it, when nobody is signed in (free text).")
+
+
+class IgnoredPatternOut(PatternOut):
+    rule: RuleRef | None = None
+    parent_name: str | None = Field(None, description="A failure mode's rule pattern.")
+
+
+class IgnoredPatternsResponse(BaseModel):
+    pattern_ids: list[str] = Field(default_factory=list, description="Ignored IDs when summary metadata is requested.")
+    procedures: list[str] = Field(default_factory=list, description="Procedures with ignored patterns when summary metadata is requested.")
+    items: list[IgnoredPatternOut] = Field(description="Most recently ignored first; `findings` and `sessions` are all time (within the findings TTL).")
+
+
 class ReclusterRequest(BaseModel):
     procedure: str | None = Field(None, description="Only this procedure's rules.")
     rule: str | None = Field(None, description="Only this rule (with `procedure`).")
-    force: bool = Field(False, description="Recluster even if no trigger fired (a rule still needs 8 findings).")
+    force: bool = Field(False, description="Recluster even if no trigger fired. A rule needs findings from at least two sessions.")
 
 
 class ReclusterResponse(BaseModel):

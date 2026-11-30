@@ -1,4 +1,5 @@
 // The pages that aren't forms: lists, overview, instructions, unpublished changes, releases, convert, home.
+import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { DEMO } from "@/lib/demo";
@@ -43,9 +44,11 @@ const INTRO: Record<ListKind, string> = {
 };
 
 export function ListView({ kind }: { kind: ListKind }) {
-  const { model, href, changeOf } = useWs();
+  const { ws, model, href, changeOf } = useWs();
   const go = useGo();
-  const items = [...model.list(kind)].sort((a, b) => ("name" in a ? a.name : a.id).localeCompare("name" in b ? b.name : b.id));
+  const lists = { agent: sdk.configListAgents, instruction: sdk.configListInstructions, procedure: sdk.configListProcedures, group: sdk.configListGroups };
+  const rows = useTablePage<Item[]>(["ws", ws, "config", kind], (query) => lists[kind]({ path: { workspace: ws }, query }));
+  const items = rows.data ?? [];
   const users = (it: Item) => new Set(("used_by" in it ? it.used_by : []).map((u) => u.agent)).size;
   const a = (it: Item) => it as never as Record<string, never>;
   const cols: Record<ListKind, [string, (it: Item) => ReactNode][]> = {
@@ -86,7 +89,7 @@ export function ListView({ kind }: { kind: ListKind }) {
         {KIND[kind].many}
       </PageTitle>
       <Sub>{INTRO[kind]}</Sub>
-      {items.length ? (
+      {rows.isError ? <ErrorBanner error={rows.error} /> : rows.isPending ? <Note>Loading…</Note> : items.length ? (
         <table className="w-full border-collapse">
           <thead>
             <tr>
@@ -117,6 +120,7 @@ export function ListView({ kind }: { kind: ListKind }) {
       ) : (
         <Note>No {KIND[kind].many.toLowerCase()} yet.</Note>
       )}
+      {rows.controls}
     </Page>
   );
 }
@@ -425,7 +429,9 @@ function ActivateButton({
 }
 
 export function ReleasesView() {
-  const { ws, releases } = useWs();
+  const { ws } = useWs();
+  const rows = useTablePage(q.releases(ws).queryKey, (query) => sdk.listReleases({ path: { workspace: ws }, query }));
+  const releases = rows.data ?? [];
   const go = useGo();
   const { activate, error } = useActivate();
   const live = releases.find((r) => r.current)?.number;
@@ -434,7 +440,7 @@ export function ReleasesView() {
       <PageTitle>Releases</PageTitle>
       <Sub>Each publish makes a release. Agents get the live release when a call starts. Roll back to an older one from its row, or open it to see what's in it first.</Sub>
       {error != null && <ErrorBanner error={error} />}
-      {releases.length ? (
+      {rows.isError ? <ErrorBanner error={rows.error} /> : rows.isPending ? <Note>Loading…</Note> : releases.length ? (
         <table className="w-full border-collapse">
           <thead>
             <tr>
@@ -472,6 +478,7 @@ export function ReleasesView() {
       ) : (
         <Note>Nothing published yet. Saved edits wait under Unpublished changes.</Note>
       )}
+      {rows.controls}
     </Page>
   );
 }

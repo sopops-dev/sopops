@@ -1,5 +1,6 @@
 // Import agents, one question at a time: where the instructions should live, where they are now, then the one action
 // for that route. Each answer narrows what comes next, so a route the earlier answers rule out is never offered.
+import { useTablePage } from "../table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Upload, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -83,8 +84,8 @@ export function ImportStart() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [where, setWhere] = useState<Where | null>(null);
   const [source, setSource] = useState<Source | null>(null);
-  const imports = useQuery(iq.list(ws));
-  const open = (imports.data ?? []).filter((i) => !["applied", "discarded"].includes(i.status));
+  const imports = useTablePage(iq.list(ws).queryKey, (page) => sdk.listImports({ path: { workspace: ws }, query: { ...page, open_only: true } }));
+  const open = imports.data ?? [];
   const routes = where ? sources(plats, where) : [];
   const chosen = routes.find((r) => r.value === source) ?? null;
   const pickWhere = (v: Where) => {
@@ -117,6 +118,7 @@ export function ImportStart() {
           </ul>
         </Panel>
       )}
+      {imports.controls}
       <Step
         n={1}
         title="Where should the instructions live?"

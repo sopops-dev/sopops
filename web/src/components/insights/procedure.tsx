@@ -46,6 +46,9 @@ function Ladder({ d, filters, scope }: { d: ProcedureInsights; filters: InsightF
   const t = d.thresholds;
   const cols = cn("grid items-center gap-x-4 px-4", d.release_split ? "md:grid-cols-[2rem_minmax(0,2.4fr)_minmax(7rem,1.3fr)_4.5rem_6.5rem_8.5rem_4.5rem]" : "md:grid-cols-[2rem_minmax(0,2.6fr)_minmax(7rem,1.4fr)_4.5rem_6.5rem_4.5rem]", "grid-cols-[2rem_minmax(0,1fr)_6.5rem]");
   const hideNarrow = "hidden md:block";
+  const legendStatuses = ["done", "out_of_order", "skipped", "not_reached", "not_applicable", "present", "unheeded"].filter(
+    (status) => status !== "out_of_order" || d.rules.some((r) => r.counts.out_of_order > 0),
+  );
   const rulePage = (r: LadderRow) => insightsHref(ws, ["results", "procedures", d.procedure_id, "rules", r.rule_id], filters);
   return (
     <div className="text-sm">
@@ -138,7 +141,7 @@ function Ladder({ d, filters, scope }: { d: ProcedureInsights; filters: InsightF
         );
       })}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2">
-        <Legend items={["done", "out_of_order", "skipped", "not_reached", "not_applicable", "present", "unheeded"].map((k) => ({ label: k === "present" ? "Sign present" : k === "unheeded" ? "Sign unheeded" : STATUS_MARK[k].label, color: STATUS_MARK[k].color, striped: STATUS_MARK[k].striped, tip: statusTip(k) }))} />
+        <Legend items={legendStatuses.map((k) => ({ label: k === "present" ? "Sign present" : k === "unheeded" ? "Sign unheeded" : STATUS_MARK[k].label, color: STATUS_MARK[k].color, striped: STATUS_MARK[k].striped, tip: statusTip(k) }))} />
         <span className="text-muted-foreground text-xs">Select a rule to see it by release and by agent, with its patterns and recent findings.</span>
       </div>
     </div>

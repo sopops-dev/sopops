@@ -4,7 +4,7 @@
 
 A session is one call or chat, in one JSON format ([API reference](api/sessions.md)).
 
-- **Post it** to `/v1/workspaces/{ws}/sessions` with an `ingest` token, or stream it to `/v1/workspaces/{ws}/sessions/open`, `/v1/workspaces/{ws}/events` and `/v1/workspaces/{ws}/close`.
+- **Post it** to `/v1/workspaces/{ws}/sessions` with an `ingest` token, or stream it to `/v1/workspaces/{ws}/sessions/open`, `/v1/workspaces/{ws}/sessions/{platform}/{external_id}/events` and `/v1/workspaces/{ws}/sessions/{platform}/{external_id}/close`.
 - **A stream** idle for `SOPOPS_SESSION_IDLE_MINUTES` closes as incomplete.
 - **Resending is safe.** Sessions are keyed by platform and session id.
 - **Past sessions** come in from a file ([example](../examples/import-sessions)):

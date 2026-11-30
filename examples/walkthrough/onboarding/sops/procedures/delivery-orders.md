@@ -1,3 +1,6 @@
+---
+orderMatters: true
+---
 # Delivery orders
 
 **Goal:** Delivery orders have a confirmed address inside the delivery zone and a total the caller agreed to.

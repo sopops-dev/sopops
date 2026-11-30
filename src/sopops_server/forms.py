@@ -101,6 +101,7 @@ def from_export(exported: dict) -> dict:
                 "when": s["scope"],
                 "guidance": s["guidance"],
                 "steps": [_step(x) for x in s["procedureSteps"]],
+                "order_matters": s.get("orderMatters") is True,
                 "never": [_step(x) for x in s["forbiddenActions"]],
                 "warning_signs": [_step(x) for x in s["warningSigns"]],
                 "delivery": s["delivery"],
@@ -177,7 +178,7 @@ def used_by(items: dict) -> dict[str, list[dict]]:
 FIELDS = {
     "agent": ("platform", "platform_id", "context", "blocks", "variables"),
     "instruction": ("text",),
-    "procedure": ("name", "goal", "when", "guidance", "steps", "never", "warning_signs", "delivery"),
+    "procedure": ("name", "goal", "when", "guidance", "steps", "never", "warning_signs", "delivery", "order_matters"),
     "group": ("blocks",),
     "settings": ("variables", "procedures_heading"),
     "config": ("variables", "procedures_heading", "groups"),
@@ -192,7 +193,7 @@ def same(kind: str, a: Item, b: Item) -> bool:
     def norm(item: Item) -> list:
         out = []
         for f in FIELDS[kind]:
-            v = item.get(f)
+            v = item.get(f, False) if f == "order_matters" else item.get(f)
             if f in ("variables", "groups"):
                 v = list((v or {}).items())
             elif f in ("steps", "never", "warning_signs"):
@@ -356,6 +357,8 @@ def _settings(item: Item, y: Yaml) -> list[str]:
     out = []
     if item["delivery"] != "prompt":
         out.append(f"delivery: {item['delivery']}")
+    if item.get("order_matters"):
+        out.append("orderMatters: true")
     return out
 
 
@@ -491,6 +494,7 @@ _FIELD_NAMES = {
     "description": "goal",
     "scope": "when",
     "procedureSteps": "steps",
+    "orderMatters": "order_matters",
     "forbiddenActions": "never",
     "warningSigns": "warning_signs",
     "sops_heading": "procedures_heading",

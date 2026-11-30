@@ -1,5 +1,6 @@
 // Import agents, step 2: progress (and the kickoff for Claude Code or Codex), then review the proposal in steps and
 // apply it as drafts. Once the proposal is ready, progress and the kickoff fold into one line.
+import { useTablePage } from "../table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -167,7 +168,7 @@ function Folded({ imp, live, folded, children }: { imp: ImportOut; live: boolean
 
 function ProgressLog({ id, live }: { id: string; live: boolean }) {
   const { ws } = useWs();
-  const events = useQuery(iq.events(ws, id, live));
+  const events = useTablePage(iq.events(ws, id, live).queryKey, (query) => sdk.importEvents({ path: { workspace: ws, id }, query }), true, live ? 1000 : false);
   const rows: EventOut[] = events.data ?? [];
   return (
     <Panel title="Progress">
@@ -186,6 +187,7 @@ function ProgressLog({ id, live }: { id: string; live: boolean }) {
       ) : (
         <Note>Nothing yet.</Note>
       )}
+      {events.controls}
     </Panel>
   );
 }
@@ -278,7 +280,7 @@ function TokenPanel({ imp, kickoff, token }: { imp: ImportOut; kickoff?: Kickoff
             key={tool}
             label="Recommended settings"
             initial={tool === "claude" ? kickoff.settings_claude_code : kickoff.settings_codex}
-            help="Suggestions; edit them for your setup."
+            help="Edit these suggestions to fit your setup."
           />
         </details>
       ) : (

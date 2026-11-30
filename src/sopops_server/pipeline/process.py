@@ -179,7 +179,8 @@ def check_procedure(store: Store, ref: CheckRef, ai: AI | None = None) -> CheckR
     others = {r.id: r.tool for r in p.rules if r.kind == "option" and r.tool and not r.required}  # a wrong option shows by its call
     apply_tool_calls([r for r in checked.rules if r.kind == "step"], tools, s.tool_calls, s.turns, others)  # options are judged as steps
     rules = with_options(p, checked.rules)
-    mark_out_of_order([r for r in rules if r.kind == "step"])
+    if p.order_matters:
+        mark_out_of_order([r for r in rules if r.kind == "step"])
     agent_spoke = any(t.get("role") == "agent" and t.get("text") for t in s.turns)
     roll = rollup(rules, checked.goal_reached, agent_spoke)
     stored = store.checks.save(ref, p, rules, checked.goal_reached, checked.goal_reason, roll, got.model, got.prompt_version)

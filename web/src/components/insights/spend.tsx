@@ -1,8 +1,9 @@
 // What the models cost: QA → Insights' "Model spend" card (total, per session, by purpose), a session's own cost, and
 // Settings' price table. Costs are estimates from the price table in use; GET …/usage defines every number.
+import { useTablePage } from "../table-page";
 import { useQuery } from "@tanstack/react-query";
 import type { InsightFilters, PurposeSpend, SpendTotals } from "@/lib/api";
-import { q } from "@/lib/api";
+import { q, sdk } from "@/lib/api";
 import { windowPhrase } from "@/lib/insights";
 import { plural } from "@/lib/kinds";
 import { useWs } from "@/lib/workspace";
@@ -116,7 +117,7 @@ export function SessionCost({ calls, cost }: { calls: number; cost: number | nul
 /** Settings: the price table costs are estimated with, and the price each configured model gets. */
 export function PricesCard() {
   const { ws } = useWs();
-  const res = useQuery(q.prices(ws));
+  const res = useTablePage(q.prices(ws).queryKey, (page) => sdk.modelPrices({ query: { ...page, workspace: ws } }));
   const d = res.data;
   const per = (x: number | null | undefined) => (x == null ? "—" : `$${x}`);
   return (
@@ -160,7 +161,7 @@ export function PricesCard() {
             </table>
           </div>
           <div className="text-sm">
-            <h3 className="text-muted-foreground mb-1 text-xs font-medium">The price table ({plural(d.prices.length, "model", "models")})</h3>
+            <h3 className="text-muted-foreground mb-1 text-xs font-medium">The price table</h3>
             <ul className="grid gap-1">
               {d.prices.map((p) => (
                 <li key={p.model} className="flex flex-wrap justify-between gap-x-3 tabular-nums">
@@ -176,6 +177,7 @@ export function PricesCard() {
                 </li>
               ))}
             </ul>
+            {res.controls}
           </div>
         </div>
       )}

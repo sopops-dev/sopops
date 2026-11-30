@@ -41,7 +41,7 @@ Every way ends in a **proposal** you review and apply as drafts: agents, shared 
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/imports/agent" \
+  "$SOPOPS_URL/imports/agent" \
   -d '{"mode": "hosted", "server_url": "http://127.0.0.1:8484"}'
 ```
 
@@ -148,7 +148,7 @@ sopops-mcp also sends `X-SopOps-Client` and `X-SopOps-Client-Version`, its MCP c
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_ONBOARDING_TOKEN" \
-  "$SOPOPS_URL/v1/onboarding/session"
+  "$SOPOPS_API/v1/onboarding/session"
 ```
 
 ```json

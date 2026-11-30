@@ -12,7 +12,7 @@ import { takeRestore } from "@/lib/restore";
 import { useWs } from "@/lib/workspace";
 import { Banner, Counts, IssueList, PLACEHOLDER, Segmented, Tag, VarLegend, VarText } from "./bits";
 import { DiffView } from "./diff-view";
-import { ActionBar, AgentVars, type Dirty, Field, StepRows, VarRows, useDirty, useItemSave } from "./form";
+import { ActionBar, AgentVars, type Dirty, Field, StepOrder, StepRows, VarRows, useDirty, useItemSave } from "./form";
 import { AgentTags } from "./tags";
 import { useGo } from "./href-link";
 import { ItemHeader, Missing, NewHeader, Page, UsedBy } from "./item-shell";
@@ -137,7 +137,7 @@ function AgentForm({ id, item }: { id: string; item?: AgentConfig }) {
           <Field id="context" name="About this agent" help="Goes first in the agent's instructions. Facts only this agent needs: the location, hours, what it doesn't offer." errors={errors}>
             <Textarea id="f-context" className="min-h-28" value={m.context} onChange={(e) => set({ context: e.target.value })} />
           </Field>
-          <Field id="blocks" name="Blocks" help="Shared instructions, procedures and groups, in order. Drag or use the arrows to reorder; open a block to read or edit it." errors={errors}>
+          <Field id="blocks" name="Blocks" help="Shared instructions, procedures and groups, in order. Drag or use the arrows to reorder. Open a block to read or edit it." errors={errors}>
             <BlockStack value={m.blocks} onChange={(blocks) => set({ blocks })} errors={errors} />
           </Field>
           <Field id="variables" name="Variables" help="Values for the {{placeholders}} in this agent's blocks. Leave one empty to use the default from Settings or a value your code passes at call start. A value passed at call start wins over both." errors={errors}>
@@ -265,7 +265,7 @@ function InstructionForm({ id, item }: { id: string; item?: InstructionConfig })
 
 // --- procedures --------------------------------------------------------------------
 
-type ProcModel = { id: string; name: string; goal: string; when: string; guidance: string; steps: Step[]; never: Step[]; warning_signs: Step[]; delivery: ProcedureConfig["delivery"] };
+type ProcModel = { id: string; name: string; goal: string; when: string; guidance: string; order_matters: boolean; steps: Step[]; never: Step[]; warning_signs: Step[]; delivery: ProcedureConfig["delivery"] };
 
 export function ProcedureEditor({ id }: { id: string }) {
   const { cfg } = useWs();
@@ -277,8 +277,8 @@ export function ProcedureEditor({ id }: { id: string }) {
 
 function ProcedureForm({ id, item }: { id: string; item?: ProcedureConfig }) {
   const isNew = !item;
-  const blank: ProcModel = { id: "", name: "", goal: "", when: "", guidance: "", steps: [{ text: "", tool: null, required: false }], never: [], warning_signs: [], delivery: "prompt" };
-  const { m, set, dirty, notice } = useFields<ProcModel>("procedure", id, item ? { id: item.id, name: item.name, goal: item.goal, when: item.when, guidance: item.guidance, steps: item.steps, never: item.never, warning_signs: item.warning_signs, delivery: item.delivery } : blank);
+  const blank: ProcModel = { id: "", name: "", goal: "", when: "", guidance: "", order_matters: false, steps: [{ text: "", tool: null, required: false }], never: [], warning_signs: [], delivery: "prompt" };
+  const { m, set, dirty, notice } = useFields<ProcModel>("procedure", id, item ? { id: item.id, name: item.name, goal: item.goal, when: item.when, guidance: item.guidance, order_matters: item.order_matters ?? false, steps: item.steps, never: item.never, warning_signs: item.warning_signs, delivery: item.delivery } : blank);
   const { errors, banner, onSave, remove } = useOnSave("procedure", id, isNew, dirty);
   const [idEdited, setIdEdited] = useState(!isNew);
   const d = DELIVERY.find((x) => x.value === m.delivery) ?? DELIVERY[0];
@@ -319,7 +319,8 @@ function ProcedureForm({ id, item }: { id: string; item?: ProcedureConfig }) {
         <Field id="guidance" name="Guidance" help="Anything else the agent should know that isn't a step." errors={errors}>
           <Textarea id="f-guidance" className="min-h-28" value={m.guidance} onChange={(e) => set({ guidance: e.target.value })} />
         </Field>
-        <Field id="steps" name="Steps" help="In order. Name a tool if the step uses one. Mark a step required if skipping the step or its tool call should fail the check, even when the goal was reached. Add OR when only one of several actions applies on a call." errors={errors}>
+        <Field id="steps" name="Steps" help="Name a tool if the step uses one. Mark a step required if skipping the step or its tool call should fail the check, even when the goal was reached. Add OR when only one of several actions applies on a call." errors={errors}>
+          <StepOrder checked={m.order_matters} onChange={(order_matters) => set({ order_matters })} />
           <StepRows id="steps" steps options value={m.steps} onChange={(steps) => set({ steps })} errors={errors} placeholder="What the agent does" noun="Step" />
         </Field>
         <Field id="never" name="Never" help="Things the agent must never do." errors={errors}>

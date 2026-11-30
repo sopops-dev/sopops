@@ -59,10 +59,14 @@ export function CalibrationCard() {
 
   return (
     <Panel title="Calibration">
-      <p className="text-muted-foreground mb-3 text-sm">
-        Tune how strict the checker is on each procedure, using your verdicts and “wrong?” marks as the answer key. Preview shows what would change; Apply saves it. It needs at least 5 sessions with a reviewed finding, and
-        one rule with 3 judged findings.
-      </p>
+      <div className="text-muted-foreground mb-3 space-y-2 text-sm">
+        <p>Use your verdicts and “wrong?” marks to tune how strictly the checker scores each procedure. Calibration needs both of the following:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>At least 5 sessions with a reviewed finding</li>
+          <li>At least one rule with 3 judged findings</li>
+        </ul>
+        <p>Choose Preview to see the proposed thresholds. Choose Apply to save them.</p>
+      </div>
       {!procs.length ? (
         <p className="text-muted-foreground text-sm">No procedures yet.</p>
       ) : (
@@ -84,7 +88,7 @@ export function CalibrationCard() {
                 {r.error != null &&
                   (r.error instanceof ApiError && r.error.status >= 500 ? (
                     <Banner tone="err" className="mt-2 mb-0 text-sm">
-                      Calibration failed on the server, so nothing changed. Try again; if it keeps failing, the server log says why.
+                      Calibration failed on the server, so nothing changed. Try again. If it keeps failing, check the server log.
                     </Banner>
                   ) : (
                     <div className="mt-2">

@@ -16,7 +16,7 @@ import { useWs, wsHref } from "@/lib/workspace";
 import { Banner, ConfirmButton, ErrorBanner, KindBadge, Note, Panel, Segmented, Tag } from "../bits";
 import { PlatformLabel } from "../brand-icon";
 import { DiffView } from "../diff-view";
-import { Field, StepRows, VarRows, author } from "../form";
+import { Field, StepOrder, StepRows, VarRows, author } from "../form";
 import { useGo } from "../href-link";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -555,6 +555,7 @@ function ProcedureCard({ p, issues, onChange }: { p: ProposedProcedure; issues: 
           </Field>
         )}
         <Field id="steps" name="Steps" errors={errors}>
+          <StepOrder checked={p.order_matters ?? false} onChange={(order_matters) => set({ order_matters })} />
           <StepRows id="steps" steps value={p.steps ?? []} onChange={(steps) => set({ steps })} errors={errors} placeholder="What the agent does" noun="Step" />
         </Field>
         <Field id="never" name="Never" errors={errors}>

@@ -25,6 +25,8 @@ Section headings that only introduce other sections ("# Procedures") are dropped
 
 ## 3. Procedures
 
+Set `order_matters` to `true` only when the source explicitly requires the full sequence. A numbered list alone leaves this off. Keep any individual timing requirement in its rule.
+
 Each procedure has: `name` (short title, from its heading), `when` (the trigger, in the original words, no leading "When"/"If", no trailing colon), `goal` (the outcome that means it worked; the original's words, or one plain sentence you write, with `goal_inferred: true`), `steps` (ordered actions, original wording, no list numbers; `tool` set to the exact tool name if the step uses one; `required: true` only if the original says it must always happen), `never` ("never / don't" rules), `warning_signs` ("if the caller says X, transfer" rules), and `guidance` (any other sentence of the passage).
 
 ## 4. Rules while writing

@@ -24,7 +24,7 @@ def item_data(content: ProposalContent) -> list[tuple[str, str, dict]]:
         out.append(("procedure", p.id, {
             "name": p.name, "goal": p.goal, "when": p.when, "guidance": p.guidance, "delivery": p.delivery,
             "steps": [s.model_dump() for s in p.steps], "never": [s.model_dump() for s in p.never],
-            "warning_signs": [s.model_dump() for s in p.warning_signs],
+            "warning_signs": [s.model_dump() for s in p.warning_signs], "order_matters": p.order_matters,
         }))
     for a in content.agents:
         out.append(("agent", a.id, {"platform": a.platform, "platform_id": a.platform_id or a.id, "context": a.context, "blocks": list(a.blocks), "variables": dict(a.variables)}))

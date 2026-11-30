@@ -395,7 +395,7 @@ def to_procedure(block: Block, d: ProcedureDraft, tools: list[str], notes: list[
     p = ProposedProcedure(
         id=block.id, name=" ".join(d.name.split()) or block.title, goal=" ".join(d.goal.split()), goal_inferred=d.goal_inferred and bool(d.goal.strip()),
         when=" ".join(d.when.split()), guidance=d.guidance.strip(), steps=steps(d.steps), never=steps(d.never),
-        warning_signs=steps(d.warning_signs), used_by=list(dict.fromkeys(block.agents)), source=block.text,
+        warning_signs=steps(d.warning_signs), order_matters=d.order_matters, used_by=list(dict.fromkeys(block.agents)), source=block.text,
     )
     wanted = set(tx.PLACEHOLDER.findall(block.text))
     fields = " ".join([p.name, p.goal, p.when, p.guidance, *[s.text for s in p.steps + p.never + p.warning_signs]])

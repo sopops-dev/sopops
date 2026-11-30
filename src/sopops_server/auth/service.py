@@ -81,6 +81,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, func, update
 from sqlmodel import Session, select
 
+from ..db import PageTotal, page_window
 from ..errors import Conflict, NotFound
 from ..orm import (FileVersion, Identity, Invite, JoinLink, LoginAttempt, LoginSession, Membership, Org, PasswordLink,
                    SupportSession, User, Workspace)
@@ -131,7 +132,10 @@ class WrongPassword(Exception):
 
 
 class TooManyTries(Exception):
-    """Too many failed password sign-ins for the address or the client, in the last 15 minutes."""
+    """Too many failed password sign-ins for the address or the client, in the last 15 minutes. `retry_after`: the
+    seconds until all of them are out of the window, for the 429's Retry-After."""
+
+    retry_after = int(TRIES_WINDOW.total_seconds())
 
 
 @dataclass(frozen=True)
@@ -169,6 +173,12 @@ class Accounts:
 
     def sign_in(self, profile: Profile) -> tuple[User, str]:
         """The user for this profile (found, linked or made) and a new login session's token. Raises Refused."""
+        user, token, _ = self.sign_in_or_up(profile)
+        return user, token
+
+    def sign_in_or_up(self, profile: Profile) -> tuple[User, str, bool]:
+        """`sign_in`, and whether it made the user: True only for a new account, not for one found or linked by
+        its verified email. Raises Refused."""
         if not profile.email:
             raise Refused(f"your {_label(profile.provider)} account has no verified email address. Verify one there, then sign in again")
         email = profile.email.strip().lower()
@@ -180,6 +190,7 @@ class Accounts:
             user = db.get(User, ident.user_id) if ident else None
             if user is None:
                 user = db.exec(select(User).where(User.email == email)).first()  # the same verified email links
+            made = user is None
             if user is None:
                 user = User(id=str(uuid.uuid4()), email=email, name=profile.name or email.split("@")[0], avatar_url=profile.avatar_url, created_at=now)
                 db.add(user)
@@ -200,7 +211,7 @@ class Accounts:
             if owns_teams:
                 self._mirror_orgs(db, user, profile, now)
             token = self._new_session(db, user.id, now, profile.provider, profile.refresh_token)
-        return user, token
+        return user, token, made
 
     def _mirror_orgs(self, db: Session, user: User, profile: Profile, now: datetime) -> None:
         """Make sopops's teams match the ones the provider owns: find or make each team it reports, put this person
@@ -677,9 +688,9 @@ class Accounts:
 
     # --- members --------------------------------------------------------------------
 
-    def members(self, org_id: str) -> list[dict]:
+    def members(self, org_id: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         with self._db() as db:
-            rows = db.exec(select(Membership, User).where(Membership.org_id == org_id, Membership.user_id == User.id).order_by(Membership.created_at))  # type: ignore[arg-type]
+            rows = db.exec(page_window(db, select(Membership, User).where(Membership.org_id == org_id, Membership.user_id == User.id).order_by(Membership.created_at, User.id), limit, offset, total))  # type: ignore[arg-type]
             return [{"user_id": u.id, "email": u.email, "name": u.name, "avatar_url": u.avatar_url, "role": m.role, "joined_at": _utc(m.created_at),
                      "last_login_at": _utc(u.last_login_at) if u.last_login_at else None} for m, u in rows]
 
@@ -716,13 +727,13 @@ class Accounts:
 
     # --- invites --------------------------------------------------------------------
 
-    def invites(self, org_id: str) -> list[dict]:
+    def invites(self, org_id: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """The org's invites that are still open, newest first."""
         now = _now()
         with self._db() as db:
-            rows = db.exec(select(Invite).where(Invite.org_id == org_id, Invite.accepted_at.is_(None), Invite.revoked_at.is_(None))  # type: ignore[union-attr]
-                           .order_by(Invite.created_at.desc()))  # type: ignore[attr-defined]
-            return [invite_out(i) for i in rows if _utc(i.expires_at) > now]
+            rows = db.exec(page_window(db, select(Invite).where(Invite.org_id == org_id, Invite.accepted_at.is_(None), Invite.revoked_at.is_(None), Invite.expires_at > now)
+                           .order_by(Invite.created_at.desc(), Invite.id), limit, offset, total))  # type: ignore[attr-defined]
+            return [invite_out(i) for i in rows]
 
     def invite(self, org_id: str, by: str, by_role: str, email: str, role: str = MEMBER) -> tuple[dict, str]:
         """A new invite and its token (returned here only). It replaces the address's open invite, if there's one."""

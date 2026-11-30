@@ -61,6 +61,7 @@ class ProcedureCheckOut(BaseModel):
     procedure_name: str | None
     procedure_version: int | None
     release_id: int | None
+    order_matters: bool = Field(False, description="The SOP checked for this session explicitly required the listed step sequence.")
     applicable: bool = Field(description="The procedure applied to the session (false: the router found it didn't).")
     excluded_reason: str | None = Field(description="Applied, but the session ended before the procedure started or finished, so it isn't checked.")
     route_reason: str | None

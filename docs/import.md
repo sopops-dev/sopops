@@ -16,7 +16,7 @@ claude mcp add sopops --env SOPOPS_URL=http://127.0.0.1:8484 --env SOPOPS_TOKEN=
   && claude "Onboard this project's agents into sopops: call the sopops get_kickoff tool and follow it."
 ```
 
-For Codex, use `codex mcp add` and `codex "…"`. The agent finds the instructions wherever they live (code, prompt files, config, a database, ElevenLabs or Vapi), extracts them, checks fidelity and pushes a proposal you watch arrive on the Import page.
+For Codex, use `codex mcp add` and `codex "…"`. Unlike the SDKs, `sopops-mcp` takes the server's API root in `SOPOPS_URL` (`https://sopops.dev/api` hosted), not a workspace URL; the onboarding token knows its workspace. The agent finds the instructions wherever they live (code, prompt files, config, a database, ElevenLabs or Vapi), extracts them, checks fidelity and pushes a proposal you watch arrive on the Import page.
 
 **In my repo too** (repo mode) connects GitHub from the Import page, with the same form as in Settings. sopops then checks the folder (default `sops/`) on the base branch:
 
@@ -59,7 +59,7 @@ http_headers = { "X-SopOps-Workspace" = "<workspace id>" }
 
 The server keeps no credentials. It passes your token to the sopops API on each tool call, and uses the headers for that request only. The tools are the same as with the local server, with one difference: `write_sop_project` can't reach your repo from there, so it returns the files and your agent writes them. `install-skill` is a local command, so run it with `uvx` as above if you want the skills in the repo.
 
-A self-hosted server can serve the same endpoint with `sopops-mcp serve --host 0.0.0.0 --port 8000`. Set `SOPOPS_URL` to the API it calls, and `SOPOPS_APP_URL` to the address people open sopops at, for links. It answers `GET /healthz` for a load balancer and needs no session affinity.
+A self-hosted server can serve the same endpoint with `sopops-mcp serve --host 0.0.0.0 --port 8000`. Set `SOPOPS_URL` to the API root it calls (not a workspace URL), and `SOPOPS_APP_URL` to the address people open sopops at, for links. It answers `GET /healthz` for a load balancer and needs no session affinity.
 
 ## Import an existing sop project
 

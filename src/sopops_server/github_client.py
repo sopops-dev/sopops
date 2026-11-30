@@ -21,11 +21,13 @@ API_VERSION = "2022-11-28"
 class GitHubError(Exception):
     """A GitHub call or connection problem, in words safe to show (never containing the token). `status` is the
     HTTP status sopops answers with: 400 for something the user fixes (the token, the repo, the path), 409 for a
-    conflict, 429 for GitHub's rate limit, 502 when GitHub fails or can't be reached."""
+    conflict, 429 for GitHub's rate limit, 502 when GitHub fails or can't be reached. `retry_after`: for a 429, the
+    seconds until GitHub takes calls again, when it said."""
 
-    def __init__(self, message: str, status: int = 502):
+    def __init__(self, message: str, status: int = 502, retry_after: int | None = None):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after
 
 
 def api_url() -> str:
@@ -85,11 +87,14 @@ def error_of(res: httpx.Response, what: str, token: str) -> GitHubError:
         message += ": " + "; ".join(e.get("message") or e.get("code") or json.dumps(e) if isinstance(e, dict) else str(e) for e in errors)
     message = message.replace(token, "…")[:300] if token else message[:300]
     if code in (403, 429) and (res.headers.get("x-ratelimit-remaining") == "0" or res.headers.get("retry-after") or "rate limit" in message.lower()):
-        if retry := res.headers.get("retry-after"):
-            return GitHubError(f"GitHub's rate limit: try again in {retry} seconds", 429)
+        if (retry := res.headers.get("retry-after", "").strip()).isdigit():
+            return GitHubError(f"GitHub's rate limit: try again in {retry} seconds", 429, int(retry))
         reset = res.headers.get("x-ratelimit-reset")
-        when = f" at {datetime.fromtimestamp(int(reset), timezone.utc):%H:%M} UTC" if reset and reset.isdigit() else " within the hour"
-        return GitHubError(f"GitHub's rate limit for this token is used up; it resets{when}", 429)
+        if reset and reset.isdigit():
+            at = datetime.fromtimestamp(int(reset), timezone.utc)
+            wait = max(1, int((at - datetime.now(timezone.utc)).total_seconds()))
+            return GitHubError(f"GitHub's rate limit for this token is used up; it resets at {at:%H:%M} UTC", 429, wait)
+        return GitHubError("GitHub's rate limit for this token is used up; it resets within the hour", 429)
     if code == 401:
         return GitHubError("GitHub refused the token (401): it's wrong, expired or revoked", 400)
     if code == 403:

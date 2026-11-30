@@ -1,5 +1,6 @@
 // Settings → Tokens: workspace API tokens with scopes (ingest, runtime, config). Onboarding tokens come from Import agents.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTablePage } from "./table-page";
+import { useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -26,7 +27,7 @@ export function TokensPanel() {
   const { ws } = useWs();
   const plats = usePlatforms();
   const qc = useQueryClient();
-  const list = useQuery(q.tokens(ws));
+  const list = useTablePage(q.tokens(ws).queryKey, (query) => sdk.listTokens({ path: { workspace: ws }, query }));
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<Scope[]>(["ingest", "runtime"]);
   const [days, setDays] = useState("");
@@ -135,6 +136,7 @@ export function TokensPanel() {
       ) : (
         list.isSuccess && <Note>No tokens yet. Anyone can fetch instructions, and sessions are refused until you make one.</Note>
       )}
+      {list.controls}
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <div className="grid gap-1">
           <Label htmlFor="tok-name" className="text-sm">

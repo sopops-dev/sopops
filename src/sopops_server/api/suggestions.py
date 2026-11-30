@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Query
 
 from ..errors import workspace_id
 from ..jobs import Jobs
@@ -10,15 +10,21 @@ from ..pipeline.types import SuggestRef
 from ..schemas import ApplyIn, DismissIn, RewriteIn, SuggestIn, SuggestionDetail, SuggestionsResponse, SuggestionStatus
 from ..store import Store
 from .deps import OPEN
+from .pagination import PageRequest
 
 
 def router(store: Store, jobs: Jobs) -> APIRouter:
     r = APIRouter()
 
     @r.get("/v1/workspaces/{workspace}/suggestions", response_model=SuggestionsResponse, dependencies=OPEN, tags=["suggestions"])
-    def list_suggestions(workspace: str, status: SuggestionStatus | None = None) -> dict:
+    def list_suggestions(page: PageRequest, workspace: str, status: list[SuggestionStatus] | None = Query(None)) -> dict:
         """Newest first."""
-        return {"items": store.suggestions.list(workspace_id(workspace), status)}
+        ws = workspace_id(workspace)
+        rows = store.suggestions.list(ws, status, offset=page.offset, limit=page.lookahead)
+        total = len(rows) if not page.offset and page.limit is None else store.suggestions.count(ws, status)
+        if page.total is not None:
+            page.total.value = total
+        return {"items": page.finish(rows), "total": total}
 
     @r.get("/v1/workspaces/{workspace}/suggestions/{suggestion_id}", response_model=SuggestionDetail, dependencies=OPEN, tags=["suggestions"])
     def get_suggestion(workspace: str, suggestion_id: str) -> dict:

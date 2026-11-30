@@ -22,6 +22,7 @@ from ..runtime import crypto
 from ..schemas.repo import GitHubAppOut, InstallationOut, InstallationRepoOut, InstallOut, ManifestIn, ManifestOut
 from ..store import Store
 from .deps import OPEN
+from .pagination import PageRequest
 
 log = logging.getLogger("sopops.github")
 
@@ -62,17 +63,17 @@ def router(store: Store) -> APIRouter:
         return _back(data.get("to"), github_installation=str(installation_id))
 
     @r.get("/v1/workspaces/{workspace}/github/installations", response_model=list[InstallationOut], dependencies=OPEN, tags=["github"])
-    def list_github_installations(workspace: str) -> list[dict]:
+    def list_github_installations(page: PageRequest, workspace: str) -> list[dict]:
         """The App's installations this workspace may connect repositories through (installed from it)."""
-        return github_app.installations(store, workspace_id(workspace))
+        return page.slice(github_app.installations(store, workspace_id(workspace)))
 
     @r.get("/v1/workspaces/{workspace}/github/installations/{installation_id}/repositories", response_model=list[InstallationRepoOut],
            dependencies=OPEN, tags=["github"], responses={400: {"description": "Not an installation of this workspace, or GitHub refused."}})
-    def list_installation_repositories(workspace: str, installation_id: int) -> list[dict]:
+    def list_installation_repositories(page: PageRequest, workspace: str, installation_id: int) -> list[dict]:
         """The repositories the installation can reach, to pick one."""
         if not github_app.has_installation(store, workspace_id(workspace), installation_id):
             raise HTTPException(400, "install the GitHub App from this workspace first")
-        return github_app.repositories(store, installation_id)
+        return page.finish(github_app.repositories(store, installation_id, total=page.total, offset=page.offset, limit=page.lookahead))
 
     @r.post("/v1/github/app/manifest", response_model=ManifestOut, dependencies=OPEN, tags=["github"],
             responses={409: {"description": "An App is already set up."}, 503: {"description": "SOPOPS_SECRET_KEY isn't set."}})

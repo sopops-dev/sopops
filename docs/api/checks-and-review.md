@@ -74,7 +74,7 @@ Each entry of `rules` is `{rule_id, kind, index, text, status, evidence, reason,
 | Kind | Status | Means |
 |---|---|---|
 | Step | `done` | The agent did it. |
-| Step | `out_of_order` | Done, but after a later step. Worked out from the first evidence turn of each done step: the fewest steps that explain the disorder. |
+| Step | `out_of_order` | The SOP explicitly requires its listed sequence (`order_matters: true`) and the step was completed outside it. The checker compares the first evidence turns and flags the fewest steps that explain the difference. |
 | Step | `skipped` | The session went past where it belonged without it. |
 | Step | `not_reached` | The session ended before it. |
 | Step | `not_applicable` | Its condition never arose. |
@@ -93,7 +93,7 @@ A step with `tool: x` and `required` is checked against the session's `tool_call
 |---|---|
 | `deviated` | A never rule was violated, a required step was skipped, or a step was skipped and the goal wasn't reached (or it's unclear). |
 | `partial` | Otherwise: a step out of order or not reached, or a step that isn't required was skipped but the goal was reached anyway. That's leniency: the agent got there another way, so it's a gap, not a deviation. |
-| `followed` | Every applicable step done, in order, and no never rule violated. |
+| `followed` | Every applicable step done, any required sequence respected, and no never rule violated. |
 | `not_measurable` | Nothing to judge: no applicable step and no never rule violated, or the agent never spoke. Left out of rates. |
 
 A session's `result` is the worst of its procedures' results, in this order: deviated, partial, followed, not measurable.
@@ -144,18 +144,19 @@ A finding's `pattern_id` is its most specific pattern.
 | Stage | What happens |
 |---|---|
 | Named | A rule pattern is made with the rule's first finding and named then, once, by the reasoning model (`NamePattern`): what the agent did wrong, in a few plain words ("Didn't read the order back"). Without a model it takes the rule's text, trimmed to a short phrase, and the next recluster (or `sopops patterns rename [--workspace WS] [--all]`) names it with the model. |
-| Shown | The UI puts "Step 3" or "Never rule 2" beside the name. Its `description`, and `rule.text`, are the rule as sessions ran it most recently. |
-| Split | At 8 findings the reasoning model splits them into at most 5 named patterns, plus an `other` sub-pattern. |
-| Assigned | New findings on a split rule go to one of its patterns, or to `other`, by a decision (Jev, or the fast model). |
-| Reclustered | Split again when 25 findings arrived since the last clustering, or when `other` holds more than 25% of its findings with at least 5 new since, plus a daily cron. |
+| Shown | The numbered Patterns list and review queue show named issues supported by at least two distinct sessions. Each issue explains the observed behavior and the action the SOP required. |
+| Split | The first inline pass runs at 8 findings. It checks each call against its rule, existing modes and transcript evidence, including the observed sequence for timing flags. Up to 5 specific issues can qualify. |
+| Assigned | A decision matches a new finding to an existing mode when the evidence supports it. A model outage leaves the assignment pending for retry. |
+| Ungrouped findings | One-offs, ambiguous evidence and allowed behavior stay out of the Patterns lists and Insights pattern counts. Their original checks remain available on the session. |
+| Reclustered | An inline pass runs again after 25 new findings, or after 5 new findings when more than 25% are ungrouped. The daily pass also checks changed rules with at least two sessions and reruns older clustering versions. |
 | Themed | The reasoning model groups a procedure's rule patterns by the phase of the session where they happen (opening, taking the order, closing), in session order. Existing theme names and ids are kept whenever they still fit. |
 
 Reclustering keeps ids stable:
 
 | | |
 |---|---|
-| Matched | Each new cluster is matched to the old one it shares the most findings with (Jaccard over finding ids, at least 0.3), and keeps its id, name and verdicts. |
-| Retired | A sub-pattern that matches nothing is `retired`, not deleted. Its verdict carries over to the cluster that took most of its findings (Jaccard at least 0.3), unless that one has its own. |
+| Matched | Reuse the known issue identified from its name, explanation and evidence. For the same title, membership overlap in the sample (Jaccard at least 0.3) provides a fallback. A different diagnosis on the same calls starts with its own identity. Matched issues keep their ids, names and verdicts. |
+| Retired | A sub-pattern that matches nothing is `retired`, not deleted. Its verdict can carry over to a surviving mode that absorbed its members (Jaccard at least 0.3) when that mode has no verdict of its own. |
 | `clustered_at` | The last recluster that changed a sub-pattern's members materially: it was made then, or matched below a Jaccard of 0.5. |
 
 | When it runs | |
@@ -168,13 +169,13 @@ Reclustering keeps ids stable:
 |---|---|
 | `GET /v1/workspaces/{ws}/patterns` | `{items, clustered_at}`: rule patterns with their `sub_patterns`, counted in the window (default 365 days; same window filters as Insights). Each has its `verdict`, `review_state` and `review_note` ([Review](#review-and-suggestions)) and `clustered_at`. The top-level `clustered_at` is the workspace's last clustering. Filters: `procedure`, `rule`. |
 | `GET /v1/workspaces/{ws}/patterns/{id}` | One pattern: the rule it's about, the patterns it splits into (for a rule pattern), example phrasings and its sessions in the window, plus `verdict_history`, `suppressed_count`, `suggestions`, `fix_release`, `fix_sessions`, `fix_sessions_needed` and `review_examples` (its 5 newest findings as `GET /review` gives them, `order` included). |
-| `POST /v1/workspaces/{ws}/patterns/recluster` | `{procedure?, rule?, force?}`: assign unassigned findings, recluster what's due (every rule with 8 or more findings with `force`), and regroup themes. Calls the models, synchronously. Returns `{assigned, reclustered, themed}`. |
+| `POST /v1/workspaces/{ws}/patterns/recluster` | `{procedure?, rule?, force?}`: assign unassigned findings, recluster what's due (every rule with findings from at least two sessions with `force`), and regroup themes. Calls the models, synchronously. Returns `{assigned, reclustered, themed}`. |
 
 `sopops recluster [--workspace WS] [--procedure P] [--rule R] [--force]` does the same from the command line.
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/patterns?window=30d&procedure=allergen-check"
+  "$SOPOPS_URL/patterns?window=30d&procedure=allergen-check"
 ```
 
 ```json
@@ -233,7 +234,7 @@ A reviewer gives a pattern (a rule pattern or one of its sub-patterns) a **verdi
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/patterns/66567e7e-443b-4d60-9958-fc0eccc6b419/verdict" \
+  "$SOPOPS_URL/patterns/66567e7e-443b-4d60-9958-fc0eccc6b419/verdict" \
   -d '{"verdict": "real", "note": "Times come from the tool, not the agent.", "reviewer": "Ada", "suggest": true}'
 ```
 
@@ -391,7 +392,7 @@ A procedure with fewer than 5 labeled sessions, or no rule with 3 labeled failur
 | `POST /v1/workspaces/{ws}/suggestions/{id}/rewrite` | `{reviewer?, guidance?}`. A new suggestion against the procedure as it is now; without `guidance` it keeps the old one's. Returns it, `generating`. `409` unless it's proposed. |
 | `POST /v1/workspaces/{ws}/suggestions/{id}/dismiss` | `{note?, reviewer?}`. |
 
-**`GET /review`** returns `{items, total, counts, clustered_at}`: active leaf patterns (a rule pattern that isn't split, else its sub-patterns and `other`) in the review states asked for, most sessions first, with `counts` per state. Query: `state` (repeatable; default `needs_review` and `regressed`) and `limit` (default 50, at most 500).
+**`GET /review`** returns `{items, total, counts, clustered_at}`: recurring named issues in the requested review states, most sessions first, with `counts` per state. Query: `state` (repeatable; default `needs_review` and `regressed`) and `limit` (default 50, at most 500). Set `named_only=false` to inspect historical review states on unclustered rules.
 
 | Item field | |
 |---|---|
@@ -529,7 +530,7 @@ An unmatched new rule is new, and an unmatched old one is removed. A wording tha
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/rules/4bc8da680fd7/lineage"
+  "$SOPOPS_URL/rules/4bc8da680fd7/lineage"
 ```
 
 ```json

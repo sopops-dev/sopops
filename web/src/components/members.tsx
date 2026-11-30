@@ -7,6 +7,7 @@
 // with fewer parts: one invite form, the list of who's waiting, and nothing that depends on a sopops link. The
 // invite is sent by whoever keeps the teams, so there's no link to copy, nothing to resend, and no join link or
 // email domain for sopops to offer. The server decides the same thing from the team itself and does the same.
+import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, Copy, Globe, Link2, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
@@ -67,7 +68,7 @@ export function MembersPanel({ auth }: { auth: AuthState }) {
 
 function People({ auth, manager, elsewhere }: { auth: AuthState; manager: boolean; elsewhere: boolean }) {
   const qc = useQueryClient();
-  const list = useQuery(mq.members());
+  const list = useTablePage(mq.members().queryKey, (query) => sdk.listMembers({ query }));
   const [reset, setReset] = useState<PasswordLinkCreated | null>(null);
   const isOwner = auth.org?.role === "owner";
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["org"] }), qc.invalidateQueries({ queryKey: ["auth"] })]);
@@ -151,6 +152,7 @@ function People({ auth, manager, elsewhere }: { auth: AuthState; manager: boolea
           </li>
         ))}
       </ul>
+      {list.controls}
       {reset && (
         <Banner tone="ok" className="mt-3">
           <LinkBox
@@ -446,7 +448,7 @@ function AddPeople({ orgName }: { orgName: string }) {
  */
 function Pending({ elsewhere }: { elsewhere: boolean }) {
   const qc = useQueryClient();
-  const list = useQuery(mq.invites());
+  const list = useTablePage(mq.invites().queryKey, (query) => sdk.listInvites({ query }));
   const [fresh, setFresh] = useState<InviteCreated | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["org", "invites"] });
   const copyLink = async (i: InviteOut) => {
@@ -511,6 +513,7 @@ function Pending({ elsewhere }: { elsewhere: boolean }) {
           </table>
         </div>
       )}
+      {list.controls}
       {fresh && (
         <Banner tone="ok" className="mt-3">
           <LinkBox email={fresh.email} link={fresh.link} />

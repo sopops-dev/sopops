@@ -29,6 +29,10 @@ class Pattern(SQLModel, table=True):
     description: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     theme_id: str | None = Field(default=None, max_length=36)
     status: str = Field(default="active", max_length=16)  # active | retired (a recluster found no cluster like it)
+    # Ignored: hidden from the patterns page, the review queue and Insights callouts (a rule pattern hides its failure
+    # modes too). Its findings still come in and count; restoring it shows it again.
+    ignored_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True), nullable=True))
+    ignored_by: str | None = Field(default=None, max_length=256)
     finding_count: int = 0
     session_count: int = 0
     first_seen: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True), nullable=True))

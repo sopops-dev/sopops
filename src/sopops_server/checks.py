@@ -85,7 +85,7 @@ class Checks:
                 db.add(
                     ProcedureCheck(
                         id=str(uuid.uuid4()), workspace_id=row.workspace_id, session_id=row.id, procedure_id=p.id, procedure_name=p.name,
-                        procedure_version=p.version, release_id=p.release, applicable=d.applicable, excluded_reason=d.excluded_reason,
+                        procedure_version=p.version, release_id=p.release, order_matters=p.order_matters, applicable=d.applicable, excluded_reason=d.excluded_reason,
                         route_reason=d.reason, model=model, prompt_version=prompt_version, revision=ref.revision, checked_at=now,
                     )
                 )
@@ -126,6 +126,7 @@ class Checks:
             if pc is None:
                 pc = ProcedureCheck(id=str(uuid.uuid4()), workspace_id=row.workspace_id, session_id=row.id, procedure_id=p.id, procedure_name=p.name,
                                     procedure_version=p.version, release_id=p.release, applicable=True, revision=ref.revision, checked_at=now)
+            pc.order_matters = p.order_matters
             pc.result = pc.checked_result = roll.result  # suppressed findings are taken out after patterns (`sopops_server.verdicts`)
             pc.goal_reached, pc.goal_reason = goal_reached, goal_reason
             pc.steps_applicable, pc.steps_done, pc.nevers_violated = roll.steps_applicable, roll.steps_done, roll.nevers_violated
@@ -180,7 +181,7 @@ class Checks:
             with_options = {r.option_of for r in rr if r.option_of}  # their options carry the findings
             out.append({
                 "procedure_id": c.procedure_id, "procedure_name": c.procedure_name, "procedure_version": c.procedure_version,
-                "release_id": c.release_id, "applicable": c.applicable, "excluded_reason": c.excluded_reason, "route_reason": c.route_reason,
+                "release_id": c.release_id, "order_matters": c.order_matters, "applicable": c.applicable, "excluded_reason": c.excluded_reason, "route_reason": c.route_reason,
                 "result": c.result, "checked_result": c.checked_result, "goal_reached": c.goal_reached, "goal_reason": c.goal_reason, "steps_applicable": c.steps_applicable,
                 "steps_done": c.steps_done, "nevers_violated": c.nevers_violated, "model": c.model, "prompt_version": c.prompt_version,
                 "checked_at": _utc(c.checked_at),

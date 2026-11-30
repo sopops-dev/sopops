@@ -1,7 +1,7 @@
 // Imports: queries, and the onboarding token, which the server shows only once and is kept in memory here.
 import { queryOptions } from "@tanstack/react-query";
 import type { AgentImportOut, ImportOut } from "@/client/types.gen";
-import { call, sdk } from "./api";
+import { allRows, call, sdk } from "./api";
 
 export type * from "@/client/types.gen";
 
@@ -26,7 +26,7 @@ export const iq = {
       },
     }),
   events: (ws: string, id: string, live: boolean) =>
-    queryOptions({ queryKey: ["ws", ws, "import", id, "events"], queryFn: () => call(sdk.importEvents(path(ws, id))), refetchInterval: live ? 1000 : false }),
+    queryOptions({ queryKey: ["ws", ws, "import", id, "events"], queryFn: () => allRows((query) => sdk.importEvents({ ...path(ws, id), query })), refetchInterval: live ? 1000 : false }),
 };
 
 // The token and kickoff text from creating an agent import: shown once, so only in this tab's memory.

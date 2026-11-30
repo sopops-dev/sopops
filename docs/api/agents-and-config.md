@@ -21,13 +21,13 @@ Edit what agents are told: agents, shared instructions, procedures, groups and s
 | `/v1/workspaces/{ws}/config/procedures[/{id}]` | Procedures (SOPs). Fields below. Deleting one takes it out of every agent and group. |
 | `/v1/workspaces/{ws}/config/groups[/{id}]` | Groups, kept in `sop.yaml`: `{id, blocks}`. Deleting one lists its blocks in its place wherever it was used, so no agent's instructions change. |
 | `GET/PUT /v1/workspaces/{ws}/config/settings` | `{variables, procedures_heading}`. |
-| `GET /v1/workspaces/{ws}/config/{kind}/{id}/history` | Every version, newest first. Groups and settings list only the versions of `sop.yaml` that changed them. |
-| `GET /v1/workspaces/{ws}/config/{kind}/{id}/versions/{n}` | An older version, as fields. One that set `locked` is read the way `sop migrate` converts it. One saved in the v0.0.8 format comes back with `legacy: true` and its `content`. |
+| `GET /v1/workspaces/{ws}/config/{kind}/{id}/history` | Every version, newest first. Groups and settings list only the versions of `sop.yaml` that changed them. Settings have no `{id}`: `config/settings/history`. |
+| `GET /v1/workspaces/{ws}/config/{kind}/{id}/versions/{n}` | An older version, as fields (settings: `config/settings/versions/{n}`). One that set `locked` is read the way `sop migrate` converts it. One saved in the v0.0.8 format comes back with `legacy: true` and its `content`. |
 
 ```sh
 curl -s -X PUT -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/config/procedures/allergen-check" \
+  "$SOPOPS_URL/config/procedures/allergen-check" \
   -d '{
     "name": "Allergen check",
     "goal": "The caller knows whether their order suits their allergy, from the allergen list.",
@@ -71,7 +71,8 @@ curl -s -X PUT -H "Content-Type: application/json" \
 |---|---|---|
 | `id`, `name` | string | The procedure's id and title. |
 | `goal`, `when`, `guidance` | string | What it is for, when it applies, how to handle it. |
-| `steps` | `[{text, tool?, required?}]` | In order, at least one. `tool` is the exact name of a tool the agent has; `required` means that call has to happen. |
+| `steps` | `[{text, tool?, required?}]` | At least one action. `tool` is the exact name of a tool the agent has; `required` means that call has to happen. |
+| `order_matters` | boolean | Set to `true` when the procedure requires its listed sequence. New procedures default to `false`. |
 | `never`, `warning_signs` | same shape | Rules the agent must not break, and conditions to watch for. |
 | `delivery` | `prompt \| auto \| tool` | Whether it goes in the prompt or is fetched with `get_sop`. |
 | `format` | `markdown \| yaml` | Read only. New procedures are Markdown. One that came from git keeps its format unless Markdown can't hold an edit, and then it becomes YAML. |
@@ -94,7 +95,7 @@ Paths under `build/` in uploads are ignored. A path that is absolute, uses `\` o
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/files" \
+  "$SOPOPS_URL/files" \
   -d '{"changes": {"instructions/closing.md": "Thank the caller by name.\n"}, "author": "Ada"}'
 ```
 
@@ -117,7 +118,7 @@ Nothing is stored.
 | `POST /v1/migrate` | `{files}`: a folder in an older sop format (v0.0.8, or with `locked`), converted with `sop migrate`. Returns `{migrated, plan, files}`. |
 
 ```sh
-curl -s -X POST -H "Content-Type: application/json" "$SOPOPS_URL/v1/validate" \
+curl -s -X POST -H "Content-Type: application/json" "$SOPOPS_API/v1/validate" \
   -d '{"files": {"sop.yaml": "version: 1\n", "agents/a.yaml": "livekit: a\nblocks:\n  - nope\n"}}'
 ```
 

@@ -33,6 +33,7 @@ from typing import Callable
 
 from sqlmodel import Session, inspect, select, update
 
+from ..db import PageTotal, page_window
 from .. import forms, github
 from ..ai import spend
 from ..ai.lm import AI, RULES, AIError, configured, get_ai, model_for
@@ -110,9 +111,12 @@ class Onboarding:
 
     # --- reading ------------------------------------------------------------
 
-    def list(self, workspace: str) -> list[dict]:
+    def list(self, workspace: str, *, limit: int | None = 50, offset: int = 0, open_only: bool = False, total: PageTotal | None = None) -> list[dict]:
         with self._db() as db:
-            rows = db.exec(select(ImportRecord).where(ImportRecord.workspace == workspace).order_by(ImportRecord.created_at.desc()).limit(50))
+            q = select(ImportRecord).where(ImportRecord.workspace == workspace)
+            if open_only:
+                q = q.where(ImportRecord.status.not_in(["applied", "discarded"]))
+            rows = db.exec(page_window(db, q.order_by(ImportRecord.created_at.desc(), ImportRecord.id), limit, offset, total))
             return [out(r, self.tokens.for_import(r.id, db), proposal=False) for r in rows]
 
     def get(self, workspace: str, id: str) -> dict:
@@ -125,11 +129,11 @@ class Onboarding:
             r = self._load(db, workspace, id)
             return out(r, self.tokens.for_import(r.id, db))
 
-    def events(self, workspace: str, id: str, after: int = 0) -> list[dict]:
+    def events(self, workspace: str, id: str, after: int = 0, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """Progress messages; the coding agent's carry its name (`client`) when its MCP client said which it is."""
         with self._db() as db:
             client = client_label(self._load(db, workspace, id).agent_client)
-            rows = db.exec(select(ImportEvent).where(ImportEvent.import_id == id, ImportEvent.id > after).order_by(ImportEvent.id))
+            rows = db.exec(page_window(db, select(ImportEvent).where(ImportEvent.import_id == id, ImportEvent.id > after).order_by(ImportEvent.id), limit, offset, total))
             return [event_out(e, client) for e in rows]
 
     def record_of(self, workspace: str, id: str) -> ImportRecord:

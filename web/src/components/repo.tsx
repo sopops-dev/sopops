@@ -1,6 +1,7 @@
 // Settings: the workspace's GitHub repository. Connect it through the GitHub App (install it, pick the repository) or
 // with an access token (write-only), keep drafts and the folder in sync both ways, settle sync conflicts, disconnect.
 // Suggestions open pull requests on it. Onboarding reuses the connect form and the connection line.
+import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -149,17 +150,12 @@ export function ConnectForm(props: FormProps) {
 function AppConnect({ current, onDone, onCancel, requireProject = true, app, installation }: FormProps & { app: GitHubAppOut; installation: number | null }) {
   const { ws } = useWs();
   const qc = useQueryClient();
-  const installs = useQuery({
-    queryKey: ["ws", ws, "github", "installations"],
-    queryFn: () => call(sdk.listGithubInstallations({ path: { workspace: ws } })),
-  });
+  const installs = useTablePage(["ws", ws, "github", "installations"], (query) =>
+    sdk.listGithubInstallations({ path: { workspace: ws }, query }));
   const [picked, setPicked] = useState<number | null>(installation ?? current?.installation_id ?? null);
   const inst = picked ?? installs.data?.[0]?.installation_id ?? null;
-  const repos = useQuery({
-    queryKey: ["ws", ws, "github", "installations", inst, "repos"],
-    queryFn: () => call(sdk.listInstallationRepositories({ path: { workspace: ws, installation_id: inst! } })),
-    enabled: inst != null,
-  });
+  const repos = useTablePage(["ws", ws, "github", "installations", inst, "repos"], (query) =>
+    sdk.listInstallationRepositories({ path: { workspace: ws, installation_id: inst! }, query }), inst != null);
   const [full, setFull] = useState(current ? `${current.owner}/${current.repo}` : "");
   const [branch, setBranch] = useState(current?.base_branch ?? "");
   const [path, setPath] = useState(current?.path ?? "sops");
@@ -209,6 +205,8 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
   );
 
   if (installs.isPending) return <Note>Loading…</Note>;
+  if (installs.isError) return <RepoError error={installs.error} />;
+  if (!installs.data?.length && installs.offset) return installs.controls;
   if (!installs.data?.length)
     return (
       <div className="grid gap-3">
@@ -232,7 +230,7 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
       {error != null && <RepoError error={error} />}
       {repos.isError && <RepoError error={repos.error} />}
       <div className="grid gap-3 sm:grid-cols-2">
-        {installs.data.length > 1 && (
+        {(installs.data.length > 1 || installs.offset > 0) && (
           <Field id="repo-installation" label="Account">
             <Select value={String(inst)} onValueChange={(v) => (setPicked(Number(v)), setFull(""))}>
               <SelectTrigger id="repo-installation" className="h-9 w-full">
@@ -246,6 +244,7 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
                 ))}
               </SelectContent>
             </Select>
+            {installs.controls}
           </Field>
         )}
         <Field id="repo-full" label="Repository" hint={repos.data && !repos.data.length ? "The App can't reach any repository yet. Add one on GitHub." : undefined}>
@@ -262,13 +261,14 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
             </SelectContent>
           </Select>
         </Field>
+        {repos.controls}
         <Field id="repo-app-branch" label="Base branch" hint="Synced from, and pull requests target it">
           <Input id="repo-app-branch" className="h-9" value={branch} placeholder={chosen?.default_branch ?? "main"} onChange={(e) => setBranch(e.target.value)} />
         </Field>
         <Field
           id="repo-app-path"
           label="Folder"
-          hint={requireProject ? "The sop project (with sop.yaml); empty for the root" : "Where the sop project is, or will go; empty for the root"}
+          hint={requireProject ? "Folder containing sop.yaml. Leave blank for the repository root." : "Folder for the sop project. Leave blank for the repository root."}
         >
           <Input id="repo-app-path" className="h-9" value={path} onChange={(e) => setPath(e.target.value)} />
         </Field>
@@ -337,7 +337,7 @@ function TokenForm({ current, onDone, onCancel, requireProject = true }: FormPro
         <Field
           id="repo-path"
           label="Folder"
-          hint={requireProject ? "The sop project (with sop.yaml); empty for the root" : "Where the sop project is, or will go; empty for the root"}
+          hint={requireProject ? "Folder containing sop.yaml. Leave blank for the repository root." : "Folder for the sop project. Leave blank for the repository root."}
           error={fields.path}
         >
           {input("path")}
@@ -533,7 +533,7 @@ export function RepoCard() {
                 {r.webhook_at ? " GitHub sends changes here as they happen." : " Checked for changes every minute while this page is open."}
               </>
             ) : (
-              "Not synced yet. Sync now brings the folder into drafts; after that, changes on GitHub come in by themselves."
+              "Choose Sync now to import the folder into drafts. Future changes on GitHub sync automatically."
             )}
           </Note>
           {r.sync_error && (

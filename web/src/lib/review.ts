@@ -2,7 +2,7 @@
 // suggestions a verdict leads to.
 import { queryOptions } from "@tanstack/react-query";
 import type { AgentPromptChange, CalibrateIn, OrderStep, OverrideIn, ReviewExample, ReviewItem, RuleLabelIn, RuleResultOut, SuggestionSummary, VerdictIn } from "@/client/types.gen";
-import { call, sdk } from "./api";
+import { allPages, call, sdk } from "./api";
 import { apiUrl } from "./paths";
 
 export type Verdict = VerdictIn["verdict"];
@@ -74,7 +74,7 @@ export const MISSED_STATUSES: Record<RuleKind, RuleStatus[]> = { step: ["skipped
 /** What each status means, for the spot-check answers' hover hint. */
 export const STATUS_HELP: Record<RuleStatus, string> = {
   done: "The agent did the step.",
-  out_of_order: "The agent did the step, but at the wrong point in the call.",
+  out_of_order: "The agent completed the step outside the sequence required by this SOP.",
   skipped: "The step applied and the agent didn't do it.",
   not_reached: "The call ended before the step came up.",
   not_applicable: "The step didn't apply to this call.",
@@ -87,8 +87,9 @@ export const STATUS_HELP: Record<RuleStatus, string> = {
 export const statusPhrase = (s: RuleStatus) => (s === "not_applicable" ? "not applicable" : RULE_STATUS[s].label);
 
 /** The Patterns page's tabs, and the review states each lists. */
-export type PatternsTab = "review" | "open" | "fixing" | "fixed" | "all";
-export const TAB_STATES: Record<Exclude<PatternsTab, "all">, ReviewState[]> = {
+export type PatternsTab = "review" | "open" | "fixing" | "fixed" | "all" | "ignored";
+export type StateTab = Exclude<PatternsTab, "all" | "ignored">;
+export const TAB_STATES: Record<StateTab, ReviewState[]> = {
   review: ["needs_review", "regressed"],
   open: ["open"],
   fixing: ["fixing"],
@@ -103,15 +104,24 @@ export const rq = {
   review: (ws: string, states?: ReviewState[]) =>
     queryOptions({ queryKey: ["ws", ws, "review", states ?? null], queryFn: () => call(sdk.reviewQueue({ path: path(ws), query: { limit: 200, state: states } })) }),
   pattern: (ws: string, id: string) => queryOptions({ queryKey: ["ws", ws, "pattern", id], queryFn: () => call(sdk.getPattern({ path: { ...path(ws), pattern_id: id } })) }),
+  /** Patterns someone ignored, most recently first. */
+  ignored: (ws: string) => queryOptions({ queryKey: ["ws", ws, "patterns-ignored"], queryFn: () => call(sdk.listIgnoredPatterns({ path: path(ws), query: { summary_only: true } })) }),
   suggestions: (ws: string, status?: SuggestionStatus) =>
-    queryOptions({ queryKey: ["ws", ws, "suggestions", status ?? null], queryFn: () => call(sdk.listSuggestions({ path: path(ws), query: { status } })) }),
+    queryOptions({ queryKey: ["ws", ws, "suggestions", status ?? null], queryFn: () => allPages((page) => sdk.listSuggestions({ path: path(ws), query: { ...page, status: status ? [status] : undefined } }), (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) })) }),
+  proposedCount: (ws: string) => queryOptions({ queryKey: ["ws", ws, "suggestions", "count", "proposed"],
+    queryFn: async () => (await call(sdk.listSuggestions({ path: path(ws), query: { status: ["proposed"], limit: 1 } }))).total }),
+  reviewCount: (ws: string) => queryOptions({ queryKey: ["ws", ws, "review", "count"],
+    queryFn: () => call(sdk.reviewQueue({ path: path(ws), query: { limit: 1 } })) }),
   suggestion: (ws: string, id: string) => queryOptions({ queryKey: ["ws", ws, "suggestion", id], queryFn: () => call(sdk.getSuggestion({ path: { ...path(ws), suggestion_id: id } })) }),
   /** Rule results with no finding, sampled for a reviewer to check, close calls first. */
   /** The current spot-check batch (the first is drawn on the first visit). Filtered and grouped on the page. */
-  spotChecks: (ws: string) => queryOptions({ queryKey: ["ws", ws, "spot-checks"], queryFn: () => call(sdk.spotChecks({ path: path(ws) })) }),
+  spotChecks: (ws: string) => queryOptions({ queryKey: ["ws", ws, "spot-checks"], queryFn: () => call(sdk.spotChecks({ path: path(ws), query: { limit: 1, include_choices: true } })) }),
 };
 
 export const review = {
+  /** Hide a pattern from the lists, the review queue and Insights callouts; `by` when nobody is signed in. */
+  ignore: (ws: string, id: string, by: string | null) => call(sdk.ignorePattern({ path: { ...path(ws), pattern_id: id }, body: { by } })),
+  restore: (ws: string, id: string) => call(sdk.restorePattern({ path: { ...path(ws), pattern_id: id } })),
   /** `keepalive` lets a verdict still waiting out its undo go out as the page closes. */
   verdict: (ws: string, id: string, body: VerdictIn, keepalive = false) =>
     call(sdk.setVerdict({ path: { ...path(ws), pattern_id: id }, body, ...(keepalive ? { keepalive: true } : {}) })),

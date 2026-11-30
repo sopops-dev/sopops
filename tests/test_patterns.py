@@ -2,6 +2,7 @@
 ids and names across reclustering, retiring, the triggers, and themes."""
 
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -16,10 +17,11 @@ from sopops_server import Sop, Store, create_app
 from sopops_server.ai.fakes import FakeModels, FakeSystemOne
 from sopops_server.ai.lm import set_ai
 from sopops_server.ai.programs import rule_phrase
-from sopops_server.ai.signatures import CheckRules, ClusterFindings, GroupThemes, NameRulePattern, field_name
+from sopops_server.ai.signatures import CheckRules, ClusterFindings, FailureMode, GroupThemes, NameRulePattern, field_name
 from sopops_server.cli import main as cli
 from sopops_server.jobs import Jobs
 from sopops_server.orm import Finding, Pattern, Theme
+from sopops_server import patterns as patterns_mod
 from sopops_server.patterns import OTHER_MIN_NEW, RECLUSTER_NEW, SPLIT_AT, jaccard, reason_due
 
 NEVER_1 = 'Never say an item is "allergen-free" or "safe"'  # the rule pattern's name: the rule's text, without a model
@@ -248,6 +250,201 @@ def test_pattern_api_and_recluster_endpoint(env):
     assert r.status_code == 200 and r.json()["reclustered"] == [rules[0]["rule_id"]]
 
 
+def test_ungrouped_findings_stay_on_rule_but_are_not_separate_pattern_rows(env):
+    for mode in "AAAABBBBC":
+        env.send(mode)
+    pats = by_name(env.store)
+    other = pats["Other"]
+    page = env.client.get(f"{WS}/patterns", params={"visible_rows": True, "limit": 10}).json()
+    assert set(page["page_pattern_ids"]) == {pats[name].id for name in ("Mode A", "Mode B")}
+    assert page["total_patterns"] == 2
+    assert page["items"][0]["findings"] == 8
+    review = env.client.get(f"{WS}/review").json()
+    assert review["counts"]["needs_review"] == review["total"] == 2
+    assert {i["pattern_id"] for i in review["items"]} == {pats["Mode A"].id, pats["Mode B"].id}
+    rule = env.client.get(f"{WS}/patterns/{pats[NEVER_1].id}").json()
+    assert next(s for s in rule["sub_patterns"] if s["kind"] == "other")["findings"] == 1
+    assert len(env.client.get(f"{WS}/patterns/{other.id}").json()["session_ids"]) == 1
+
+
+
+def test_unrelated_or_corrected_calls_do_not_publish_a_pattern(env):
+    first, second = env.send("A"), env.send("B")
+    (rule,) = [p for p in patterns(env.store) if p.kind == "rule"]
+    assert env.store.patterns.recluster("demo", ALLERGEN, rule.rule_id, env.fake, force=True)
+
+    # A reviewer already established that the apparent repeat was allowed.
+    corrected = env.send("A")
+    with Session(env.store.engine) as db:
+        finding = db.exec(select(Finding).where(Finding.session_id == corrected)).one()
+        env.store.verdicts.override("demo", finding.id, correct=False)
+    assert env.store.patterns.recluster("demo", ALLERGEN, rule.rule_id, env.fake, force=True)
+    page = env.client.get(f"{WS}/patterns", params={"visible_rows": True}).json()
+    assert page["items"] == page["page_pattern_ids"] == [] and page["total_patterns"] == 0
+    queue = env.client.get(f"{WS}/review").json()
+    assert queue["items"] == [] and sum(queue["counts"].values()) == 0
+    detail = env.client.get(f"{WS}/patterns/{rule.id}").json()
+    assert detail["total_findings"] == 3
+    assert {first, second} <= set(detail["session_ids"])
+
+
+def test_daily_rechecks_a_quiet_legacy_rule_and_recovers_ignored_catchall_members(env):
+    sessions = {mode: env.send(mode) for mode in "AAAAAXYZ"}
+    pats = by_name(env.store)
+    mode, rule, other = pats["Mode A"], pats[NEVER_1], pats["Other"]
+    env.store.patterns.ignore("demo", other.id)
+    assert env.client.post(f"{WS}/patterns/{mode.id}/verdict", json={"verdict": "real", "suggest": False}).status_code == 200
+    with Session(env.store.engine) as db, db.begin():
+        db.get(Pattern, rule.id).prompt_version = "older"
+
+    evidence = []
+    def recover(role, signature, inputs):
+        if signature is not ClusterFindings:
+            return env.model(role, signature, inputs)
+        (known,) = inputs["existing_modes"]
+        assert inputs["existing_modes"][known].startswith("Mode A.")
+        calls = inputs["findings"]
+        assert all(c.rule.startswith("Never say") and any("totally safe" in turn for turn in c.turns) for c in calls)
+        members = [c.key for c in calls if c.reason.endswith(("mode X", "mode Y"))]
+        evidence.append(members)
+        return {"modes": [{"existing_mode": known, "name": "Another label", "description": "The agent promised the item was safe despite the allergy.", "findings": members}]}
+    env.fake.responder = recover
+    assert env.store.patterns.recluster_due("demo", env.fake).reclustered == [rule.rule_id]
+    assert env.store.patterns.recluster_due("demo", env.fake).reclustered == []
+    assert len(evidence) == 1 and len(evidence[0]) == 2
+    after = env.client.get(f"{WS}/patterns/{mode.id}").json()
+    assert after["name"] == mode.name and after["verdict"]["verdict"] == "real"
+    assert after["description"].startswith("The agent promised") and set(after["session_ids"]) == {sessions["X"], sessions["Y"]}
+    assert env.client.get(f"{WS}/patterns", params={"visible_rows": True}).json()["page_pattern_ids"] == [mode.id]
+
+
+def test_different_issue_on_same_calls_does_not_inherit_old_label_or_ignore(env):
+    for _ in range(SPLIT_AT):
+        env.send("A")
+    old = by_name(env.store)["Mode A"]
+    env.store.patterns.ignore("demo", old.id)
+    env.store.verdicts.set("demo", old.id, "acceptable")
+    def corrected_diagnosis(role, signature, inputs):
+        if signature is ClusterFindings:
+            return {"modes": [{"existing_mode": None, "name": "Made an unsupported safety guarantee",
+                                "description": "The agent guaranteed safety before checking the item's ingredients.",
+                                "findings": [f.key for f in inputs["findings"]]}]}
+        return env.model(role, signature, inputs)
+    env.fake.responder = corrected_diagnosis
+    assert env.store.patterns.recluster("demo", ALLERGEN, old.rule_id, env.fake, force=True)
+    issue = env.client.get(f"{WS}/review").json()["items"][0]
+    assert issue["name"] == "Made an unsupported safety guarantee" and issue["pattern_id"] != old.id
+    assert issue["verdict"] is None and issue["sessions"] == SPLIT_AT
+    assert env.client.get(f"{WS}/patterns/{old.id}").json()["status"] == "retired"
+
+
+def test_assignment_outage_leaves_a_retryable_finding(env, monkeypatch):
+    session_ids = [env.send("A") for _ in range(SPLIT_AT)]
+    mode = by_name(env.store)["Mode A"]
+    with Session(env.store.engine) as db, db.begin():
+        db.exec(select(Finding).where(Finding.session_id == session_ids[-1])).one().pattern_id = None
+    def unavailable(*args):
+        raise RuntimeError("assignment unavailable")
+    with monkeypatch.context() as patch:
+        patch.setattr(patterns_mod.decide, "assign", unavailable)
+        with pytest.raises(RuntimeError, match="assignment unavailable"):
+            env.store.patterns.assign_pending("demo", env.fake)
+    assert finding_patterns(env.store)[session_ids[-1]] is None
+    assert env.store.patterns.recluster_due("demo", env.fake).assigned == 1
+    assert finding_patterns(env.store)[session_ids[-1]] == mode.id
+
+
+def test_timing_flags_need_an_observed_inversion_and_new_modes_need_distinct_calls():
+    turns = [{"role": "agent", "text": text} for text in ("What is the order?", "It will be 20 minutes.", "Your total is $12.")]
+    result = SimpleNamespace(status="out_of_order", index=3, rule_text="Give the wait time after the total.", evidence=[{"turn": 1, "quote": "20 minutes"}])
+    total = {"index": 2, "turn": 2, "status": "done", "text": "Give the total."}
+    excerpts, order = patterns_mod._finding_context(result, turns, [total])
+    assert "Step 2 at turn 2" in order[1] and "Flagged step 3 at turn 1" in order[0]
+    assert any("20 minutes" in t for t in excerpts)
+    for step in ({**total, "turn": 0}, {**total, "turn": None}, {**total, "status": "not_applicable"}):
+        assert patterns_mod._finding_context(result, turns, [step])[1] == []
+    result.evidence[0]["approximate"] = True
+    assert patterns_mod._finding_context(result, turns, [total])[1] == []
+
+    one = patterns_mod.FindingView("1", "call-a", "proc", "rule", "step", 3, result.rule_text, result.status, "timing", [], excerpts, order)
+    keys = {"f1": one, "f2": replace(one, id="2"), "f3": replace(one, id="3", session_id="call-b", sequence=[])}
+    proposal = FailureMode(name="Quoted wait time before total", description="The SOP requires the total first.", findings=list(keys))
+    assert patterns_mod.clusters_of([proposal], keys, {}) == []
+    keys["f3"].sequence = order
+    generic = proposal.model_copy(update={"name": "Other"})
+    unknown = proposal.model_copy(update={"existing_mode": "missing"})
+    assert patterns_mod.clusters_of([generic, unknown], keys, {}) == []
+    accepted = patterns_mod.clusters_of([generic, proposal], keys, {})
+    assert len(accepted) == 1 and accepted[0].members == {"1", "2", "3"}
+
+
+def test_sample_keeps_recent_calls_and_revisits_old_ungrouped_evidence():
+    calls = [SimpleNamespace(id=i, pattern_id="other" if i in (18, 19) else "known") for i in range(20)]
+    sample = patterns_mod._cluster_sample(calls, 6)
+    assert sample[:3] == calls[:3] and len({f.id for f in sample}) == 6
+    assert any(f.pattern_id == "other" for f in sample)
+
+
+def test_ignored_patterns_are_hidden_until_restored(env):
+    for mode in "AAAABBBB":
+        env.send(mode)
+    items = lambda: env.client.get(f"{WS}/patterns", params={"procedure": ALLERGEN}).json()["items"]  # noqa: E731
+    queue = lambda: {i["name"] for i in env.client.get(f"{WS}/review").json()["items"]}  # noqa: E731
+    ignored = lambda: [(i["name"], i["parent_name"], i["ignored_by"]) for i in env.client.get(f"{WS}/patterns/ignored").json()["items"]]  # noqa: E731
+    (rule,) = items()
+    a = next(s for s in rule["sub_patterns"] if s["name"] == "Mode A")
+    assert "Mode A" in queue() and rule["findings"] == 8
+
+    # a failure mode: off its rule's list (and its numbers) and the review queue, listed as ignored
+    r = env.client.post(f"{WS}/patterns/{a['pattern_id']}/ignore", json={"by": "Sam"})
+    assert r.status_code == 200 and r.json()["ignored_by"] == "Sam" and r.json()["ignored_at"]
+    (rule,) = items()
+    assert {s["name"] for s in rule["sub_patterns"]} == {"Mode B", "Other"} and rule["findings"] == 4
+    assert "Mode A" not in queue() and "Mode B" in queue()
+    assert ignored() == [("Mode A", NEVER_1, "Sam")]
+    # its own page still shows it, with its numbers
+    one = env.client.get(f"{WS}/patterns/{a['pattern_id']}").json()
+    assert one["ignored_by"] == "Sam" and one["findings"] == 4 and not one["ignored_with_rule"]
+
+    # an ignored mode stays ignored when a recluster keeps it (same id) or retires it into a successor
+    assert env.store.patterns.recluster("demo", ALLERGEN, rule["rule_id"], env.fake, force=True)
+    assert ignored() == [("Mode A", NEVER_1, "Sam")]
+
+    # restored: back everywhere
+    assert env.client.delete(f"{WS}/patterns/{a['pattern_id']}/ignore").json()["ignored_at"] is None
+    assert "Mode A" in queue() and ignored() == []
+
+    # the rule pattern: its failure modes go with it
+    env.client.post(f"{WS}/patterns/{rule['pattern_id']}/ignore")
+    assert items() == [] and queue() == set()
+    assert [n for n, *_ in ignored()] == [NEVER_1]
+    assert env.client.get(f"{WS}/patterns/{a['pattern_id']}").json()["ignored_with_rule"]
+    env.client.delete(f"{WS}/patterns/{rule['pattern_id']}/ignore")
+    assert len(items()) == 1 and "Mode A" in queue()
+    assert env.client.post(f"{WS}/patterns/nope/ignore").status_code == 404
+
+
+def test_findings_past_the_ttl_age_out_of_patterns(env, monkeypatch):
+    for _ in range(4):
+        env.send("A")
+    (rule,) = [p for p in patterns(env.store) if p.kind == "rule"]
+    assert rule.finding_count == 4
+    # the TTL puts its cutoff after session 2: 3 and 4 are fresh
+    monkeypatch.setattr(patterns_mod, "FINDING_TTL", datetime.now(timezone.utc) - (T0 + timedelta(minutes=2, seconds=30)))
+    env.store.patterns.recluster_due(rule.workspace_id, env.fake)
+    with Session(env.store.engine) as db:
+        assert db.get(Pattern, rule.id).finding_count == 2
+    got = env.client.get(f"{WS}/patterns", params={"window": "365d"}).json()["items"]
+    assert [(p["findings"], p["sessions"]) for p in got] == [(2, 2)]
+    # a finding on a session already past the TTL isn't assigned (no model call)
+    monkeypatch.setattr(patterns_mod, "FINDING_TTL", datetime.now(timezone.utc) - (T0 + timedelta(minutes=5, seconds=30)))
+    old = env.send("A")
+    assert finding_patterns(env.store)[old] is None
+    # every finding aged out: the pattern isn't listed
+    env.store.patterns.recluster_due(rule.workspace_id, env.fake)
+    assert env.client.get(f"{WS}/patterns", params={"window": "365d"}).json()["items"] == []
+
+
 def test_recluster_cli(env, capsys):
     from sopops_server.cli import main as cli
 
@@ -256,13 +453,15 @@ def test_recluster_cli(env, capsys):
         env.send(mode)
     set_ai(env.fake)
     cli(["recluster", "--database-url", url, "--workspace", "demo", "--force"])
-    assert "0 rules reclustered" in capsys.readouterr().out  # 7 findings: under the minimum to split, even with --force
-    env.send("B")  # the pipeline splits the rule itself at 8
+    assert "1 rules reclustered" in capsys.readouterr().out  # the on-demand pass can discover issues on low-volume rules
+    env.send("B")  # joins the existing mode
     assert env.model.cluster_calls == 1
     cli(["recluster", "--database-url", url, "--workspace", "demo"])
-    assert "0 rules reclustered" in capsys.readouterr().out  # nothing due
+    assert "1 rules reclustered" in capsys.readouterr().out  # the daily pass considers the new call
+    cli(["recluster", "--database-url", url, "--workspace", "demo"])
+    assert "0 rules reclustered" in capsys.readouterr().out
     cli(["recluster", "--database-url", url, "--workspace", "demo", "--force"])
-    assert "1 rules reclustered" in capsys.readouterr().out and env.model.cluster_calls == 2
+    assert "1 rules reclustered" in capsys.readouterr().out and env.model.cluster_calls == 3
     assert {"Mode A", "Mode B"} <= set(by_name(env.store))
 
 

@@ -83,7 +83,7 @@ def test_the_api_answers_under_its_prefix_and_only_the_api(app):
     assert c.get("/v1/auth/session").status_code == 200  # at the root too: the existing address keeps working
     # No route under the API's prefix is the API's 404, not the UI, and not a redirect into it.
     for res in (c.get("/nothing", headers=edge("/api"), follow_redirects=False), c.get("/api/nothing", follow_redirects=False)):
-        assert res.status_code == 404 and res.json() == {"detail": "Not Found"}
+        assert res.status_code == 404 and res.json()["error"] == "no_such_endpoint"
     # FastAPI's docs ask for the spec where the browser can reach it.
     assert "/api/openapi.json" in c.get("/docs", headers=edge("/api")).text
 
@@ -144,5 +144,5 @@ def test_a_ui_at_the_root_stays_out_of_a_prefixed_api(tmp_path, monkeypatch):
     c = TestClient(create_app(Store(fresh_db_url(tmp_path), Sop(SOP_BIN))))
     assert c.get("/healthz", headers=edge("/api")).json() == {"ok": True}
     res = c.get("/w/demo", headers=edge("/api"), follow_redirects=False)
-    assert res.status_code == 404 and res.json() == {"detail": "Not Found"}
+    assert res.status_code == 404 and res.json()["error"] == "no_such_endpoint"
     assert c.get("/w/demo").status_code == 200  # straight to the server, the UI as always

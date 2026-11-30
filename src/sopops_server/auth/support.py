@@ -32,6 +32,7 @@ from sqlmodel import Session, select
 
 from sqlalchemy import update
 
+from ..db import PageTotal, page_window
 from ..errors import Conflict, NotFound
 from ..orm import Identity, LoginSession, Org, SupportSession, User, Workspace
 from ..tokens import Forbidden
@@ -131,13 +132,13 @@ class Support:
             out = {"org_id": org.id, "org_name": org.name, "until": until}
         return out, token
 
-    def teams(self) -> list[dict]:
+    def teams(self, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """Every team on this sopops, for the list a staff member picks one from: its id, name, workspaces and
         whether it allows support sessions at all. Alphabetical by name."""
         with self._db() as db:
-            orgs = db.exec(select(Org).order_by(Org.name)).all()  # type: ignore[arg-type]
+            orgs = db.exec(page_window(db, select(Org).order_by(Org.name, Org.id), limit, offset, total)).all()  # type: ignore[arg-type]
             spaces: dict[str, list[str]] = {}
-            for w in db.exec(select(Workspace).order_by(Workspace.workspace)).all():  # type: ignore[arg-type]
+            for w in db.exec(select(Workspace).where(Workspace.org_id.in_([o.id for o in orgs])).order_by(Workspace.workspace)).all():  # type: ignore[arg-type]
                 spaces.setdefault(w.org_id, []).append(w.workspace)
         return [{"id": o.id, "name": o.name, "workspaces": spaces.get(o.id, []), "support_access": bool(o.support_access)} for o in orgs]
 
@@ -179,12 +180,12 @@ class Support:
             org = db.get(Org, cur.mimic_org_id)
         return {"running": True, "staff": True, "org_id": cur.mimic_org_id, "org_name": org.name if org else None, "until": cur.mimic_until}
 
-    def sessions(self, org_id: str) -> list[dict]:
+    def sessions(self, org_id: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """Every support session against this org, newest first: what the customer sees."""
         now = datetime.now(timezone.utc)
         with self._db() as db:
-            rows = db.exec(select(SupportSession).where(SupportSession.org_id == org_id)
-                           .order_by(SupportSession.started_at.desc())).all()  # type: ignore[attr-defined]
+            rows = db.exec(page_window(db, select(SupportSession).where(SupportSession.org_id == org_id)
+                           .order_by(SupportSession.started_at.desc(), SupportSession.id), limit, offset, total)).all()  # type: ignore[attr-defined]
         return [{"id": r.id, "staff_email": r.staff_email, "reason": r.reason, "started_at": _utc(r.started_at),
                  "ended_at": _utc(r.ended_at) if r.ended_at else None, "until": _utc(r.until), "requests": r.requests,
                  "last_path": r.last_path, "running": r.ended_at is None and _utc(r.until) > now} for r in rows]

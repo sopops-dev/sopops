@@ -1,8 +1,9 @@
 // Sessions: the live list with filters, and one session's transcript.
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useTablePage } from "./table-page";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Maximize2, Radio, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type SessionDetail, type SessionFilters, type SessionSummary, type SessionTurn, q } from "@/lib/api";
+import { type SessionDetail, type SessionFilters, type SessionSummary, type SessionTurn, q, sdk, sessionQuery } from "@/lib/api";
 import { STATUS_MARK, ruleName } from "@/lib/insights";
 import { plural, when } from "@/lib/kinds";
 import { RULE_STATUS } from "@/lib/review";
@@ -155,8 +156,9 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
   const plats = usePlatforms();
   const go = useGo();
   const { connected, fresh } = useSessionStream(ws);
-  const list = useInfiniteQuery(q.sessions(ws, filters));
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const list = useTablePage(["ws", ws, "sessions", filters], (page) =>
+    sdk.listSessions({ path: { workspace: ws }, query: { ...sessionQuery(filters), ...page } }));
+  const rows = list.data?.items ?? [];
   const set = (patch: Partial<SessionFilters>) => onFilters({ ...filters, ...patch });
   const filtered = Object.values(filters).some((v) => v != null && v !== "" && !(Array.isArray(v) && !v.length));
   const agents = [...new Set([...cfg.agents.map((a) => a.id), ...(filters.agent ? [filters.agent] : [])])];
@@ -290,13 +292,7 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
           </table>
         </div>
       )}
-      {list.hasNextPage && (
-        <div className="mt-4">
-          <Button variant="outline" size="sm" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-            {list.isFetchingNextPage ? "Loading…" : "Older sessions"}
-          </Button>
-        </div>
-      )}
+      {list.controls}
       <SessionDrawer id={openId} ids={ids} onOpen={setOpenId} onExpand={(id) => go(wsHref(ws, "sessions", id))} />
     </Page>
   );
@@ -389,14 +385,14 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
                   {s.release_id != null ? `, release #${s.release_id}` : ""}
                 </span>
               </SheetDescription>
-              <h3 className="mb-2 text-sm font-semibold">Procedures</h3>
-              <ChecksPanel sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
-              <h3 className="mt-4 mb-1 text-sm font-semibold">Transcript</h3>
+              <h3 className="mb-1 text-sm font-semibold">Transcript</h3>
               <ol>
                 {s.turns.map((t, i) => (
                   <Turn key={i} index={i} turn={t} marks={marks.get(i)} activeKey={activeKey} onSelect={(k) => select(k)} />
                 ))}
               </ol>
+              <h3 className="mt-4 mb-2 text-sm font-semibold">Procedures</h3>
+              <ChecksPanel key={s.id} initiallyCollapsed sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
             </>
           ) : null}
         </div>

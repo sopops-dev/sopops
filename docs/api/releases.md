@@ -17,7 +17,7 @@ A release is a snapshot of every agent's instructions. Publish and roll back, se
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/releases" \
+  "$SOPOPS_URL/releases" \
   -d '{"author": "Ada", "note": "Read-back fix"}'
 ```
 
@@ -60,7 +60,7 @@ A release in an older format is compared the way `sop migrate` converts it.
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/agents/copper-wok-harbor"
+  "$SOPOPS_URL/agents/copper-wok-harbor"
 ```
 
 ```json
@@ -108,7 +108,7 @@ A platform's agents get their instructions by **pull** (the agent, or its platfo
 ```sh
 curl -s -X PUT -H "Content-Type: application/json" \
   -H "Authorization: Bearer $SOPOPS_TOKEN" \
-  "$SOPOPS_URL/v1/workspaces/harbor-qa/runtime/platforms/elevenlabs/delivery" \
+  "$SOPOPS_URL/runtime/platforms/elevenlabs/delivery" \
   -d '{"mode": "both"}'
 ```
 

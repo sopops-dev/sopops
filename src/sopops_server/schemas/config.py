@@ -60,7 +60,8 @@ class ProcedureFields(BaseModel):
     goal: str = ""
     when: str = ""
     guidance: str = ""
-    steps: list[Step] = Field(description="In order; at least one.")
+    steps: list[Step] = Field(description="The actions to check. At least one step is required.")
+    order_matters: bool = Field(False, description="Require completed steps to follow the listed sequence. Defaults to false.")
     never: list[Step] = []
     warning_signs: list[Step] = []
     delivery: Literal["prompt", "auto", "tool"] = "prompt"

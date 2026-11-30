@@ -12,7 +12,7 @@ from fastapi import APIRouter, BackgroundTasks, Query, Response
 from ..errors import workspace_id
 from ..jobs import Jobs
 from ..pipeline.types import CalibrateRef, SuggestRef
-from ..schemas.verdicts import SpotCheckWhy
+from ..schemas.verdicts import SpotCheckWhy, VerdictFilter
 from ..schemas import (
     CalibrateIn,
     CalibrateOut,
@@ -32,18 +32,25 @@ from ..schemas import (
 from ..store import Store
 from ..verdicts import SUGGESTIBLE
 from .deps import OPEN
+from .pagination import PageRequest
 
 
 def router(store: Store, jobs: Jobs) -> APIRouter:
     r = APIRouter()
 
     @r.get("/v1/workspaces/{workspace}/review", response_model=ReviewResponse, dependencies=OPEN, tags=["review"])
-    def review_queue(workspace: str, limit: int = Query(50, ge=1, le=500),
+    def review_queue(response: Response, workspace: str, offset: int = Query(0, ge=0, le=2_147_483_647),
+                     procedure: str | None = None, theme: str | None = None, verdict: VerdictFilter | None = None,
+                     named_only: bool = Query(True, description="Show recurring named issues. Set false to inspect historical review states on unclustered rules."),
+                     regressed_first: bool = Query(False, description="Prioritize regressions before sorting by session count."), limit: int = Query(50, ge=1, le=500),
                      state: list[ReviewState] | None = Query(None, description="Review states to list (repeatable); default needs_review and regressed.")) -> dict:
-        """Active leaf patterns (a rule pattern that isn't split, else its failure modes) by review state, most
-        sessions first: by default what needs a reviewer (`needs_review`, `regressed`); `state=open` for verdicts
-        waiting for a fix, and so on. `counts` has every state."""
-        return store.verdicts.queue(workspace_id(workspace), limit, state)
+        """Recurring named issues by review state, most sessions first. The default states are `needs_review` and
+        `regressed`. Use `state=open` for verdicts waiting for a fix. `counts` covers every state."""
+        out = store.verdicts.queue(workspace_id(workspace), limit, state, offset, procedure, theme, verdict, regressed_first, named_only)
+        response.headers["X-Total-Count"] = str(out["total"])
+        if offset + limit < out["total"]:
+            response.headers["X-Next-Offset"] = str(offset + limit)
+        return out
 
     @r.post("/v1/workspaces/{workspace}/patterns/{pattern_id}/verdict", response_model=VerdictSaved, dependencies=OPEN, tags=["review"])
     def set_verdict(workspace: str, pattern_id: str, req: VerdictIn, background: BackgroundTasks) -> dict:
@@ -74,14 +81,19 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         return store.labels.label(workspace_id(workspace), session_id, procedure_id, rule_id, req.status, req.note, req.reviewer, req.source)
 
     @r.get("/v1/workspaces/{workspace}/spot-checks", response_model=SpotCheckResponse, dependencies=OPEN, tags=["review"])
-    def spot_checks(workspace: str, agent: str | None = None, procedure: str | None = None, rule: str | None = None,
+    def spot_checks(page: PageRequest, workspace: str, include_choices: bool = False, agent: str | None = None, procedure: str | None = None, rule: str | None = None,
                     since: datetime | None = Query(None, description="Sessions started at or after."), until: datetime | None = None,
                     why: SpotCheckWhy | None = Query(None, description="Why it was picked."), sort: Literal["value", "newest"] = "value") -> dict:
         """The current spot-check batch: rule results with no finding, spread across procedures and agents, close calls
         and changed decisions first. The workspace's first batch is drawn on the first visit; after that only
         `POST …/spot-checks/batches` draws one. Answer an item with its rule's `label` route (`source: spot_check`).
         Items left unanswered for 7 days expire quietly. Filters narrow `items`; the progress counts the whole batch."""
-        return store.labels.spot_checks(workspace_id(workspace), agent=agent, procedure=procedure, rule=rule, since=since, until=until, why_=why, sort=sort)
+        batch = store.labels.spot_checks(workspace_id(workspace), agent=agent, procedure=procedure, rule=rule, since=since, until=until, why_=why, sort=sort)
+        if include_choices:
+            keys = ("agent_id", "procedure_id", "procedure_name", "rule_id", "kind", "index")
+            options = dict.fromkeys(tuple(row[k] for k in keys) for row in batch["items"])
+            batch["choices"] = [dict(zip(keys, option)) for option in options]
+        return {**batch, "items": page.slice(batch["items"])}
 
     @r.post("/v1/workspaces/{workspace}/spot-checks/batches", response_model=SpotCheckResponse, dependencies=OPEN, tags=["review"])
     def draw_spot_checks(workspace: str, req: SpotCheckDrawIn | None = None) -> dict:

@@ -953,6 +953,7 @@ def test_password_sign_in_is_rate_limited(pw_owner, pw_app):
         assert c.post("/v1/auth/password/login", json={"email": "ana@example.com", "password": "wrong guess!"}).status_code == 401
     res = c.post("/v1/auth/password/login", json={"email": "ana@example.com", "password": PW})
     assert res.status_code == 429 and "Wait 15 minutes" in res.json()["detail"]  # even the right password, for now
+    assert res.headers["retry-after"] == "900"  # the whole window: every try that counted is out of it by then
     with db(c) as d, d.begin():
         for row in d.exec(select(LoginAttempt)):
             row.created_at -= timedelta(minutes=16)
@@ -1150,3 +1151,29 @@ def test_a_config_token_edits_the_forms_but_cannot_publish(owner, app, files):
     assert agentside.put(f"{WS}/config/procedures/{one['id']}", json=edited,
                          headers={"Authorization": f"Bearer {ingest}"}).status_code == 403            # wrong scope
     assert agentside.post(f"{WS}/releases", headers=auth).status_code == 401                          # can't publish
+
+
+# --- the sign-up goal ---------------------------------------------------------------------
+
+
+def test_only_a_sign_in_that_makes_the_account_says_it_signed_up(app):
+    c = TestClient(app)
+    first = sign_in(c, "github", "42", "ana@example.com")
+    assert first.status_code == 303 and first.headers["x-wake-goal"] == "main_thing_done"
+    again = sign_in(TestClient(app), "github", "42", "ana@example.com")
+    assert again.status_code == 303 and "x-wake-goal" not in again.headers  # found
+    linked = sign_in(TestClient(app), "google", "g-1", "ana@example.com")
+    assert linked.status_code == 303 and "x-wake-goal" not in linked.headers  # the same verified email links
+    refused = sign_in(TestClient(app), "google", "g-2", "eve@example.com", verified=False)
+    assert "no verified email" in error_of(refused) and "x-wake-goal" not in refused.headers
+
+
+def test_sign_up_where_a_provider_is_the_way_in_says_where_to_go(app, monkeypatch):
+    monkeypatch.setenv("SOPOPS_LOGIN_PROVIDERS", "github")
+    c = TestClient(app)
+    assert not c.get("/v1/auth/session").json()["open_signup"]
+    res = c.post("/v1/auth/sign-up", json={"name": "Bo", "email": "bo@example.com", "password": PW, "team": "Night Shift"})
+    assert res.status_code == 404 and "x-wake-goal" not in res.headers
+    assert f"{str(c.base_url).rstrip('/')}/v1/auth/login/github" in res.json()["detail"] and "Settings › Access" in res.json()["detail"]
+    with db(c) as d:
+        assert d.exec(select(User)).first() is None

@@ -23,7 +23,7 @@ from .auth import actor
 from .calibrate import Calibrate
 from .capture.agent_config import AgentSettings
 from .checks import Checks
-from .db import engine_from_url, upgrade
+from .db import PageTotal, page_window, engine_from_url, upgrade
 from .errors import Ambiguous, Conflict, NotFound, platform_id_key, same_ref, workspace_id
 from .insights import Insights
 from .labels import Labels
@@ -68,18 +68,18 @@ class Store:
 
     # --- workspaces & files ----------------------------------------------------
 
-    def workspaces(self, org_id: str | None = None) -> list[dict]:
+    def workspaces(self, org_id: str | None = None, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """Every workspace, or the org's."""
         q = select(Workspace).order_by(Workspace.workspace)
         if org_id is not None:
             q = q.where(Workspace.org_id == org_id)
         with self._session() as db:
-            return [w.model_dump() for w in db.exec(q)]
+            return [w.model_dump() for w in db.exec(page_window(db, q, limit, offset, total))]
 
-    def head(self, workspace: str, content: bool = False) -> list[dict]:
+    def head(self, workspace: str, content: bool = False, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         """The latest version of every file that isn't deleted."""
         with self._session() as db:
-            return [_file_out(r, content) for r in self._head_rows(db, workspace_id(workspace))]
+            return [_file_out(r, content) for r in self._head_rows(db, workspace_id(workspace), limit=limit, offset=offset, total=total)]
 
     def file(self, workspace: str, path: str, version: int | None = None) -> dict:
         q = select(FileVersion).where(FileVersion.workspace == workspace_id(workspace), FileVersion.path == path)
@@ -91,16 +91,16 @@ class Store:
             raise NotFound(f"file '{path}' not found" + (f" at version {version}" if version else ""))
         return _file_out(row, content=True)
 
-    def history(self, workspace: str, path: str) -> list[dict]:
+    def history(self, workspace: str, path: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         q = (
             select(FileVersion)
             .where(FileVersion.workspace == workspace_id(workspace), FileVersion.path == path)
             .order_by(FileVersion.version.desc())
         )
         with self._session() as db:
-            rows = [_file_out(r.model_dump()) for r in db.exec(q)]
-        if not rows:
-            raise NotFound(f"file '{path}' not found")
+            rows = [_file_out(r.model_dump()) for r in db.exec(page_window(db, q, limit, offset, total))]
+            if not rows and (not offset or db.exec(q.limit(1)).first() is None):
+                raise NotFound(f"file '{path}' not found")
         return rows
 
     def edit(self, workspace: str, changes: dict[str, str | None], author: str | None = None, note: str | None = None) -> list[dict]:
@@ -163,6 +163,8 @@ class Store:
             head = self._head_rows(db, ws)
             items = self._items(head)
             current = forms.find(items, kind, id)
+            if kind == "procedure" and current is not None and "order_matters" not in data:
+                data = {**data, "order_matters": current["order_matters"]}
             if kind != "settings" and current is not None and create:
                 raise Conflict(f"{_KIND_NAMES[kind]} '{id}' already exists")
             return self._put(db, ws, head, items, kind, id, data, author, note)
@@ -372,7 +374,7 @@ class Store:
         q = (
             select(FileVersion)
             .where(FileVersion.workspace == ws, FileVersion.path.in_(forms.paths_of(kind, id)))
-            .order_by(FileVersion.created_at.desc(), FileVersion.version.desc())
+            .order_by(FileVersion.created_at.desc(), FileVersion.version.desc(), FileVersion.path)
         )
         with self._session() as db:
             raw = [r.model_dump() for r in db.exec(q)]
@@ -527,12 +529,12 @@ class Store:
             release, created = self._release(db, workspace, author, note)
             return release, created, changed
 
-    def releases(self, workspace: str) -> list[dict]:
+    def releases(self, workspace: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         ws = workspace_id(workspace)
         q = select(Release.number, Release.created_at, Release.author, Release.note, Release.files)
         with self._session() as db:
             current = self._current_number(db, ws)
-            rows = db.exec(q.where(Release.workspace == ws).order_by(Release.number.desc())).mappings()
+            rows = db.exec(page_window(db, q.where(Release.workspace == ws).order_by(Release.number.desc()), limit, offset, total)).mappings()
             return [_summary(r, r["number"] == current) for r in rows]
 
     def get_release(self, workspace: str, number: int | None = None) -> dict:
@@ -601,13 +603,13 @@ class Store:
         with self._session() as db, db.begin():
             db.add(Fetch(workspace=workspace, agent=agent, release=release, hash=hash, at=_now()))
 
-    def fetches(self, workspace: str, agent: str | None = None, limit: int = 100) -> list[dict]:
+    def fetches(self, workspace: str, agent: str | None = None, limit: int = 100, offset: int = 0) -> list[dict]:
         """Newest first."""
         q = select(Fetch).where(Fetch.workspace == workspace_id(workspace))
         if agent:
             q = q.where(Fetch.agent == agent)
         with self._session() as db:
-            rows = db.exec(q.order_by(Fetch.id.desc()).limit(limit))
+            rows = db.exec(q.order_by(Fetch.id.desc()).offset(offset).limit(limit))
             return [{"id": f.id, "agent": f.agent, "release": f.release, "hash": f.hash, "at": _utc(f.at)} for f in rows]
 
     # --- internals -------------------------------------------------------------
@@ -689,7 +691,7 @@ class Store:
         record(db, self.sop, workspace, current["number"] if current else None, number, follow=rekey)
         return _summary(row, True), True
 
-    def _head_rows(self, db: Session, workspace: str) -> list[dict]:
+    def _head_rows(self, db: Session, workspace: str, *, limit: int | None = None, offset: int = 0, total: PageTotal | None = None) -> list[dict]:
         latest = (
             select(FileVersion.path, func.max(FileVersion.version).label("version"))
             .where(FileVersion.workspace == workspace)
@@ -702,7 +704,7 @@ class Store:
             .where(FileVersion.workspace == workspace, FileVersion.content.is_not(None))
             .order_by(FileVersion.path)
         )
-        return [r.model_dump() for r in db.exec(q)]
+        return [r.model_dump() for r in db.exec(page_window(db, q, limit, offset, total))]
 
     def _max_version(self, db: Session, workspace: str, path: str) -> int:
         q = select(func.max(FileVersion.version)).where(FileVersion.workspace == workspace, FileVersion.path == path)

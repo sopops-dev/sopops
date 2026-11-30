@@ -16,8 +16,8 @@ export type Result = NonNullable<SessionSummary["result"]>;
 
 export const RESULT: Record<Result, { label: string; tone: string; help: string }> = {
   deviated: { label: "deviated", tone: "bg-err-soft text-err border-transparent", help: "A step was skipped or a never rule was broken." },
-  partial: { label: "partial", tone: "bg-warn-soft text-warn border-transparent", help: "Steps out of order or not reached, or a step skipped on the way to the goal." },
-  followed: { label: "followed", tone: "bg-brand-soft text-primary border-transparent", help: "Every applicable step done in order, no never rule broken." },
+  partial: { label: "partial", tone: "bg-warn-soft text-warn border-transparent", help: "A step fell outside its required sequence, was not reached, or was skipped on the way to the goal." },
+  followed: { label: "followed", tone: "bg-brand-soft text-primary border-transparent", help: "Every applicable step was completed, any required sequence was respected, and no never rule was broken." },
   not_measurable: { label: "not measurable", tone: "", help: "Nothing to judge: no applicable step and no never rule broken." },
 };
 
@@ -112,6 +112,7 @@ function optionsOf(rules: RuleResultOut[], step: RuleResultOut) {
 function RuleRow({
   sessionId,
   procedureId,
+  orderMatters,
   rule,
   options,
   active,
@@ -119,6 +120,7 @@ function RuleRow({
 }: {
   sessionId: string;
   procedureId: string;
+  orderMatters: boolean;
   rule: RuleResultOut;
   options?: { count: number; wrong: boolean };
   active: boolean;
@@ -193,14 +195,14 @@ function RuleRow({
           <RuleCallButtons rule={rule} onOpen={setCall} part="status" className={cn(!active && "hidden group-hover:flex group-focus-within:flex")} />
         </span>
       </div>
-      <RuleCallDialog mode={call} onOpenChange={(open) => !open && setCall(null)} onClosed={() => rowRef.current?.focus()} sessionId={sessionId} procedureId={procedureId} rule={rule} />
+      <RuleCallDialog mode={call} onOpenChange={(open) => !open && setCall(null)} onClosed={() => rowRef.current?.focus()} sessionId={sessionId} procedureId={procedureId} orderMatters={orderMatters} rule={rule} />
     </li>
   );
 }
 
-function ProcedureCard({ sessionId, check, activeKey, onSelect }: { sessionId: string; check: ProcedureCheckOut; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
+function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: { defaultOpen: boolean; sessionId: string; check: ProcedureCheckOut; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
   const checked = check.result != null;
-  const [open, setOpen] = useState(checked);
+  const [open, setOpen] = useState(defaultOpen);
   const state = !check.applicable ? "didn't apply" : check.excluded_reason ? "excluded" : checked ? null : "not checked yet";
   return (
     <section className="border-b py-2 last:border-b-0">
@@ -238,6 +240,7 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect }: { sessionId: s
                   key={r.rule_id}
                   sessionId={sessionId}
                   procedureId={check.procedure_id}
+                  orderMatters={check.order_matters ?? false}
                   rule={r}
                   options={r.kind === "step" && check.rules.some((o) => o.option_of === r.rule_id) ? optionsOf(check.rules, r) : undefined}
                   active={activeKey === ruleKey(check.procedure_id, r)}
@@ -255,12 +258,12 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect }: { sessionId: s
   );
 }
 
-export function ChecksPanel({ sessionId, checks, activeKey, onSelect }: { sessionId: string; checks: ProcedureCheckOut[]; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
+export function ChecksPanel({ sessionId, checks, activeKey, onSelect, initiallyCollapsed = false }: { initiallyCollapsed?: boolean; sessionId: string; checks: ProcedureCheckOut[]; activeKey: string | null; onSelect: (key: string | null, turn?: number | null) => void }) {
   if (!checks.length) return <Note>Not checked against any procedure yet.</Note>;
   return (
     <div>
       {checks.map((c) => (
-        <ProcedureCard key={c.procedure_id} sessionId={sessionId} check={c} activeKey={activeKey} onSelect={onSelect} />
+        <ProcedureCard defaultOpen={!initiallyCollapsed && c.result != null} key={c.procedure_id} sessionId={sessionId} check={c} activeKey={activeKey} onSelect={onSelect} />
       ))}
     </div>
   );

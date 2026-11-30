@@ -82,6 +82,15 @@ function HelpTip({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+export function StepOrder({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="mb-2 flex w-fit items-center gap-2 text-sm">
+      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} />
+      Require steps to happen in the listed order
+    </label>
+  );
+}
+
 const iconBtn = "text-muted-foreground hover:text-foreground";
 // On an OR block's shading (muted, the same tone as a ghost button's hover), a hover that still shows.
 const onShade = "hover:bg-background dark:hover:bg-background";
@@ -312,7 +321,7 @@ export function VarRows({ id, value, onChange, placeholder }: { id: string; valu
               <Input value={r.k} placeholder="name" aria-label="Variable name" onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)))} />
               <Input value={r.v} placeholder={placeholder} aria-label={`Value of ${r.k || "variable"}`} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)))} />
               <RemoveVar name={r.k} onClick={() => update(rows.filter((_, j) => j !== i))} />
-              {dup && <div className="text-err col-span-full text-sm">This name is used twice; the last value wins.</div>}
+              {dup && <div className="text-err col-span-full text-sm">This name is used twice. Only the last value is used.</div>}
             </div>
           );
         })}
@@ -387,7 +396,7 @@ export function AgentVars({
                   {from ? `Used by ${from.join(", ")}` : "No block uses it"}
                 </div>
               )}
-              {dup && <div className="text-err col-span-full text-sm">This name is used twice; the last value wins.</div>}
+              {dup && <div className="text-err col-span-full text-sm">This name is used twice. Only the last value is used.</div>}
             </div>
           );
         })}

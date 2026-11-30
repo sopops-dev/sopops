@@ -41,6 +41,7 @@ from ..errors import NotFound
 from ..store import Store
 from ..tokens import CONFIG
 from .deps import INVALID, OPEN
+from .pagination import PageRequest
 
 
 def router(store: Store) -> APIRouter:
@@ -71,11 +72,16 @@ def router(store: Store) -> APIRouter:
 
         def save(workspace: str, id: str, req: BaseModel, create: bool) -> dict:
             data = req.model_dump(exclude={"author", "note", "id"})
+            if kind == "procedure" and "order_matters" not in req.model_fields_set:
+                data.pop("order_matters")
             item, changed = store.put_item(workspace, kind, id, data, req.author, req.note, create=create)
             return {"item": item, "changed": changed}
 
-        def list_items(workspace: str) -> list[dict]:
-            return store.items(workspace)[plural]
+        def list_items(page: PageRequest, workspace: str) -> list[dict]:
+            items = store.items(workspace)[plural]
+            if page.limit is not None or page.offset:
+                items = sorted(items, key=lambda item: (item.get("name", item["id"]).casefold(), item["id"]))
+            return page.slice(items)
 
         def create(workspace: str, req) -> dict:
             return save(workspace, req.id, req, create=True)
@@ -89,8 +95,8 @@ def router(store: Store) -> APIRouter:
         def delete(workspace: str, id: str, author: str | None = None, note: str | None = None) -> dict:
             return {"workspace": workspace, "changed": store.delete_item(workspace, kind, id, author, note)}
 
-        def history(workspace: str, id: str) -> list[dict]:
-            return store.item_history(workspace, kind, id)
+        def history(page: PageRequest, workspace: str, id: str) -> list[dict]:
+            return page.slice(store.item_history(workspace, kind, id))
 
         def version(workspace: str, id: str, version: int, file: str | None = Query(None, description="From history; for a procedure that changed format.")) -> dict:
             return store.item_version(workspace, kind, id, version, file)
@@ -168,8 +174,8 @@ def router(store: Store) -> APIRouter:
         return {"item": item, "changed": changed}
 
     @r.get("/v1/workspaces/{workspace}/config/settings/history", response_model=list[ItemVersion], dependencies=OPEN, tags=["config"])
-    def settings_history(workspace: str) -> list[dict]:
-        return store.item_history(workspace, "settings", "settings")
+    def settings_history(page: PageRequest, workspace: str) -> list[dict]:
+        return page.slice(store.item_history(workspace, "settings", "settings"))
 
     @r.get("/v1/workspaces/{workspace}/config/settings/versions/{version}", response_model=dict[str, Any], dependencies=OPEN, tags=["config"])
     def settings_version(workspace: str, version: int) -> dict:

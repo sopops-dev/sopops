@@ -54,7 +54,7 @@ from sqlmodel import Session, and_, func, or_, select
 
 from . import lineage, merge
 from .errors import Conflict, InvalidValue, NotFound
-from .labels import Call, check_status, latest_calls
+from .labels import Call, check_rule_status, latest_calls
 from .orm import (
     Finding,
     FindingOverride,
@@ -85,6 +85,10 @@ EXAMPLES = 5
 REVIEW_STATES = ("needs_review", "open", "fixing", "fixed", "regressed", "closed")
 QUEUE_STATES = ("needs_review", "regressed")  # what the review queue lists by default
 FIXED_MIN_N = 10  # sessions checked on the procedure on the fix's release or later, with none in the pattern, before it's fixed
+
+
+def matches_verdict(value: str | None, selected: str) -> bool:
+    return selected == "any" or (selected == "none" and value is None) or (selected == "has" and value is not None) or value == selected
 
 
 def _now() -> datetime:
@@ -313,7 +317,9 @@ class Verdicts:
                 raise NotFound(f"no finding '{finding_id}'")
             if status is not None:
                 r = db.get(RuleResult, f.rule_result_id)
-                check_status(r.kind if r else "", status)
+                if r is None:
+                    raise NotFound(f"no checked rule for finding '{finding_id}'")
+                check_rule_status(db, r, status)
                 if correct and status not in FINDING_STATUSES:
                     raise InvalidValue(f"a right finding's status is a finding status ({', '.join(sorted(FINDING_STATUSES))}), not '{status}'")
                 if not correct and status in FINDING_STATUSES:
@@ -444,41 +450,68 @@ class Verdicts:
             return out("fixed", f"No findings in {n} sessions on release {release} or later.", release, n)
         return out("fixing", f"Release {release} is live: {n} of {FIXED_MIN_N} sessions so far.", release, n)
 
-    def queue(self, ws: str, limit: int = 50, states: Iterable[str] | None = None) -> dict[str, Any]:
-        """Every active leaf pattern (a rule pattern that isn't split, else its sub-patterns and `other`) with findings,
+    def queue(self, ws: str, limit: int = 50, states: Iterable[str] | None = None, offset: int = 0,
+              procedure: str | None = None, theme: str | None = None, verdict: str | None = None, regressed_first: bool = False, named_only: bool = True) -> dict[str, Any]:
+        """Every active leaf pattern (a rule pattern that isn't split, else its named sub-patterns) with findings,
         in the review states asked for (default `QUEUE_STATES`), most sessions first; `counts` has every state."""
+        from .patterns import hidden, is_recurring_issue  # patterns imports this module
+
         want = set(states or QUEUE_STATES)
         with self._db() as db:
             pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == ws, Pattern.status == "active")))
+            gone = hidden(pats)  # ignored ones aren't reviewed
             split = {p.parent_id for p in pats if p.kind == "sub"}
-            leaves = [p for p in pats if p.finding_count and ((p.kind == "rule" and p.id not in split) or (p.kind != "rule" and p.parent_id in split))]
+            pats = [p for p in pats if p.id not in gone]
+            leaves = [p for p in pats if p.finding_count and ((p.kind == "rule" and p.id not in split) or (p.kind == "sub" and p.parent_id in split))]
+            if named_only:
+                leaves = [p for p in leaves if is_recurring_issue(p)]
             verdicts = effective(db, ws, leaves)
             counts = dict.fromkeys(REVIEW_STATES, 0)
+            theme_ids = set(db.exec(select(Theme.id).where(Theme.workspace_id == ws, Theme.name == theme))) if theme else set()
             items = []
             for p in leaves:
                 v = verdicts.get(p.id)
                 state = self.state(db, ws, p, v)
                 counts[state["review_state"]] += 1
+                if (procedure and p.procedure_id != procedure) or (theme and p.theme_id not in theme_ids):
+                    continue
+                if verdict and not matches_verdict(v[0].verdict if v else None, verdict):
+                    continue
                 if state["review_state"] in want:
                     items.append((p, v, state))
-            items.sort(key=lambda x: (-x[0].session_count, -x[0].finding_count, x[0].name, x[0].id))
-            out = [self._item(db, ws, p, v, state) for p, v, state in items[:limit]]
+            items.sort(key=lambda x: (regressed_first and x[2]["review_state"] != "regressed", -x[0].session_count, -x[0].finding_count, x[0].name, x[0].id))
+            out = self._queue_items(db, ws, items[offset:offset + limit])
         self.store.suggestions.annotate(ws, [x["suggestion"] for x in out if x["suggestion"]])
         return {"items": out, "total": len(items), "counts": counts, "clustered_at": self.clustered_at(ws)}
 
-    def _item(self, db: Session, ws: str, p: Pattern, v: tuple[Verdict, bool] | None, state: dict[str, Any]) -> dict[str, Any]:
+    def _queue_items(self, db: Session, ws: str, page: list[tuple[Pattern, tuple[Verdict, bool] | None, dict[str, Any]]]) -> list[dict[str, Any]]:
+        if not page:
+            return []
+        # Select the newest suggestion and one procedure label per card in the same round trip.
+        latest_suggestion = (select(Suggestion.id).where(Suggestion.workspace_id == ws, Suggestion.pattern_id == Pattern.id)
+                             .order_by(Suggestion.created_at.desc(), Suggestion.id).limit(1).correlate(Pattern).scalar_subquery())
+        procedure_name = (select(ProcedureCheck.procedure_name).where(ProcedureCheck.workspace_id == ws, ProcedureCheck.procedure_id == Pattern.procedure_id)
+                          .limit(1).correlate(Pattern).scalar_subquery())
+        metadata = {pid: (theme, name, suggestion) for pid, theme, name, suggestion in db.exec(
+            select(Pattern.id, Theme.name, procedure_name, Suggestion).select_from(Pattern)
+            .outerjoin(Theme, Theme.id == Pattern.theme_id).outerjoin(Suggestion, Suggestion.id == latest_suggestion)
+            .where(Pattern.workspace_id == ws, Pattern.id.in_([p.id for p, _, _ in page]))
+        )}
+        texts = {(pid, rid): lineage.latest(db, ws, pid, rid) for pid, rid in {(p.procedure_id, p.rule_id) for p, _, _ in page}}
+        return [self._item(db, ws, p, v, state, texts[p.procedure_id, p.rule_id], *metadata[p.id]) for p, v, state in page]
+
+    def _item(self, db: Session, ws: str, p: Pattern, v: tuple[Verdict, bool] | None, state: dict[str, Any],
+              text: tuple[str, int, str] | None, theme_name: str | None, name: str | None, sugg: Suggestion | None) -> dict[str, Any]:
         F = Finding
         rows = self._rows(db, p, EXAMPLES)
-        text = lineage.latest(db, ws, p.procedure_id, p.rule_id)  # the wording its rule has now
-        theme = db.get(Theme, p.theme_id) if p.theme_id else None
-        name = db.exec(select(ProcedureCheck.procedure_name).where(ProcedureCheck.workspace_id == ws, ProcedureCheck.procedure_id == p.procedure_id).limit(1)).first()
-        sugg = db.exec(select(Suggestion).where(Suggestion.workspace_id == ws, Suggestion.pattern_id == p.id).order_by(Suggestion.created_at.desc()).limit(1)).first()
-        suppressed = db.exec(select(func.count(F.id)).where(self._members(p), F.suppressed.is_(True))).one()
-        new = db.exec(select(func.count(F.id)).where(self._members(p), F.suppressed.is_(False), *([F.created_at > v[0].created_at] if v else []))).one()
+        is_new = F.suppressed.is_(False)
+        if v:
+            is_new = and_(is_new, F.created_at > v[0].created_at)
+        suppressed, new = db.exec(select(func.count(F.id).filter(F.suppressed.is_(True)), func.count(F.id).filter(is_new)).where(self._members(p))).one()
         return {
             "pattern_id": p.id, "procedure_id": p.procedure_id, "rule_id": p.rule_id, "parent_id": p.parent_id, "kind": p.kind, "name": p.name,
             "description": (text[2] if text else None) or p.description if p.kind == "rule" else p.description,  # a rule pattern: the rule as it reads now
-            "theme_id": p.theme_id, "theme_name": theme.name if theme else None, "status": p.status,
+            "theme_id": p.theme_id, "theme_name": theme_name, "status": p.status,
             "findings": p.finding_count, "sessions": p.session_count, "first_seen": _utc(p.first_seen), "last_seen": _utc(p.last_seen),
             "clustered_at": _utc(p.clustered_at), "procedure_name": name or p.procedure_id, "rule": {"kind": text[0], "index": text[1], "text": text[2]} if text else {"kind": None, "index": None, "text": None},
             "rule_text": text[2] if text else None, "examples": _with_order(db, rows), "verdict": verdict_out(*v) if v else None,
@@ -577,16 +610,23 @@ class Verdicts:
         return out
 
 
-def _with_order(db: Session, rows: list[tuple[Finding, RuleResult, datetime]]) -> list[dict[str, Any]]:
-    """The examples, each out-of-order one with every step of its session's procedure (`order`), so a page can show
-    the agent's order against the procedure's."""
-    keys = {(f.session_id, r.procedure_id) for f, r, _ in rows if r.status == "out_of_order"}
+def procedure_step_turns(db: Session, keys: set[tuple[str, str]], *, verified_only: bool = False) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    """The SOP steps and observed evidence turns for each (session, procedure) requested."""
     steps: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     if keys:
         R = RuleResult
         for x in db.exec(select(R).where(R.session_id.in_({sid for sid, _ in keys}), R.kind == "step")):
             if (x.session_id, x.procedure_id) in keys:
-                steps[(x.session_id, x.procedure_id)].append({"index": x.index, "text": x.rule_text, "status": x.status, "turn": first_turn(x.evidence or [])})
+                evidence = [e for e in (x.evidence or []) if not verified_only or not e.get("approximate")]
+                steps[(x.session_id, x.procedure_id)].append({"index": x.index, "text": x.rule_text, "status": x.status, "turn": first_turn(evidence)})
+    return steps
+
+
+def _with_order(db: Session, rows: list[tuple[Finding, RuleResult, datetime]]) -> list[dict[str, Any]]:
+    """The examples, each out-of-order one with every step of its session's procedure (`order`), so a page can show
+    the agent's order against the procedure's."""
+    keys = {(f.session_id, r.procedure_id) for f, r, _ in rows if r.status == "out_of_order"}
+    steps = procedure_step_turns(db, keys)
     return [{**_example(f, r, at), "order": sorted(steps[(f.session_id, r.procedure_id)], key=lambda x: x["index"]) if r.status == "out_of_order" else None}
             for f, r, at in rows]
 

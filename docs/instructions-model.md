@@ -126,7 +126,7 @@ answer questions about the menu and hours, and hand off to staff when needed.
 ## Procedures (SOPs)
 
 How the agent should handle one kind of situation: what success looks like,
-when it applies, the steps in order, what never to do, and what to watch for.
+when it applies, the steps, what never to do, and what to watch for.
 Procedures are what sopops checks calls against: each step, never rule and
 warning sign becomes a [rule](#from-procedures-to-rules).
 
@@ -164,7 +164,8 @@ Parents often ask on behalf of a child. Confirm who the allergy is for first.
 | `goal` | string | `""` | The outcome that means the procedure succeeded. sopops uses it to judge whether a call got there another way. Leaving it out is a warning. | `**Goal:**` / `description` |
 | `when` | string | `""` | When the procedure applies. sopops uses it to decide which procedures a call is checked against. | `**When:**` / `scope` |
 | `guidance` | string | `""` | Any other advice that isn't a step, never rule or warning sign. | paragraphs after the name / `guidance` |
-| `steps` | list of [rule items](#rule-items) | required, at least one | What the agent does, in order. | `## Steps` (numbered) / `procedureSteps` |
+| `steps` | list of [rule items](#rule-items) | required, at least one | What the agent does. | `## Steps` (numbered) / `procedureSteps` |
+| `order_matters` | boolean | `false` | Require applicable steps to happen in the listed sequence. Individual rules can still state their own prerequisites. | `orderMatters` in front matter / YAML |
 | `never` | list of rule items | `[]` | Things the agent must never do. | `## Never` / `forbiddenActions` |
 | `warning_signs` | list of rule items | `[]` | Situations that need special handling, usually a transfer. | `## Warning signs` / `warningSigns` |
 | `delivery` | `prompt` \| `auto` \| `tool` | `prompt` | Where the content goes; see below. | front matter / `delivery` |

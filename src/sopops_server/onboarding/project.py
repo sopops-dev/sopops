@@ -48,7 +48,7 @@ def proposal_of(files: Files, sop: Sop, originals: dict[str, str] | None = None)
         instructions=[ProposedInstruction(id=i["id"], title=i["id"], text=i["text"]) for i in items["instructions"]],
         procedures=[ProposedProcedure(id=x["id"], name=x["name"], goal=x.get("goal") or "", when=x.get("when") or "", guidance=x.get("guidance") or "",
                                       steps=steps(x.get("steps") or []), never=steps(x.get("never") or []), warning_signs=steps(x.get("warning_signs") or []),
-                                      delivery=x.get("delivery") or "prompt") for x in items["procedures"]],
+                                      order_matters=x["order_matters"], delivery=x.get("delivery") or "prompt") for x in items["procedures"]],
         groups=[ProposedGroup(id=g["id"], blocks=list(g["blocks"])) for g in items["groups"]],
         agents=[ProposedAgent(id=a["id"], name=a["id"], platform=a["platform"], platform_id=a["platform_id"], context=a.get("context") or "",
                               blocks=list(a["blocks"]), variables=dict(a.get("variables") or {})) for a in items["agents"]],

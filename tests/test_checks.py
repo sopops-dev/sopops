@@ -141,7 +141,7 @@ def test_route_and_check_statuses_and_rollup(env):
 
     allergen = checks[ALLERGEN]
     assert allergen["result"] == "deviated" and allergen["goal_reached"] is True
-    assert allergen["prompt_version"] == "check-6" and allergen["model"] == "fake/reasoning"
+    assert allergen["prompt_version"] == "check-7" and allergen["model"] == "fake/reasoning"
     r = rules_by_key(allergen)
     assert [r[k]["status"] for k in ("step_1", "step_2", "step_3", "never_1", "never_2", "warning_1")] == ["done", "done", "done", "violated", "ok", "absent"]
     assert r["step_3"]["evidence"][0]["source"] == "tool_calls" and r["step_3"]["evidence"][0]["quote"].startswith("lookup_allergens(")
@@ -151,17 +151,41 @@ def test_route_and_check_statuses_and_rollup(env):
 
     delivery = checks[DELIVERY]
     d = rules_by_key(delivery)
-    # step 2's evidence (turn 4) comes before step 1's (turn 5): the fewest steps that explain it are flagged
-    assert [d[k]["status"] for k in ("step_1", "step_2", "step_3")] == ["done", "out_of_order", "not_reached"]
+    # The first two steps were completed in reverse. The third was genuinely not reached.
+    assert not delivery["order_matters"]
+    assert [d[k]["status"] for k in ("step_1", "step_2", "step_3")] == ["done", "done", "not_reached"]
     assert delivery["result"] == "partial" and delivery["steps_applicable"] == 3 and delivery["steps_done"] == 2
 
     with Session(env.store.engine) as db:
         findings = sorted((f.procedure_id, f.status) for f in db.exec(select(Finding)))
-    assert findings == [(ALLERGEN, "violated"), (DELIVERY, "out_of_order")]
+    assert findings == [(ALLERGEN, "violated")]
     # one route decision, one check per applicable procedure
     assert [c[0] for c in env.fake.calls if c[1].__name__ in ("RouteSession", "CheckRules")] == ["decide", "reasoning", "reasoning"]
     check = next(c[2] for c in env.fake.calls if c[1] is CheckRules)
     assert "<transcript>" in check["transcript"] and "tonys.com/allergens" in check["procedure"]  # variables filled
+
+
+def test_step_sequence_follows_the_sessions_published_sop(env):
+    spec = {**BASE.checks[DELIVERY], "step_3": ("done", [])}
+    env.fake.responder = Scenario({DELIVERY: "applied"}, {DELIVERY: spec})
+    url = f"{WS}/config/procedures/{DELIVERY}"
+    procedure = env.client.get(url).json()
+    assert procedure["order_matters"] is False  # release 1 predates the setting
+    assert env.client.put(url, json={**procedure, "order_matters": True}).status_code == 200
+    assert env.client.post(f"{WS}/releases", json={}).json()["release"]["number"] == 2
+    assert env.client.put(url, json={**procedure, "order_matters": False}).status_code == 200
+    assert env.client.post(f"{WS}/releases", json={}).json()["release"]["number"] == 3
+
+    for release, strict in [(1, False), (2, True), (3, False)]:
+        s = env.send(session(f"sequence-{release}", release=release))
+        check = checks_by_id(s)[DELIVERY]
+        assert (check["release_id"], check["order_matters"]) == (release, strict)
+        assert check["result"] == s["result"] == ("partial" if strict else "followed")
+        step = rules_by_key(check)["step_2"]
+        assert step["status"] == ("out_of_order" if strict else "done")
+        assert [r["rule_id"] for r in check["rules"] if r["finding"]] == ([step["rule_id"]] if strict else [])
+        label = f"{WS}/sessions/{s['id']}/rules/{DELIVERY}/{step['rule_id']}/label"
+        assert env.client.post(label, json={"status": "out_of_order"}).status_code == (200 if strict else 422)
 
 
 def test_required_tool_step_is_checked_against_tool_calls(env):

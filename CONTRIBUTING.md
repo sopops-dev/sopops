@@ -2,7 +2,7 @@
 
 ## Set up
 
-You need [uv](https://docs.astral.sh/uv/), [pnpm](https://pnpm.io) and the [sop](https://github.com/sopops-dev/sop) binary, v0.1.0 or later.
+You need [uv](https://docs.astral.sh/uv/), [pnpm](https://pnpm.io) and the [sop](https://github.com/sopops-dev/sop) binary, v0.1.3 or later.
 
 ```sh
 uv sync --all-extras

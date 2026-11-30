@@ -57,6 +57,7 @@ class Procedure:
     rules: tuple[Rule, ...]
     version: int | None
     release: int
+    order_matters: bool = False
 
     def steps(self) -> list[Rule]:
         return [r for r in self.rules if r.kind == "step"]
@@ -171,6 +172,7 @@ def _procedure(sop: dict[str, Any], versions: dict[str, int], release: int) -> P
         rules=tuple(rules),
         version=versions.get(sop.get("file", "")),
         release=release,
+        order_matters=sop.get("orderMatters") is True,
     )
 
 

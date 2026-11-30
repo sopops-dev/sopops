@@ -61,7 +61,7 @@ export function TilesRow({ tiles, scope, procedure, loading }: { tiles?: TilesT;
         prior={was(fmtPct(p.followed_pct))}
         sub={`${n(c.followed)} of ${n(c.sessions_checked)} sessions`}
         href={link(outcome("followed"))}
-        help="Sessions where every procedure check came out followed: each step that applied done in order, and no never rule broken."
+        help="Sessions where every procedure check came out followed: every applicable step completed, any required sequence respected, and no never rule broken."
       />
       <Kpi
         label="Deviated"

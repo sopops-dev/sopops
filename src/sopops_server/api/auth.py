@@ -89,6 +89,7 @@ from ..schemas.auth import (
     SwitchOrgIn,
 )
 from ..tokens import Forbidden, Unauthorized
+from .pagination import PageRequest
 
 log = logging.getLogger("sopops.auth")
 
@@ -97,6 +98,7 @@ OAUTH_COOKIE = "sopops_oauth"
 OAUTH_COOKIE_PATH = "/v1/auth/callback"
 OAUTH_TTL_S = 600
 SESSION_MAX_AGE = SESSION_DAYS * 24 * 3600
+SIGNED_UP_HEADER, SIGNED_UP_GOAL = "x-wake-goal", "main_thing_done"
 
 public_url = urls.public_url  # where people reach the UI: the links sopops sends
 
@@ -137,6 +139,11 @@ def team_provider(org: Org) -> tuple[providers.LoginProvider, str] | None:
     return (p, id) if p is not None and p.owns_teams and p.manages_teams() else None
 
 
+def too_many_tries(e: TooManyTries) -> HTTPException:
+    """429 with Retry-After: the seconds until every try that counted is out of the window."""
+    return HTTPException(429, str(e), headers={"Retry-After": str(e.retry_after)})
+
+
 def refused(e: providers.ProviderError) -> HTTPException:
     """A provider's refusal as an answer worth showing: its message, already written for the person, and 502,
     because what went wrong is upstream of sopops. The provider logged what actually happened."""
@@ -157,6 +164,23 @@ def join_url(public: str, token: str) -> str:
 
 def client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
+
+
+def browser_sign_up(request: Request) -> str:
+    """Where a person makes an account, for a sopops whose sign-up happens at a provider's page (an agent can't fill it
+    in): the start of that flow and what comes after. Empty when no provider signs people in that way."""
+    p = next((p for p in providers.configured() if p.redirects), None)
+    if p is None:
+        return ""
+    return (f". Accounts here are made in a browser: a person opens {login_url(request, p.id)} to sign up (the provider "
+            "verifies their email), then makes an API token for the workspace in Settings › Access")
+
+
+def mark_signed_up(response: Response) -> None:
+    """Say on this response that it made an account, as `x-wake-goal: main_thing_done`. An analytics proxy in front
+    of the server (sopops.dev's edge Worker) counts it as a sign-up and strips it; nothing in sopops reads it. Only
+    called once the account exists, so an error never carries it."""
+    response.headers[SIGNED_UP_HEADER] = SIGNED_UP_GOAL
 
 
 def safe_next(next: str | None) -> str:
@@ -265,7 +289,7 @@ def router(accounts: Accounts) -> APIRouter:
             return fail("that sign-in link expired or didn't start here. Try again")
         try:
             profile = p.profile(code, callback_url(request, provider), str(flow.get("v", "")))
-            user, token = accounts.sign_in(profile)
+            user, token, made = accounts.sign_in_or_up(profile)
         except providers.ProviderError as e:
             return fail(str(e))
         except Refused as e:
@@ -274,6 +298,8 @@ def router(accounts: Accounts) -> APIRouter:
         out = RedirectResponse(urls.ui_path(request, safe_next(flow.get("n"))), status_code=303)
         out.delete_cookie(OAUTH_COOKIE, path=oauth_cookie_path(request))
         access.set_session_cookies(out, request, token, SESSION_MAX_AGE)
+        if made:
+            mark_signed_up(out)
         return out
 
     # --- passwords --------------------------------------------------------------------
@@ -289,7 +315,7 @@ def router(accounts: Accounts) -> APIRouter:
         except WrongPassword as e:
             raise HTTPException(401, str(e)) from None
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         return signed_in(request, response, user.id, token, "a password", req.next)
 
     @r.post("/v1/auth/password/first-account", response_model=SignedIn, responses={409: {"description": "Someone has an account already."}})
@@ -302,28 +328,33 @@ def router(accounts: Accounts) -> APIRouter:
             raise HTTPException(400, str(e)) from None
         except Refused as e:
             raise HTTPException(403, str(e)) from None
-        return signed_in(request, response, user.id, token, "a new password (the first account)")
+        out = signed_in(request, response, user.id, token, "a new password (the first account)")
+        mark_signed_up(response)
+        return out
 
-    @r.post("/v1/auth/sign-up", response_model=SignedIn, responses={404: {"description": "Open sign-up is off."},
+    @r.post("/v1/auth/sign-up", response_model=SignedIn, responses={404: {"description": "Open sign-up is off. The detail says where accounts are made instead."},
                                                                      409: {"description": "The email has an account (sign in instead), or nobody has one yet."},
                                                                      429: {"description": "Too many tries."}})
     def sign_up(req: SignUpIn, request: Request, response: Response) -> dict:
         """With SOPOPS_OPEN_SIGNUP on: make an account with a name, email and password, and a new team, which it owns,
         with its one workspace. This browser signs in, working in that team. Counts as a try against the password
         limits (10 per address and 30 per client in 15 minutes)."""
-        need_passwords()
+        if not passwords():
+            raise HTTPException(404, "sign-up with a password isn't on for this sopops" + browser_sign_up(request))
         if not mode.open_signup():
-            raise HTTPException(404, "this sopops doesn't take sign-ups. Ask a team owner or admin for the team's join link")
+            raise HTTPException(404, "this sopops doesn't take sign-ups. Ask a team owner or admin for the team's join link" + browser_sign_up(request))
         try:
             user, token, org, _ = accounts.sign_up(req.email, req.name, req.password, req.team, client_ip(request))
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         except Refused as e:
             raise HTTPException(403, str(e)) from None
         log.info("user %s signed up and made org %s", user.id, org.id)
-        return signed_in(request, response, user.id, token, "a new password (sign-up)")
+        out = signed_in(request, response, user.id, token, "a new password (sign-up)")
+        mark_signed_up(response)
+        return out
 
     @r.post("/v1/auth/invites/join", response_model=SignedIn, responses={404: {"description": "Unknown, used, withdrawn or expired."},
                                                                          409: {"description": "The email has an account: sign in instead."}})
@@ -371,7 +402,7 @@ def router(accounts: Accounts) -> APIRouter:
         except WrongPassword as e:
             raise HTTPException(401, str(e)) from None
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         log.info("user %s changed their password", cur.user.id)
@@ -426,7 +457,7 @@ def router(accounts: Accounts) -> APIRouter:
         except LinkInvalid as e:
             raise HTTPException(404, f"{e}. Ask for a new one") from None
         except TooManyTries as e:
-            raise HTTPException(429, str(e)) from None
+            raise too_many_tries(e) from None
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         except Refused as e:
@@ -541,9 +572,9 @@ def router(accounts: Accounts) -> APIRouter:
         return {**inv, "link": f"{public_url(request)}/invite#{token}", "emailed": False}
 
     @r.get("/v1/org/members", response_model=list[MemberOut])
-    def list_members(request: Request) -> list[dict]:
+    def list_members(page: PageRequest, request: Request) -> list[dict]:
         _, org_id, _ = org_of(request)
-        return accounts.members(org_id)
+        return page.finish(accounts.members(org_id, limit=page.lookahead, total=page.total, offset=page.offset))
 
     @r.post("/v1/org/members", response_model=list[PersonAdded])
     def add_members(req: AddPeopleIn, request: Request) -> list[dict]:
@@ -625,16 +656,16 @@ def router(accounts: Accounts) -> APIRouter:
 
     @r.get("/v1/org/invites", response_model=list[InviteOut],
            responses={502: {"description": "The provider that owns the team wouldn't say."}})
-    def list_invites(request: Request) -> list[dict]:
+    def list_invites(page: PageRequest, request: Request) -> list[dict]:
         """Invites not yet used, withdrawn or expired. Where a provider owns the team, its invites, whose `id` is
         the address they were sent to."""
         _, org_id, _ = org_of(request)
         owner = team_provider(accounts.org(org_id))
         if owner is None:
-            return accounts.invites(org_id)
+            return page.finish(accounts.invites(org_id, limit=page.lookahead, total=page.total, offset=page.offset))
         p, team = owner
         try:
-            return [their_invite(i) for i in p.team_invites(team)]
+            return page.slice([their_invite(i) for i in p.team_invites(team)])
         except providers.ProviderError as e:
             raise refused(e) from None
 

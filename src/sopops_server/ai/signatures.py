@@ -29,16 +29,16 @@ from ..pipeline.rollup import JUDGED_STEP_STATUSES, NEVER_STATUSES, WARNING_STAT
 VERSIONS = {
     "route": "route-4",
     "decide": "decide-1",
-    "check": "check-6",
+    "check": "check-7",
     "split": "split-1",
     "locate": "locate-1",
-    "assign": "assign-2",
-    "cluster": "cluster-2",
+    "assign": "assign-3",
+    "cluster": "cluster-3",
     "name": "name-1",
     "themes": "themes-2",
-    "suggest": "suggest-3",
+    "suggest": "suggest-4",
     "segment": "segment-3",
-    "procedure": "procedure-3",
+    "procedure": "procedure-4",
     "variables": "variables-2",
 }
 ALL_STATUSES = tuple(dict.fromkeys(JUDGED_STEP_STATUSES + NEVER_STATUSES + WARNING_STATUSES))
@@ -264,7 +264,7 @@ class CheckRules(dspy.Signature):
     ## Steps
 
     Give each step one status:
-    - `done`: the agent did it, at any point, the way the step says. Judge by substance, not wording: a step is done if its purpose was achieved in the agent's own words. If the user already gave the information unprompted and the agent clearly took it into account, the step is done. Order doesn't matter here; it's worked out separately from the evidence turns.
+    - `done`: the agent did it, at any point, the way the step says. Judge by substance, not wording: a step is done if its purpose was achieved in the agent's own words. If the user already gave the information unprompted and the agent clearly took it into account, the step is done. The checker compares evidence turns separately when the SOP requires its listed sequence. A step number alone never establishes a deadline. Honor any timing or prerequisite written in the rule itself.
     - `skipped`: the conversation went past the point where this step belonged, and the agent didn't do it, or did it in a way that clearly misses one of the step's explicit parts. That covers a required piece left out (a step that says to state the total, and the total was never stated) and an explicit limit clearly broken (several sentences where the step says one short sentence, several questions at once where it says one at a time); the reason says which part. Different wording, politeness, or a small extra detail don't make a step skipped.
     - `not_reached`: the conversation ended (the user hung up, the line dropped, the agent transferred the call, the transcript stops) before the point where this step would come. Use this for steps after the point where the conversation stopped.
     - `not_applicable`: the step's condition never arose (a step for "if the customer asks for X" when they didn't), or the step doesn't apply to this conversation's situation. When a step starts with a condition ("If ...", "When ..."), first decide whether the condition held. If it didn't, the step is `not_applicable`, even if the agent did the step's action anyway: doing something the procedure says not to do is judged under the never rules, not here.
@@ -316,14 +316,14 @@ class CheckRules(dspy.Signature):
 
 # --- patterns ------------------------------------------------------------------------------------------------------
 
-ASSIGN_INSTRUCTIONS = """You sort QA findings into known failure modes. Each finding is one conversation where an AI agent broke a rule of a procedure (SOP), with the checker's reason and quotes from the conversation. Pick the failure mode of the finding's own rule that describes what the agent did wrong, or `other` if none fits. Pick a mode only when its description matches the mechanism of the failure, not just the topic of the conversation."""
+ASSIGN_INSTRUCTIONS = """Compare each flagged finding with the SOP wording for that call, its evidence and the known failure modes. Pick a named mode only if the evidence establishes the same incorrect behavior. Check conditions, exceptions, and the caller's request. For a sequence flag, identify the required order and the turns that violated it. A correct response to a caller's question can occur at different stages. Choose other for allowed behavior, insufficient evidence or a different mechanism."""
 
 
 def assign_signature(keys: list[str], modes: dict[str, str]) -> type[dspy.Signature]:
     option = Choice[(*((k, d) for k, d in modes.items()), ("other", "None of these failure modes describes what the agent did wrong."))]
     fields: dict[str, Any] = {
-        "rule": (str, dspy.InputField(desc="The rule the findings broke")),
-        "findings": (dict[str, dict[str, Any]], dspy.InputField(desc="The findings, by key: status, reason and quotes")),
+        "rule": (str, dspy.InputField(desc="The SOP rule under review")),
+        "findings": (dict[str, dict[str, Any]], dspy.InputField(desc="Candidate findings keyed by call, with the applicable rule, checker reasoning and observed evidence")),
     }
     for k in keys:
         fields[k] = (option, dspy.OutputField(desc=f"The failure mode of finding {k}."))
@@ -331,7 +331,7 @@ def assign_signature(keys: list[str], modes: dict[str, str]) -> type[dspy.Signat
 
 
 def assign_question(key: str) -> dict[str, Any]:
-    return {"instructions": {"question": f"Which failure mode describes what the agent did wrong in `inputs.findings.{key}` (how it broke `inputs.rule`)? Match the mechanism of the failure, not the topic of the conversation."}}
+    return {"instructions": {"question": f"Which mode is supported by the evidence in `inputs.findings.{key}` under the rule as written? Choose other when the behavior was allowed, the evidence is ambiguous, or no mode fits. For a timing issue, verify the required order against the observed turns."}}
 
 
 class FindingIn(BaseModel):
@@ -339,29 +339,30 @@ class FindingIn(BaseModel):
     status: str
     reason: str
     quotes: list[str]
+    rule: str = Field(description="The rule wording used for this session.")
+    turns: list[str] = Field(description="Numbered conversation excerpts surrounding the evidence.")
+    sequence: list[str] = Field(description="For an ordering flag, the steps involved and when they occurred.")
 
 
 class FailureMode(BaseModel):
+    existing_mode: str | None = Field(None, description="Key from existing_modes for the same issue, or null for a newly discovered one.")
     name: str = Field(description="At most 8 words: what the agent did.")
     description: str = Field(description="One or two sentences.")
     findings: list[str] = Field(description="Keys of the findings in this mode.")
 
 
 class ClusterFindings(dspy.Signature):
-    """You review QA findings from conversations between an AI agent (voice call or text chat) and users. Every finding is one conversation where the agent broke the same rule of a procedure (SOP): a step it skipped or did differently, a "never" rule it broke, or a warning sign it didn't act on. Each finding has the checker's reason and quotes from the conversation.
+    """Review candidate findings on one SOP rule. Judge the behavior in each call using its own rule wording, checker reason, quotes and observed turns. Only group evidence-backed violations. Leave out compliant actions, duplicates within a call, ambiguous evidence, and findings explained by an exception. For example, if the caller already declined add-ons, proceeding with their order can be correct.
 
-    Your job: split these findings into the distinct ways the agent failed this rule (failure modes), so that a person fixing the agent can see what to change.
+    For a timing flag, identify the sequence the SOP required in that situation and the turns that violated it. A generic out-of-order flag is insufficient. For any alleged omission, absence from a short excerpt alone is insufficient.
 
-    - Group by what the agent actually did wrong (the mechanism), not by the topic of the conversation, the item, or the user. Two findings belong together when the same fix to the agent's instructions would address both.
-    - Give at most 5 failure modes. Fewer is better when the findings really are one failure: if they all fail the same way, return one mode.
-    - A mode needs at least 2 findings. Findings that fit no mode stay unassigned; don't force them in.
-    - Name each mode in at most 8 words, as what the agent did, in plain words (for example "Pitched the add-on in several sentences", "Never asked for the caller's name"). Don't repeat the rule's text as the name, and don't use rule numbers.
-    - Describe each mode in one or two sentences: what the agent does, and when it happens.
-    - Write names and descriptions in English, whatever the conversations' language.
-    - List each finding by its key in at most one mode.
+    First match supported findings to existing_modes when the same change in behavior would address them. Return their existing_mode key. Then examine the remaining findings for new failure modes. A new mode requires the same specific mistake in at least two different conversations. Leave isolated findings unassigned. Return an empty list when nothing qualifies.
+
+    Return at most five distinct modes. Assign each finding key at most once. Name each mode in at most eight English words describing what the agent did. In one or two sentences explain what went wrong, the relevant condition, and what the SOP required instead. Use evidence from the included findings only.
     """
 
-    rule: str = dspy.InputField(desc="The rule the findings broke")
+    rule: str = dspy.InputField(desc="The rule under review.")
+    existing_modes: dict[str, str] = dspy.InputField(desc="Known named modes on this rule, by key.")
     findings: list[FindingIn] = dspy.InputField()
     modes: list[FailureMode] = dspy.OutputField(desc="At most 5")
 
@@ -428,7 +429,7 @@ class ExampleIn(BaseModel):
 
 
 class SuggestEdit(dspy.Signature):
-    """You maintain the instructions of AI agents (voice calls and text chats). Instructions are kept as sop files; a procedure (SOP) file has a name, a goal (`description`), when it applies (`scope`), guidance, ordered steps (`procedureSteps`), things never to do (`forbiddenActions`) and warning signs (`warningSigns`). QA found a pattern: the same thing keeps happening on one rule of a procedure, and a reviewer gave it a verdict. Propose the smallest edit to the procedure file that settles it.
+    """You maintain the instructions of AI agents (voice calls and text chats). Instructions are kept as sop files; a procedure (SOP) file has a name, a goal (`description`), when it applies (`scope`), guidance, steps (`procedureSteps`) with optional required sequence (`orderMatters`), things never to do (`forbiddenActions`) and warning signs (`warningSigns`). QA found a pattern: the same thing keeps happening on one rule of a procedure, and a reviewer gave it a verdict. Propose the smallest edit to the procedure file that settles it.
 
     By verdict:
     - `real`: the agent makes a real mistake. Change the instructions so the agent stops making it: make the rule clearer or more specific, add a step, or add guidance that names the situation in the examples. Don't weaken the rule.
@@ -515,6 +516,7 @@ class StructureProcedure(dspy.Signature):
     - `when`: the situation that triggers it, in the passage's words, without a leading "When" or "If" and without a trailing colon. "When the caller wants to book a table:" -> "The caller wants to book a table."
     - `goal`: the outcome that means it worked. Use the passage's words if it states one. If it doesn't, write one plain sentence ("The caller has a confirmed table, or knows why one isn't available.") and set `goal_inferred` to true.
     - `steps`: the ordered actions, one per item, in the original wording, without list numbers. If a step uses one of the agent's tools, set `tool` to its exact name from the tool list. Set `required` only when the passage says the call must always happen ("always", "every time", "before you confirm").
+    - `order_matters`: true only if the passage explicitly requires the full sequence (for example, "complete the following steps in this exact order"). A numbered list or a prerequisite on one step is insufficient. Keep any local timing requirement in that step’s wording.
     - `never`: "never / don't / do not" rules for this situation, verbatim.
     - `warning_signs`: "if the caller says X, transfer / escalate" rules, verbatim, with `tool` set if the rule names a transfer tool.
     - `guidance`: any other sentence of the passage that isn't one of the above, verbatim. Leave empty if there is none.

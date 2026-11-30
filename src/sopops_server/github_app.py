@@ -37,6 +37,7 @@ from urllib.parse import quote, urlencode
 import jwt
 from sqlmodel import Session, select
 
+from .db import PageTotal
 from .github_client import Client, GitHubError, api_url
 from .orm import GitHubApp, GitHubInstallation
 from .runtime import crypto
@@ -185,18 +186,26 @@ def installation(store: Store, installation_id: int) -> dict:
     return {"id": got["id"], "account": (got.get("account") or {}).get("login"), "suspended": bool(got.get("suspended_at"))}
 
 
-def repositories(store: Store, installation_id: int) -> list[dict]:
-    """The repositories the installation can reach (up to 1,000), as {owner, repo, full_name, default_branch, private}."""
+def repositories(store: Store, installation_id: int, *, total: PageTotal | None = None, offset: int = 0, limit: int | None = None) -> list[dict]:
+    """The repositories the installation can reach, as {owner, repo, full_name, default_branch, private}."""
     with Client(installation_token(store, installation_id)) as gh:
         out: list[dict] = []
-        for page in range(1, 11):
+        # Unpaged callers have historically received the first 1,000 repositories alphabetized.
+        take = limit if limit is not None else 1000
+        page, skip = divmod(offset, 100)
+        while True:
+            page += 1
             got = gh.get("/installation/repositories", params={"per_page": 100, "page": page}, what="the installation's repositories")
+            if total is not None:
+                total.value = got.get("total_count")
             repos = got.get("repositories") or []
             out += [{"owner": r["owner"]["login"], "repo": r["name"], "full_name": r["full_name"], "default_branch": r.get("default_branch") or "main",
                      "private": bool(r.get("private"))} for r in repos]
-            if len(repos) < 100:
+            if len(repos) < 100 or len(out) >= skip + take:
                 break
-    return sorted(out, key=lambda r: r["full_name"].lower())
+    if limit is not None:
+        return out[skip:skip + limit]
+    return sorted(out[skip:skip + take], key=lambda r: r["full_name"].lower())
 
 
 def installations(store: Store, workspace: str) -> list[dict]:

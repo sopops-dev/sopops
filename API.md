@@ -1,6 +1,6 @@
 # sopops API
 
-The API reference lives at [docs.sopops.dev/api](https://docs.sopops.dev/api/), and in [docs/api/](docs/api/) in this repo. A running sopops also serves the OpenAPI spec at `/openapi.json`, and `/docs` lets you try each endpoint.
+The API reference lives at [sopops.dev/docs/api](https://sopops.dev/docs/api/), and in [docs/api/](docs/api/) in this repo. A running sopops also serves the OpenAPI spec at `/openapi.json`, and `/docs` lets you try each endpoint.
 
 - [Overview](docs/api/index.md): authentication, errors, and the pages below
 - [Agents and config](docs/api/agents-and-config.md): agents, shared instructions, procedures, groups, files, stateless sop checks

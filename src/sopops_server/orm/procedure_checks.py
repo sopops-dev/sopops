@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from sqlalchemy import Boolean, false
 from sqlmodel import (
     Column,
     DateTime,
@@ -34,6 +35,7 @@ class ProcedureCheck(SQLModel, table=True):
     procedure_name: str | None = Field(default=None, max_length=512)
     procedure_version: int | None = Field(default=None, description="The procedure file's version in the release it was checked against.")
     release_id: int | None = Field(default=None, description="The release the procedure was read from.")
+    order_matters: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, server_default=false()))
     applicable: bool
     excluded_reason: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     route_reason: str | None = Field(default=None, sa_column=Column(Text, nullable=True))

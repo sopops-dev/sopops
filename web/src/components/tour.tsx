@@ -61,7 +61,7 @@ const fullTour: Step[] = [
     page: "procedures/allergen-check",
     target: '[data-field="steps"], [data-field="never"], [data-field="warning_signs"]',
     title: "Procedures are what calls are checked against",
-    body: <p>A procedure has a goal, steps in order, rules the agent must never break, and warning signs that call for a person. Every call is checked against each procedure that came up in it.</p>,
+    body: <p>A procedure has a goal, steps, rules the agent must never break, and warning signs that call for a person. Every call is checked against each procedure that came up in it.</p>,
   },
   {
     page: "procedures/allergen-check",

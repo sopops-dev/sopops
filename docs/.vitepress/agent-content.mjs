@@ -48,11 +48,14 @@ export async function exportAgentContent(config, base) {
     await writeFile(dest, markdown);
     documents.push({ title, page, markdown });
   }
+  // The docs landing's "First request" section, with its links made absolute, leads the index.
+  const landing = documents.find(({ page }) => page === "index.md")?.markdown ?? "";
+  const firstRequest = landing.match(/(?:^|\n)(## First request\n[\s\S]*?)(?=\n## |$)/)?.[1];
   const index = `# sopops documentation
 
 > Set up sopops, connect voice agents, and check calls against their procedures.
 
-These Markdown files are generated from the same sources as the HTML documentation. Code blocks include both Python and TypeScript examples. No JavaScript or authentication is needed to read them.
+${firstRequest ? `${firstRequest.trim()}\n\n` : ""}These Markdown files are generated from the same sources as the HTML documentation. Code blocks include both Python and TypeScript examples. No JavaScript or authentication is needed to read them.
 
 ## Start here
 

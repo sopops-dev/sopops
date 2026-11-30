@@ -192,6 +192,7 @@
       {
         "id": "delivery-orders",
         "name": "Delivery orders",
+        "order_matters": true,
         "goal": "Delivery orders have a confirmed address inside the delivery zone and a total the caller agreed to.",
         "when": "The caller asks for delivery.",
         "steps": [
