@@ -38819,7 +38819,7 @@
     "securitySchemes": {
       "HTTPBearer": {
         "type": "http",
-        "description": "A token with the ingest scope (Settings \u2192 Tokens).",
+        "description": "A token with the ingest scope (Settings \u2192 Access).",
         "scheme": "bearer"
       }
     }
