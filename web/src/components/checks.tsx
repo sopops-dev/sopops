@@ -266,21 +266,6 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: {
               ))}
             </ul>
           )}
-          {check.grade && <div className="mb-2 text-sm">
-            {check.grade.ungraded_reason ?? <>{check.grade.goal_points} goal points + {numberGrade(40 * (check.grade.step_credit ?? 0) / (check.grade.steps || 1))} step points
-              {" "}({check.grade.step_credit}/{check.grade.steps} step credit) = {numberGrade(check.grade.before_cap)} before cap · Final <GradeMark grade={check.grade} /></>}
-            {check.grade.cap_reasons.map(reason => {
-              const rule = check.rules.find(r => r.rule_id === reason.rule_id);
-              return rule && <button type="button" className="block underline" key={rule.rule_id}
-                onClick={() => {
-                  const key = ruleKey(check.procedure_id, rule);
-                  onSelect(key);
-                  document.getElementById(`judgment-${sessionId}-${key}`)?.scrollIntoView({ block: "center" });
-                }}>
-                {reason.reason} · {rule.text}
-              </button>;
-            })}
-          </div>}
           {checked && (
             <CheckMetadata model={check.model} promptVersion={check.prompt_version} releaseId={check.release_id} />
           )}

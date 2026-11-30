@@ -384,7 +384,7 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
               <SheetDescription className="text-muted-foreground mt-0.5 mb-3 flex flex-wrap items-center gap-2 text-sm">
                 <StatusTag status={s.status} reason={s.status_reason} />
                 <GradeMark grade={s.grade} />
-            {s.result && <ResultTag result={s.result} />}
+                {s.result && <ResultTag result={s.result} />}
                 <span>
                   {plural(s.turn_count, "turn", "turns")}
                   {s.duration_s != null ? `, ${clock(s.duration_s)} long` : ""}
@@ -496,7 +496,7 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
           <HrefLink href={wsHref(ws, "releases", s.release_id)}>#{s.release_id}</HrefLink>
           {release?.note && <span className="text-muted-foreground block text-sm break-words">{release.note}</span>}
         </> : "—"],
-    ["Call grade", s.grade?.ungraded_reason ?? (s.grade?.score != null ? <>{numberGrade(s.grade.before_cap)} across {s.grade.procedures} applicable procedures before the call ceiling · Final <GradeMark grade={s.grade} /></> : "Pending")],
+    ["Call grade", s.grade?.ungraded_reason ?? (s.grade?.score != null ? <>{numberGrade(s.grade.before_cap)} across {plural(s.grade.procedures ?? 0, "applicable procedure", "applicable procedures")} before the call ceiling · Final <GradeMark grade={s.grade} /></> : "Pending")],
     ["Tags", <SessionTags ws={ws} id={s.id} tags={s.tags ?? []} />],
     ["Platform version", s.version_ref ?? "—"],
     ["Platform", `${s.platform} (${s.channel})`],
