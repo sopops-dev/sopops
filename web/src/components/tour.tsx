@@ -214,12 +214,13 @@ export type TourWay = { ws: string } | { href: string };
 const NEW_DAYS = 30;
 const isNew = (created: string | null | undefined) => !created || Date.now() - Date.parse(created) < NEW_DAYS * 86_400_000;
 
-export function useTourWay(): TourWay | null {
+export function useTourWay(persistent = false): TourWay | null {
   const auth = useAuth().data;
   if (DEMO) return { ws: DEMO_WS };
-  if (!auth?.user || !isNew(auth.user.created_at)) return null;
+  if (!auth?.user || (!persistent && !isNew(auth.user.created_at))) return null;
   if (auth.demo_workspace) return { ws: auth.demo_workspace };
-  return DEMO_URL ? { href: `${DEMO_URL}?tour` } : null;
+  const url = DEMO_URL || (persistent ? "https://sopops.dev/demo/" : null);
+  return url ? { href: `${url}?tour` } : null;
 }
 
 export const takeTour = (way: TourWay) => ("ws" in way ? startTour(way.ws) : void window.open(way.href, "_blank", "noopener"));

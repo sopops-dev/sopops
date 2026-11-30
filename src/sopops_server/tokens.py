@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Iterable
 
 from sqlmodel import Session, select
+from sqlalchemy import update
 
 from .errors import NotFound, workspace_id
 from .orm import Token
@@ -30,6 +31,10 @@ if TYPE_CHECKING:
 INGEST, RUNTIME, CONFIG, ONBOARDING = "ingest", "runtime", "config", "onboarding:write"
 SCOPES = (INGEST, RUNTIME, CONFIG, ONBOARDING)
 PREFIX = "sopops_"
+WS_PAIR = "websocket:pair"
+WS_SESSION = "websocket:session"
+PAIR_TTL = timedelta(minutes=4)
+SESSION_TTL = timedelta(minutes=90)
 
 
 class Unauthorized(Exception):
@@ -64,15 +69,40 @@ class Tokens:
         scopes = sorted(set(scopes), key=SCOPES.index)
         if not scopes or any(s not in SCOPES for s in scopes):
             raise ValueError(f"scopes must be some of {', '.join(SCOPES)}")
+        with self._db() as db, db.begin():
+            self.store.sessions._ensure_workspace(db, ws)
+            return self._issue(db, ws, scopes, name, expires_at, import_id, created_by, prefix)
+
+    def _issue(self, db, ws, scopes, name, expires_at, import_id, created_by, prefix):
         token = prefix + secrets.token_urlsafe(32)
         row = Token(
             id=str(uuid.uuid4()), workspace=ws, name=(name or "").strip()[:128], token_hash=_hash(token), prefix=token[: len(prefix) + 6],
             scopes=list(scopes), import_id=import_id, created_by=created_by, created_at=_now(), expires_at=expires_at,
         )
-        with self._db() as db, db.begin():
-            self.store.sessions._ensure_workspace(db, ws)
-            db.add(row)
+        db.add(row)
+        db.flush()  # Populate the signed-in author before serializing the row.
         return {**out(row), "token": token}
+
+    def issue_pairing(self, db, workspace, import_id):
+        return self._issue(db, workspace, [WS_PAIR], "Claude / Codex pairing", _now() + PAIR_TTL,
+                           import_id, None, "sopops_pair_")
+
+    def open_socket(self, authorization):
+        """Consume a pairing token once, or resume with the original session expiry."""
+        _, _, raw = (authorization or "").partition(" ")
+        if not raw.startswith("sopops_pair_"):
+            return self.check(None, authorization, WS_SESSION), None
+        pair = self.check(None, authorization, WS_PAIR)
+        with self._db() as db, db.begin():
+            now = _now()
+            claimed = db.execute(update(Token).where(Token.id == pair.id, Token.revoked_at.is_(None),
+                                 Token.expires_at > now).values(revoked_at=now))
+            if claimed.rowcount != 1:
+                raise Unauthorized("Pairing prompt expired or already used.")
+            session = self._issue(db, pair.workspace, [WS_SESSION], "Claude / Codex connection",
+                                  now + SESSION_TTL, pair.import_id, None, "sopops_ws_")
+        bearer = "Bearer " + session["token"]
+        return self.check(None, bearer, WS_SESSION), session
 
     def list(self, workspace: str, imports: bool = False) -> list[dict]:
         """The workspace's tokens, newest first. Onboarding tokens (tied to an import) only with `imports`."""
@@ -94,7 +124,7 @@ class Tokens:
 
     def for_import(self, import_id: str, db: Session | None = None) -> Token | None:
         def find(d: Session) -> Token | None:
-            return d.exec(select(Token).where(Token.import_id == import_id).order_by(Token.created_at.desc())).first()  # type: ignore[attr-defined]
+            return d.exec(select(Token).where(Token.import_id == import_id).order_by(Token.revoked_at.is_(None).desc(), Token.created_at.desc())).first()  # type: ignore[attr-defined]
 
         if db is not None:
             return find(db)

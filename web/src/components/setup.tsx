@@ -546,15 +546,22 @@ function ConnectStep({ flow }: { flow: Flow }) {
       step="connect"
       wide
       sub={
-        <>
-          Each agent gets its instructions from sopops and sends its calls back to be checked. The two are set up separately, and calls can come back with no
-          code even while the instructions stay in your agent's code. Here's what {listNames(plats.shown.map(platformName), "and")}{" "}
-          {plats.shown.length === 1 ? "needs" : "need"}.
-        </>
+        flow === "review" ? (
+          <>
+            Connect {listNames(plats.shown.map(platformName), "and")} so sopops captures your live calls and checks each one as it happens, not just the one
+            you reviewed.
+          </>
+        ) : (
+          <>
+            Each agent gets its instructions from sopops and sends its calls back to be checked. The two are set up separately, and calls can come back with no
+            code even while the instructions stay in your agent's code. Here's what {listNames(plats.shown.map(platformName), "and")}{" "}
+            {plats.shown.length === 1 ? "needs" : "need"}.
+          </>
+        )
       }
       back={s.back}
       exit={s.exit}
-      aside={!done && s.skip("Finish for now")}
+      aside={!done && s.skip(flow === "review" ? "Skip for now" : "Finish for now")}
       primary={done ? { label: "Finish", run: s.next } : { label: "Add keys and webhooks", run: () => s.leave(`${settingsHref(s.ws, "platforms")}?from=qa`) }}
     >
       {done && (

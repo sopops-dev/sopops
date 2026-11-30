@@ -6,6 +6,8 @@ import base64
 import json
 import logging
 import re
+
+from starlette.routing import WebSocketRoute
 import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, unquote, urlparse
@@ -490,6 +492,8 @@ def routes(app) -> list[tuple[str, str, str]]:
     out = []
     for r in app.routes:
         for x in getattr(r, "original_router", None) and r.original_router.routes or [r]:
+            if isinstance(x, WebSocketRoute):
+                continue  # Socket handshakes authenticate separately from HTTP routes.
             for m in sorted(getattr(x, "methods", None) or ["GET"]):
                 if m != "HEAD":
                     out.append((x.name, m, x.path))

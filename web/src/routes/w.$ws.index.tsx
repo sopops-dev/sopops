@@ -1,5 +1,8 @@
 import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { client } from "@/client/client.gen";
+import { call } from "@/lib/api";
 import { GetSetUp, useChecklist } from "@/components/checklist";
 import { HomeView } from "@/components/home";
 import { EmptyWorkspace } from "@/components/views";
@@ -18,7 +21,15 @@ function WorkspaceHome() {
   const { show, items } = useChecklist();
   const [, hidden] = useState(0);
   const empty = !cfg.agents.length && !cfg.instructions.length && !cfg.procedures.length;
-  if (empty && auth?.required && auth.org?.workspace === ws && (auth.org.role === "owner" || auth.org.role === "admin")) return <Navigate to="/w/$ws/first-review" params={{ws}} replace />;
+  const admin = !!auth?.required && auth.org?.workspace === ws && (auth.org.role === "owner" || auth.org.role === "admin");
+  // The first call review, once: after a verdict this team's home is home, even while the workspace is still empty.
+  const review = useQuery({
+    queryKey: ["ws", ws, "guided"],
+    enabled: empty && admin,
+    queryFn: () => call<{ first_review_done: boolean }>(client.get({ url: `/v1/workspaces/${encodeURIComponent(ws)}/guided` }) as never),
+  });
+  if (empty && admin && !review.data && !review.error) return <div className="text-muted-foreground py-6">Loading…</div>;
+  if (empty && admin && review.data && !review.data.first_review_done) return <Navigate to="/w/$ws/first-review" params={{ ws }} replace />;
   if (empty && auth?.platforms && auth.platforms.selected === null) return <Navigate to="/w/$ws/setup" params={{ ws }} search={{ step: "platforms", flow: "solo" }} replace />;
   if (!items) return <div className="text-muted-foreground py-6">Loading…</div>;
   if (show) return <GetSetUp items={items} empty={empty} onHide={() => hidden((n) => n + 1)} />;

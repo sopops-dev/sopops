@@ -48,6 +48,7 @@ from .review import refresh_used_by, resolve
 from .rules import RulesModels
 from .types import Finding, Proposal, ProposalContent, SourcePrompt
 
+FIRST_REVIEW = "first-review"  # ImportRecord.mode of the agent the first call review adds
 log = logging.getLogger("sopops.onboarding")
 
 SCOPE = "onboarding:write"
@@ -143,7 +144,8 @@ class Onboarding:
 
     # --- LLM imports ----------------------------------------------------------
 
-    def start(self, workspace: str, sources: list[SourcePrompt], author: str | None = None, run: bool = True, guidance: str | None = None) -> dict:
+    def start(self, workspace: str, sources: list[SourcePrompt], author: str | None = None, run: bool = True, guidance: str | None = None,
+              mode: str = "hosted") -> dict:
         """Start extracting in a background thread. Raises LLMError if no model is configured. `guidance`: how the user wants
         their instructions organized, for the model; empty means sopops's default choices."""
         if self.ai_for(workspace) is None:
@@ -154,7 +156,7 @@ class Onboarding:
         names = [s.name for s in sources]
         guidance = (guidance or "").strip() or None
         rec = ImportRecord(id=str(uuid.uuid4()), workspace=workspace_id(workspace), source="llm", status="running", agents=names,
-                           guidance=guidance, created_at=_now(), updated_at=_now(), created_by=author)
+                           guidance=guidance, mode=mode, created_at=_now(), updated_at=_now(), created_by=author)
         with self._db() as db:
             db.add(rec)
             db.commit()
@@ -473,6 +475,7 @@ class Onboarding:
                 if current["file"] != path:
                     changes[current["file"]] = None
         config = forms.config_of(items)
+        self._retire_first_review(workspace, items, content, changes, config)
         for g in content.groups:
             if forms.block_kind(items, g.id) not in (None, "group"):
                 raise Conflict(f"'{g.id}' is already a block in this workspace; rename the group in the proposal")
@@ -484,6 +487,43 @@ class Onboarding:
             config["procedures_heading"] = content.settings.procedures_heading or forms.DEFAULT_HEADING
         changes[forms.CONFIG] = forms.write("config", "config", config, None, export)[1]
         return changes, replaced
+
+    def _retire_first_review(self, workspace: str, items: dict, content: ProposalContent, changes: dict[str, str | None], config: dict) -> None:
+        """The first call review adds its one agent on its own, so its blocks can't share language with the other agents.
+        When a later import brings that agent in with the rest (overlap and all), drop what the review left behind: its
+        agent if the import holds the same platform agent under another id, and its blocks that no agent uses any more."""
+        with self._db() as db:
+            earlier = db.exec(select(ImportRecord).where(ImportRecord.workspace == workspace_id(workspace),
+                                                         ImportRecord.mode == FIRST_REVIEW, ImportRecord.status == "applied")).all()
+        if not earlier:
+            return
+        left: set[tuple[str, str]] = set()
+        for r in earlier:
+            p = Proposal.model_validate(r.proposal)
+            left |= {(k, i) for k, i, _ in fidelity.item_data(p)} | {("group", g.id) for g in p.groups}
+        new = {(k, i) for k, i, _ in fidelity.item_data(content)} | {("group", g.id) for g in content.groups}
+        incoming = {a.platform_id or a.id for a in content.agents}
+        agents = {a["id"]: list(a.get("blocks") or []) for a in items["agents"]}
+        for kind, id in sorted(left - new):
+            current = forms.find(items, kind, id) if kind == "agent" else None
+            if current and (current.get("platform_id") or id) in incoming:
+                changes[current["file"]] = None
+                agents.pop(id, None)
+        agents.update({a.id: list(a.blocks) for a in content.agents})
+        groups = {**config["groups"], **{g.id: list(g.blocks) for g in content.groups}}
+        used: set[str] = set()
+        todo = [b for blocks in agents.values() for b in blocks]
+        while todo:
+            b = todo.pop()
+            if b not in used:
+                used.add(b)
+                todo.extend(groups.get(b, []))
+        for kind, id in sorted(left - new):
+            if kind in forms.BLOCK_KINDS and id not in used:
+                if kind == "group":
+                    config["groups"].pop(id, None)
+                elif (current := forms.find(items, kind, id)):
+                    changes[current["file"]] = None
 
     # --- internals ------------------------------------------------------------------------
 

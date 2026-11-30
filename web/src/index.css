@@ -273,3 +273,16 @@ pre.prompt { margin: 0; padding: 16px; white-space: pre-wrap; word-break: break-
 
 /* a not-applicable segment: striped, so it never reads as a rate */
 .stripes { background: repeating-linear-gradient(135deg, var(--o-none) 0 3px, transparent 3px 6px); }
+
+.review-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.review-confetti i { position: absolute; top: -10px; width: 6px; height: 9px; }
+@media (prefers-reduced-motion: no-preference) {
+  .review-confetti i { animation: review-confetti-fall 1.65s ease-in both; }
+  @keyframes review-confetti-fall {
+    from { transform: translateY(0) rotate(0); }
+    to { transform: translateY(180px) rotate(255deg); opacity: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-confetti { display: none; }
+}

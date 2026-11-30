@@ -9,7 +9,7 @@ from pydantic import Field
 
 from .base import BaseModel
 
-TokenScope = Literal["ingest", "runtime", "config", "onboarding:write"]
+TokenScope = Literal["ingest", "runtime", "config", "onboarding:write", "websocket:pair", "websocket:session"]
 
 
 class TokenIn(BaseModel):
