@@ -3,6 +3,9 @@ agent uses through `sopops-mcp` under `/v1/onboarding`."""
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
+import httpx
 import json
 import time
 
@@ -35,6 +38,7 @@ from ..schemas.onboarding import (
     GuideOut,
     ImportOut,
     KickoffOut,
+    LiveKitCloudPreview,
     OpenPullRequestIn,
     OriginalsIn,
     PlatformAgent,
@@ -93,6 +97,23 @@ def router(store: Store, onboarding: Onboarding) -> APIRouter:
             return platforms.list_agents(req.platform, req.api_key)
         except platforms.PlatformError as e:
             raise HTTPException(400, str(e)) from None
+
+    @r.post(f"{base}/livekit-cloud/preview", response_model=list[str])
+    def preview_livekit_cloud(workspace: str, req: LiveKitCloudPreview) -> list[str]:
+        """Read up to 50 recent room names using a one-time LiveKit Cloud user session."""
+        try:
+            response = httpx.get(
+                f"https://beta-api.livekit.cloud/v0/projects/{req.project_id}/sessions",
+                headers={"Authorization": f"Bearer {req.session_token.get_secret_value().strip()}"},
+                params={"filter.range.startTime": (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(), "page.pageSize": 50},
+                timeout=15,
+            )
+            if response.status_code in (401, 403, 404):
+                raise HTTPException(400, "Check the LiveKit project ID and sign in again with a member of that project.")
+            response.raise_for_status()
+            return [item.get("roomName") or item["sessionId"] for item in response.json().get("items", [])]
+        except (httpx.HTTPError, ValueError, KeyError):
+            raise HTTPException(502, "Could not read sessions from LiveKit Cloud. Try again.") from None
 
     @r.get(base, response_model=list[ImportOut])
     def list_imports(page: PageRequest, workspace: str, open_only: bool = False) -> list[dict]:

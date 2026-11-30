@@ -322,7 +322,7 @@ export function UserMenu({ auth }: { auth: AuthState }) {
   const signOut = useSignOut();
   const [changing, setChanging] = useState(false);
   const [creating, setCreating] = useState(false);
-  const tour = useTourWay();
+  const tour = useTourWay(true);
   const user = auth.user;
   if (!user) return null;
   const switchTo = async (orgId: string) => {
@@ -367,7 +367,7 @@ export function UserMenu({ auth }: { auth: AuthState }) {
           <DropdownMenuSeparator />
           {tour && (
             <DropdownMenuItem onSelect={() => takeTour(tour)}>
-              <Compass className="size-4" /> Take the tour
+              <Compass className="size-4" /> Tour the workspace
             </DropdownMenuItem>
           )}
           <SupportMenuLink />

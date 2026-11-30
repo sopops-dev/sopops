@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { type JoinLinkCreated, allRows, call, sdk } from "@/lib/api";
 import { platformName, plural, when } from "@/lib/kinds";
 import { ALL_PLATFORMS, type PlatformPick, listNames, platformsOf, usePlatforms } from "@/lib/platforms";
-import { FLOWS, type Flow, STEP_TITLE, type StepKey, nextStep, prevStep, setupHref, setupProgress, stepNumber } from "@/lib/setup";
+import { FLOWS, type Flow, STEP_TITLE, type StepKey, checklist, nextStep, prevStep, setupHref, setupProgress, stepNumber } from "@/lib/setup";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
@@ -35,16 +35,18 @@ export type Primary = { label: string; disabled?: boolean; run: () => void | Pro
 /** "Step 3 of 8" and a bar with one segment per step. */
 export function StepProgress({ flow, step, total: count }: { flow: Flow; step: StepKey; total?: number }) {
   const n = stepNumber(flow, step);
-  const steps = FLOWS[flow].slice(0, count ?? FLOWS[flow].length);
-  const total = steps.length;
+  return <NumberedProgress n={n} total={count ?? FLOWS[flow].length} />;
+}
+
+function NumberedProgress({ n, total }: { n: number; total: number }) {
   return (
     <div className="mb-5">
       <div className="text-muted-foreground mb-2 text-sm font-medium">
         Step {n} of {total}
       </div>
       <div className="flex gap-1" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={total} aria-valuenow={n}>
-        {steps.map((s, i) => (
-          <span key={s} className={cn("h-1.5 flex-1 rounded-full", i < n ? "bg-primary" : "bg-muted")} />
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < n ? "bg-primary" : "bg-muted")} />
         ))}
       </div>
     </div>
@@ -55,9 +57,9 @@ export function StepProgress({ flow, step, total: count }: { flow: Flow; step: S
  * One step: the question, what it's for, its answer, Back, and one main button. `aside` sits left of the main button
  * (a "Skip for now"). `exit` is a quiet link in the corner, to leave setup and come back to it later.
  */
+type SetupPosition = { flow: Flow; step: StepKey; total?: number } | { title: string; position: number; total: number };
+
 export function StepShell({
-  flow,
-  step,
   sub,
   children,
   back,
@@ -66,11 +68,8 @@ export function StepShell({
   exit,
   error,
   wide,
-  total,
-}: {
-  flow: Flow;
-  step: StepKey;
-  total?: number;
+  ...position
+}: SetupPosition & {
   sub?: ReactNode;
   children?: ReactNode;
   back?: () => void;
@@ -98,14 +97,18 @@ export function StepShell({
           <span className="flex-1" />
           {exit}
         </div>
-        <StepProgress flow={flow} step={step} total={total} />
+        {"flow" in position ? (
+          position.flow !== "review" && <StepProgress flow={position.flow} step={position.step} total={position.total} />
+        ) : (
+          <NumberedProgress n={position.position} total={position.total} />
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <h1 className="mb-2 text-2xl font-semibold">{STEP_TITLE[step]}</h1>
+          <h1 className="mb-2 text-2xl font-semibold">{"flow" in position ? STEP_TITLE[position.step] : position.title}</h1>
           {sub && <p className="text-muted-foreground mb-5 text-sm leading-relaxed">{sub}</p>}
           {children}
           {error && (
@@ -476,7 +479,13 @@ function BlocksStep({ flow }: { flow: Flow }) {
       }
       back={s.back}
       exit={s.exit}
-      primary={{ label: "Continue", run: s.next }}
+      primary={{
+        label: "Continue",
+        run: () => {
+          checklist.seeBlocks(s.ws);
+          s.next();
+        },
+      }}
     >
       <BlocksExample />
     </StepShell>
@@ -595,7 +604,8 @@ export function SetupBar({ ws }: { ws: string }) {
   return (
     <div className="bg-brand-soft mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-2 text-sm">
       <span className="font-medium">
-        Setup, step {stepNumber(at.flow, at.step)} of {FLOWS[at.flow].length}: {STEP_TITLE[at.step]}
+        {/* After the call review the home checklist ("1 of 7 done") is the one count; this flow names its step only. */}
+        {at.flow === "review" ? "Setup" : `Setup, step ${stepNumber(at.flow, at.step)} of ${FLOWS[at.flow].length}`}: {STEP_TITLE[at.step]}
       </span>
       <span className="flex-1" />
       <Button size="sm" variant="outline" className="h-7" onClick={() => void go(setupHref(ws, at.step, at.flow))}>

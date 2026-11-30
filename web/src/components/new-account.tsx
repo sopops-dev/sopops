@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { type AuthState, call, sdk } from "@/lib/api";
 import { intoNewTeam } from "@/lib/intent";
-import { setupHref, setupProgress } from "@/lib/setup";
+import { wsHref } from "@/lib/workspace";
 import { RedirectButtons } from "./account";
 import { StepShell } from "./setup";
 import { Input } from "./ui/input";
@@ -19,8 +19,7 @@ const MIN_PASSWORD = 10;
 
 /** Into the team's setup, at step 4, with nothing cached from before (by way of where its sign-up intent goes first). */
 function intoSetup(ws: string) {
-  setupProgress.set(ws, "first", "people");
-  void intoNewTeam(ws, setupHref(ws, "people", "first"));
+  void intoNewTeam(ws, wsHref(ws, "first-review"));
 }
 
 /**
@@ -60,7 +59,7 @@ export function NewAccount({ auth, start, signUp = false }: { auth: AuthState; s
   if (step === "account")
     return (
       <StepShell
-        flow="first"
+        flow="first" total={3}
         step="account"
         sub="You sign in with your email."
         error={error}
@@ -131,7 +130,7 @@ export function NewAccount({ auth, start, signUp = false }: { auth: AuthState; s
   if (step === "name")
     return (
       <StepShell
-        flow="first"
+        flow="first" total={3}
         step="name"
         sub="It's how your team sees you in sopops."
         back={() => to("account")}
@@ -199,7 +198,7 @@ export function TeamForm({
   label: string;
 }) {
   return (
-    <StepShell flow="first" step="team" sub="Use your company's name, or your team's." back={back} error={error} primary={{ label, disabled: !team.trim(), run }}>
+    <StepShell flow="first" total={3} step="team" sub="Use your company's name, or your team's." back={back} error={error} primary={{ label, disabled: !team.trim(), run }}>
       <Label htmlFor="setup-team" className="sr-only">
         Team name
       </Label>

@@ -14606,6 +14606,63 @@
         }
       }
     },
+    "/v1/workspaces/{workspace}/imports/livekit-cloud/preview": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Preview Livekit Cloud",
+        "description": "Read up to 50 recent room names using a one-time LiveKit Cloud user session.",
+        "operationId": "preview_livekit_cloud",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveKitCloudPreview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Preview Livekit Cloud"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace}/imports": {
       "get": {
         "tags": [
@@ -16734,6 +16791,239 @@
           }
         }
       }
+    },
+    "/v1/workspaces/{workspace}/guided": {
+      "get": {
+        "summary": "Guided Summary",
+        "description": "Whether this team has finished a first call review (a verdict, on a real or sample call), so home stops\nsending it back there.",
+        "operationId": "guided_summary",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Start Guided",
+        "operationId": "start_guided",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Start"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairing"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/imports/{id}/guided": {
+      "get": {
+        "summary": "Guided State",
+        "operationId": "guided_state",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Guided Action",
+        "operationId": "guided_action",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Action"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/imports/{id}/guided/pair": {
+      "post": {
+        "summary": "Renew Guided Prompt",
+        "operationId": "renew_guided_prompt",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairing"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -16811,6 +17101,84 @@
           "typesafe_key_url"
         ],
         "title": "AISettingsOut"
+      },
+      "Action": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "restart",
+              "inspect",
+              "dismiss",
+              "select",
+              "read",
+              "all",
+              "first",
+              "sample",
+              "verdict",
+              "finish",
+              "rescan"
+            ],
+            "title": "Action"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "LiveKit Cloud",
+                  "Self-hosted LiveKit",
+                  "ElevenLabs",
+                  "Vapi"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "step",
+                  "auto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "revision"
+        ],
+        "title": "Action"
       },
       "AddPeopleIn": {
         "properties": {
@@ -23594,6 +23962,28 @@
         ],
         "title": "LiveKitCapture"
       },
+      "LiveKitCloudPreview": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^p_[A-Za-z0-9]+$",
+            "title": "Project Id"
+          },
+          "session_token": {
+            "type": "string",
+            "format": "password",
+            "title": "Session Token",
+            "writeOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "session_token"
+        ],
+        "title": "LiveKitCloudPreview"
+      },
       "LiveKitIn": {
         "properties": {
           "url": {
@@ -24881,6 +25271,31 @@
           "callouts"
         ],
         "title": "OverviewResponse"
+      },
+      "Pairing": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "token",
+          "expires_at"
+        ],
+        "title": "Pairing"
       },
       "PasswordChangeIn": {
         "properties": {
@@ -34128,6 +34543,35 @@
         ],
         "title": "SpotCheckSettingsIn"
       },
+      "Start": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "LiveKit Cloud",
+              "Self-hosted LiveKit",
+              "ElevenLabs",
+              "Vapi"
+            ],
+            "title": "Platform"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "step",
+              "auto"
+            ],
+            "title": "Mode",
+            "default": "step"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform"
+        ],
+        "title": "Start"
+      },
       "Step-Input": {
         "properties": {
           "text": {
@@ -35759,7 +36203,9 @@
                 "ingest",
                 "runtime",
                 "config",
-                "onboarding:write"
+                "onboarding:write",
+                "websocket:pair",
+                "websocket:session"
               ]
             },
             "type": "array",
@@ -35912,7 +36358,9 @@
                 "ingest",
                 "runtime",
                 "config",
-                "onboarding:write"
+                "onboarding:write",
+                "websocket:pair",
+                "websocket:session"
               ]
             },
             "type": "array",

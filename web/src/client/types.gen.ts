@@ -60,6 +60,32 @@ export type AiSettingsOut = {
 };
 
 /**
+ * Action
+ */
+export type Action = {
+    /**
+     * Action
+     */
+    action: 'start' | 'restart' | 'inspect' | 'dismiss' | 'select' | 'read' | 'all' | 'first' | 'sample' | 'verdict' | 'finish' | 'rescan';
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Value
+     */
+    value?: string | null;
+    /**
+     * Platform
+     */
+    platform?: 'LiveKit Cloud' | 'Self-hosted LiveKit' | 'ElevenLabs' | 'Vapi' | null;
+    /**
+     * Mode
+     */
+    mode?: 'step' | 'auto' | null;
+};
+
+/**
  * AddPeopleIn
  */
 export type AddPeopleIn = {
@@ -4024,6 +4050,16 @@ export type LiveKitCapture = {
 };
 
 /**
+ * LiveKitCloudPreview
+ */
+export type LiveKitCloudPreview = {
+    /**
+     * Project Id
+     */
+    project_id: string;
+};
+
+/**
  * LiveKitIn
  */
 export type LiveKitIn = {
@@ -4823,6 +4859,24 @@ export type OverviewResponse = {
      * Callouts
      */
     callouts: Array<Callout>;
+};
+
+/**
+ * Pairing
+ */
+export type Pairing = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
 };
 
 /**
@@ -9946,6 +10000,20 @@ export type SpotCheckSettingsIn = {
 };
 
 /**
+ * Start
+ */
+export type Start = {
+    /**
+     * Platform
+     */
+    platform: 'LiveKit Cloud' | 'Self-hosted LiveKit' | 'ElevenLabs' | 'Vapi';
+    /**
+     * Mode
+     */
+    mode?: 'step' | 'auto';
+};
+
+/**
  * Step
  */
 export type StepInput = {
@@ -10918,7 +10986,7 @@ export type TokenCreated = {
     /**
      * Scopes
      */
-    scopes: Array<'ingest' | 'runtime' | 'config' | 'onboarding:write'>;
+    scopes: Array<'ingest' | 'runtime' | 'config' | 'onboarding:write' | 'websocket:pair' | 'websocket:session'>;
     /**
      * Import Id
      *
@@ -11004,7 +11072,7 @@ export type TokenOut = {
     /**
      * Scopes
      */
-    scopes: Array<'ingest' | 'runtime' | 'config' | 'onboarding:write'>;
+    scopes: Array<'ingest' | 'runtime' | 'config' | 'onboarding:write' | 'websocket:pair' | 'websocket:session'>;
     /**
      * Import Id
      *
@@ -12062,6 +12130,29 @@ export type WrittenFile = {
      * Deleted
      */
     deleted: boolean;
+};
+
+/**
+ * AtHead
+ *
+ * An empty body: use the agent's fields as they are at head.
+ */
+export type AtHeadWritable = {
+    [key: string]: never;
+};
+
+/**
+ * LiveKitCloudPreview
+ */
+export type LiveKitCloudPreviewWritable = {
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Session Token
+     */
+    session_token: string;
 };
 
 export type ListDeliveryData = {
@@ -15101,7 +15192,7 @@ export type PreviewAgentData = {
     /**
      * Req
      */
-    body?: AgentFields | AtHead | null;
+    body?: AgentFields | AtHeadWritable | null;
     path: {
         /**
          * Workspace
@@ -19930,6 +20021,38 @@ export type ListPlatformAgentsResponses = {
 
 export type ListPlatformAgentsResponse = ListPlatformAgentsResponses[keyof ListPlatformAgentsResponses];
 
+export type PreviewLivekitCloudData = {
+    body: LiveKitCloudPreviewWritable;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/imports/livekit-cloud/preview';
+};
+
+export type PreviewLivekitCloudErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewLivekitCloudError = PreviewLivekitCloudErrors[keyof PreviewLivekitCloudErrors];
+
+export type PreviewLivekitCloudResponses = {
+    /**
+     * Response Preview Livekit Cloud
+     *
+     * Successful Response
+     */
+    200: Array<string>;
+};
+
+export type PreviewLivekitCloudResponse = PreviewLivekitCloudResponses[keyof PreviewLivekitCloudResponses];
+
 export type ListImportsData = {
     body?: never;
     path: {
@@ -21090,3 +21213,159 @@ export type OnboardingCheckResponses = {
 };
 
 export type OnboardingCheckResponse = OnboardingCheckResponses[keyof OnboardingCheckResponses];
+
+export type GuidedSummaryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/guided';
+};
+
+export type GuidedSummaryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GuidedSummaryError = GuidedSummaryErrors[keyof GuidedSummaryErrors];
+
+export type GuidedSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type StartGuidedData = {
+    body: Start;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/guided';
+};
+
+export type StartGuidedErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartGuidedError = StartGuidedErrors[keyof StartGuidedErrors];
+
+export type StartGuidedResponses = {
+    /**
+     * Successful Response
+     */
+    201: Pairing;
+};
+
+export type StartGuidedResponse = StartGuidedResponses[keyof StartGuidedResponses];
+
+export type GuidedStateData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/imports/{id}/guided';
+};
+
+export type GuidedStateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GuidedStateError = GuidedStateErrors[keyof GuidedStateErrors];
+
+export type GuidedStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GuidedActionData = {
+    body: Action;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/imports/{id}/guided';
+};
+
+export type GuidedActionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GuidedActionError = GuidedActionErrors[keyof GuidedActionErrors];
+
+export type GuidedActionResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RenewGuidedPromptData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/imports/{id}/guided/pair';
+};
+
+export type RenewGuidedPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenewGuidedPromptError = RenewGuidedPromptErrors[keyof RenewGuidedPromptErrors];
+
+export type RenewGuidedPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: Pairing;
+};
+
+export type RenewGuidedPromptResponse = RenewGuidedPromptResponses[keyof RenewGuidedPromptResponses];

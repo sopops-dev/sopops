@@ -299,7 +299,7 @@ export function CopyBlock({ label, text, rows }: { label: string; text: string; 
     <div className="mb-3">
       <div className="mb-1 flex items-center gap-2">
         <span className="font-semibold">{label}</span>
-        <Button size="xs" variant="outline" onClick={copy} aria-label={`Copy ${label}`}>
+        <Button type="button" size="xs" variant="outline" onClick={copy} aria-label={`Copy ${label}`}>
           {done ? <Check /> : <Copy />} {done ? "Copied" : "Copy"}
         </Button>
       </div>

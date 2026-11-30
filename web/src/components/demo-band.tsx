@@ -16,6 +16,7 @@ export function DemoBand() {
 
   useEffect(() => {
     try {
+      if (!TOUR_ASKED && window.location.pathname.endsWith("/first-review")) return;
       if (!TOUR_ASKED && (localStorage.getItem(SEEN) || tourRunning())) return;
       localStorage.setItem(SEEN, "1");
     } catch {

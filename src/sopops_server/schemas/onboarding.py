@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 from ..onboarding.types import (
     AgentFidelity,
@@ -40,6 +40,11 @@ class ProjectImport(BaseModel):
 
 class OriginalsIn(BaseModel):
     originals: dict[str, str] = Field(description="Original instructions by agent id; an empty one removes it.")
+
+
+class LiveKitCloudPreview(BaseModel):
+    project_id: str = Field(pattern=r"^p_[A-Za-z0-9]+$", max_length=128)
+    session_token: SecretStr
 
 
 class PlatformAgentsRequest(BaseModel):

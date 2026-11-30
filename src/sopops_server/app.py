@@ -122,6 +122,8 @@ def create_app(store: Store, jobs: Jobs | None = None) -> FastAPI:
     ):
         app.include_router(r)
     app.include_router(onboarding.router(store, app.state.onboarding), dependencies=OPEN)
+    from .onboarding import guided
+    guided.install(app, app.state.onboarding)
     extensions.load(app, store, jobs)  # before the UI's catch-all, or it answers the extensions' routes
     web = ui.web_dir()
     app.state.layout = urls.Layout.of(web)  # where the built UI and its API live: "/" and "/v1" unless built for a sub-path

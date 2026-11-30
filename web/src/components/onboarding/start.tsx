@@ -70,6 +70,14 @@ const ACTION: Record<Source, string> = {
   vapi: "Read your assistants from Vapi",
 };
 
+export function ImportReviewedAgents() {
+  return <Page>
+    <PageTitle>Add more agents</PageTitle>
+    <Sub>You can tour the sample workspace later. Open your profile menu and choose <strong>Tour the workspace</strong>.</Sub>
+    <Panel title="Import agents with Claude / Codex"><AgentSource mode="hosted" /></Panel>
+  </Page>;
+}
+
 export function ImportStart() {
   const { ws } = useWs();
   const plats = usePlatforms();

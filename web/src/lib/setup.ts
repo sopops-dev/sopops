@@ -4,12 +4,15 @@
 import { prefs } from "./prefs";
 
 export type StepKey = "name" | "account" | "team" | "people" | "models" | "platforms" | "blocks" | "agents" | "publish" | "connect";
-export type Flow = "first" | "solo" | "join";
+export type Flow = "first" | "solo" | "join" | "review";
 
 export const FLOWS: Record<Flow, StepKey[]> = {
   first: ["account", "name", "team", "people", "models", "platforms", "blocks", "agents", "publish", "connect"],
   solo: ["models", "platforms", "blocks", "agents", "publish", "connect"],
   join: ["name", "account", "platforms"],
+  // After the first call review: the account and team exist. The home checklist's steps, in its order, with the
+  // platform picked in the review shown already selected.
+  review: ["blocks", "models", "platforms", "agents", "publish", "connect"],
 };
 
 /** Each step's question, as its screen's title. */
@@ -52,6 +55,9 @@ export const setupProgress = {
 export const checklist = {
   hidden: (ws: string) => prefs.get(`checklist.${ws}`) === "hidden",
   hide: (ws: string) => prefs.set(`checklist.${ws}`, "hidden"),
+  /** "How blocks work", ticked when someone clicks "Makes sense!" in its explainer. */
+  blocksSeen: (ws: string) => prefs.get(`checklist-blocks.${ws}`) === "seen",
+  seeBlocks: (ws: string) => prefs.set(`checklist-blocks.${ws}`, "seen"),
   /** The rail's "Finish setting up" card, closed on its own; the card on the team's home still shows. */
   railClosed: (ws: string) => prefs.get(`checklist-rail.${ws}`) === "closed",
   closeRail: (ws: string) => prefs.set(`checklist-rail.${ws}`, "closed"),
