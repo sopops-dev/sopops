@@ -3,7 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { ArrowRight, Check, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useReducer, useState } from "react";
+import { useAISettings } from "./ai-models";
+import { BlocksExample } from "./onboarding/blocks-diagram";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { call, sdk } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { platformName } from "@/lib/kinds";
@@ -15,7 +18,7 @@ import { HrefLink } from "./href-link";
 import { useCallsConnected, useFirstSession } from "./setup";
 import { Button } from "./ui/button";
 
-type Item = { key: string; title: string; text: string; href: string; done: boolean };
+type Item = { key: string; title: string; text: string; href: string; done: boolean; explain?: boolean };
 
 /** The items, ticked from real data; null while any of it is loading. */
 function useItems(): Item[] | null {
@@ -24,12 +27,20 @@ function useItems(): Item[] | null {
   const plats = usePlatforms();
   const connected = useCallsConnected(ws);
   const session = useFirstSession(ws);
+  const ai = useAISettings();
+  const [, seen] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    window.addEventListener(BLOCKS_SEEN, seen);
+    return () => window.removeEventListener(BLOCKS_SEEN, seen);
+  }, []);
   const manager = auth?.org?.role === "owner" || auth?.org?.role === "admin";
   const members = useQuery({ queryKey: ["org", "members", "first-two"], queryFn: () => call(sdk.listMembers({ query: { limit: 2 } })), enabled: Boolean(auth?.required && auth.org) });
   const link = useQuery({ queryKey: ["org", "join-link"], queryFn: () => call(sdk.getJoinLink()), enabled: Boolean(auth?.required && manager) });
-  if (session === undefined) return null;
+  if (session === undefined || !ai.data) return null;
   const names = listNames(plats.shown.map(platformName));
   const items: Item[] = [
+    { key: "blocks", title: "Learn how blocks work", text: "How sopops shares instructions across your agents.", href: "#", done: checklist.blocksSeen(ws), explain: true },
+    { key: "models", title: "Connect your AI models", text: "sopops uses them to check every call.", href: settingsHref(ws, "checks"), done: ai.data.ready },
     { key: "agents", title: "Import your agents", text: "Bring in the instructions they run today.", href: settingsHref(ws, "import"), done: cfg.agents.length > 0 },
     { key: "publish", title: "Publish your first release", text: "Agents get their instructions from it.", href: wsHref(ws, "changes"), done: releases.length > 0 },
     {
@@ -60,6 +71,59 @@ export function useChecklist(): { show: boolean; items: Item[] | null } {
   const all = items.every((i) => i.done);
   const fresh = !items.find((i) => i.key === "session")?.done || setupProgress.started(ws);
   return { show: !all && fresh, items };
+}
+
+// Tells every checklist (home and the rail) that the blocks explainer was ticked: it lives in prefs, not in a query.
+const BLOCKS_SEEN = "sopops:blocks-seen";
+
+/** A checklist row: a link, or for "How blocks work" a button that opens its explainer. */
+function ItemLink({ item, className, children }: { item: Item; className: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!item.explain)
+    return (
+      <HrefLink href={item.href} className={className}>
+        {children}
+      </HrefLink>
+    );
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {children}
+      </button>
+      <BlocksExplainer open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+/** How blocks work. Only "Makes sense!" ticks it off; closing it another way leaves it for later. */
+function BlocksExplainer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { ws } = useWs();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>How sopops builds an agent's instructions</DialogTitle>
+          <DialogDescription>
+            Most teams run several agents that are alike in some ways and different in others: one for each restaurant, customer or task. sopops splits their
+            instructions into blocks. Write a block once and every agent that uses it gets it. Change it once and all of those agents change together. Whatever is
+            unique to one agent stays with that agent.
+          </DialogDescription>
+        </DialogHeader>
+        <BlocksExample />
+        <DialogFooter>
+          <Button
+            onClick={() => {
+              checklist.seeBlocks(ws);
+              window.dispatchEvent(new Event(BLOCKS_SEEN));
+              onOpenChange(false);
+            }}
+          >
+            Makes sense!
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 export function GetSetUp({ items, empty, onHide }: { items: Item[]; empty: boolean; onHide: () => void }) {
@@ -97,7 +161,7 @@ export function GetSetUp({ items, empty, onHide }: { items: Item[]; empty: boole
         <ol className="divide-y">
           {items.map((i, n) => (
             <li key={i.key}>
-              <HrefLink href={i.href} className="text-foreground flex items-center gap-3 px-4 py-3 hover:bg-muted hover:no-underline">
+              <ItemLink item={i} className="text-foreground flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted hover:no-underline">
                 <span
                   className={cn(
                     "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-semibold",
@@ -112,7 +176,7 @@ export function GetSetUp({ items, empty, onHide }: { items: Item[]; empty: boole
                   {!i.done && <span className="text-muted-foreground block text-sm">{i.text}</span>}
                 </span>
                 {!i.done && <ArrowRight className="text-muted-foreground size-4 shrink-0" />}
-              </HrefLink>
+              </ItemLink>
             </li>
           ))}
         </ol>

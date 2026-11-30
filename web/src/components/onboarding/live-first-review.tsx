@@ -12,7 +12,9 @@ import { PlatformIcon } from "../brand-icon";
 import { HrefLink, useGo } from "../href-link";
 import { StepShell } from "../setup";
 import { Button } from "../ui/button";
-import { GuidedReview } from "./guided-review";
+import { GuidedReview, REVIEW_PLATFORM } from "./guided-review";
+import { usePlatforms } from "@/lib/platforms";
+import { useSavePlatforms } from "../setup";
 
 export function LiveFirstReview({
   importId,
@@ -28,6 +30,8 @@ export function LiveFirstReview({
     "",
   );
   const [error, setError] = useState("");
+  const plats = usePlatforms();
+  const savePlatforms = useSavePlatforms();
   const [mode, setMode] = useState<"step" | "auto" | null>(null);
   const [introduced, setIntroduced] = useState(false);
   const user = useAuth().data?.user;
@@ -44,6 +48,10 @@ export function LiveFirstReview({
     if (!platform) return;
     try {
       const k = await requestPairing(ws, { platform, mode: mode ?? "step" });
+      // The platform picked here is the team's, so setup and home don't ask for it again.
+      const pick = REVIEW_PLATFORM[platform];
+      if (pick && !plats.selected?.includes(pick))
+        await savePlatforms([...(plats.selected ?? []), pick]).catch(() => {});
       await go(
         wsHref(ws, "first-review") + "?guided=" + encodeURIComponent(k.id),
       );

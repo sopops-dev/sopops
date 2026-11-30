@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { type JoinLinkCreated, allRows, call, sdk } from "@/lib/api";
 import { platformName, plural, when } from "@/lib/kinds";
 import { ALL_PLATFORMS, type PlatformPick, listNames, platformsOf, usePlatforms } from "@/lib/platforms";
-import { FLOWS, type Flow, STEP_TITLE, type StepKey, nextStep, prevStep, setupHref, setupProgress, stepNumber } from "@/lib/setup";
+import { FLOWS, type Flow, STEP_TITLE, type StepKey, checklist, nextStep, prevStep, setupHref, setupProgress, stepNumber } from "@/lib/setup";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
@@ -97,7 +97,11 @@ export function StepShell({
           <span className="flex-1" />
           {exit}
         </div>
-        {"flow" in position ? <StepProgress flow={position.flow} step={position.step} total={position.total} /> : <NumberedProgress n={position.position} total={position.total} />}
+        {"flow" in position ? (
+          position.flow !== "review" && <StepProgress flow={position.flow} step={position.step} total={position.total} />
+        ) : (
+          <NumberedProgress n={position.position} total={position.total} />
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -285,8 +289,14 @@ function useSteps(flow: Flow, step: StepKey) {
     await qc.invalidateQueries({ queryKey: ["auth"] });
     void go(wsHref(ws));
   };
-  const next = nextStep(flow, step);
-  const prev = prevStep(flow, step);
+  // Steps already answered aren't asked again: the platforms once someone has picked (the first call review picks one),
+  // and after the review, the AI models when they're already set up.
+  const plats = usePlatforms();
+  const ai = useAISettings().data;
+  const skip = (s: StepKey) =>
+    s !== step && ((s === "platforms" && flow !== "join" && !!plats.selected?.length) || (s === "models" && flow === "review" && !!ai?.ready));
+  const next = nextStep(flow, step, skip);
+  const prev = prevStep(flow, step, skip);
   return {
     ws,
     go,
@@ -475,7 +485,13 @@ function BlocksStep({ flow }: { flow: Flow }) {
       }
       back={s.back}
       exit={s.exit}
-      primary={{ label: "Continue", run: s.next }}
+      primary={{
+        label: "Continue",
+        run: () => {
+          checklist.seeBlocks(s.ws);
+          s.next();
+        },
+      }}
     >
       <BlocksExample />
     </StepShell>
@@ -594,7 +610,8 @@ export function SetupBar({ ws }: { ws: string }) {
   return (
     <div className="bg-brand-soft mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-2 text-sm">
       <span className="font-medium">
-        Setup, step {stepNumber(at.flow, at.step)} of {FLOWS[at.flow].length}: {STEP_TITLE[at.step]}
+        {/* After the call review the home checklist ("1 of 7 done") is the one count; this flow names its step only. */}
+        {at.flow === "review" ? "Setup" : `Setup, step ${stepNumber(at.flow, at.step)} of ${FLOWS[at.flow].length}`}: {STEP_TITLE[at.step]}
       </span>
       <span className="flex-1" />
       <Button size="sm" variant="outline" className="h-7" onClick={() => void go(setupHref(ws, at.step, at.flow))}>

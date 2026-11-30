@@ -16,11 +16,11 @@ import claudeLogo from "@/assets/claude-color.svg";
 import codexLogo from "@/assets/codex.svg";
 import { apiOrigin } from "@/lib/paths";
 import { useWs, wsHref } from "@/lib/workspace";
-import { setupProgress } from "@/lib/setup";
+import { setupHref } from "@/lib/setup";
 import { usePlatforms, type PlatformPick } from "@/lib/platforms";
 import { useSavePlatforms } from "../setup";
 
-const REVIEW_PLATFORM: Record<string, PlatformPick> = {
+export const REVIEW_PLATFORM: Record<string, PlatformPick> = {
   "LiveKit Cloud": "livekit",
   "Self-hosted LiveKit": "livekit",
   ElevenLabs: "elevenlabs",
@@ -492,14 +492,13 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
   const isFirstReview =
     localStorage.getItem(milestoneKey) ===
     JSON.stringify([id, s.agent?.id, first?.id ?? "sample"]);
-  // Home's "Finish setting up" checklist takes it from here. The platform picked for the review becomes the team's,
-  // so its "Connect calls" item names it.
+  // The setup wizard takes it from here, with the same steps as home's checklist. The platform was saved when the
+  // review started (in case an older session didn't, save it now), so the wizard doesn't ask for it.
   const addMore = async () => {
     const pick = REVIEW_PLATFORM[s.platform];
     if (pick && !plats.selected?.includes(pick))
       await savePlatforms([...(plats.selected ?? []), pick]).catch(() => {});
-    setupProgress.clear(ws);
-    finish(wsHref(ws));
+    finish(setupHref(ws, "blocks", "review"));
   };
   const finish = (destination: string) => {
     if (!s.supports_finish || s.stage === "finished")

@@ -4,12 +4,15 @@
 import { prefs } from "./prefs";
 
 export type StepKey = "name" | "account" | "team" | "people" | "models" | "platforms" | "blocks" | "agents" | "publish" | "connect";
-export type Flow = "first" | "solo" | "join";
+export type Flow = "first" | "solo" | "join" | "review";
 
 export const FLOWS: Record<Flow, StepKey[]> = {
   first: ["account", "name", "team", "people", "models", "platforms", "blocks", "agents", "publish", "connect"],
   solo: ["models", "platforms", "blocks", "agents", "publish", "connect"],
   join: ["name", "account", "platforms"],
+  // After the first call review: the account and team exist and the platform was picked there. The same steps as the
+  // home checklist, in its order.
+  review: ["blocks", "models", "agents", "publish", "connect"],
 };
 
 /** Each step's question, as its screen's title. */
@@ -27,8 +30,11 @@ export const STEP_TITLE: Record<StepKey, string> = {
 };
 
 export const stepNumber = (flow: Flow, step: StepKey) => FLOWS[flow].indexOf(step) + 1;
-export const nextStep = (flow: Flow, step: StepKey): StepKey | null => FLOWS[flow][FLOWS[flow].indexOf(step) + 1] ?? null;
-export const prevStep = (flow: Flow, step: StepKey): StepKey | null => FLOWS[flow][FLOWS[flow].indexOf(step) - 1] ?? null;
+/** The next (or previous) step, passing over any `skip` says is already answered. */
+export const nextStep = (flow: Flow, step: StepKey, skip: (s: StepKey) => boolean = () => false): StepKey | null =>
+  FLOWS[flow].slice(FLOWS[flow].indexOf(step) + 1).find((s) => !skip(s)) ?? null;
+export const prevStep = (flow: Flow, step: StepKey, skip: (s: StepKey) => boolean = () => false): StepKey | null =>
+  FLOWS[flow].slice(0, FLOWS[flow].indexOf(step)).reverse().find((s) => !skip(s)) ?? null;
 
 export const setupHref = (ws: string, step: StepKey, flow: Flow) => `/w/${encodeURIComponent(ws)}/setup?step=${step}&flow=${flow}`;
 
@@ -52,6 +58,9 @@ export const setupProgress = {
 export const checklist = {
   hidden: (ws: string) => prefs.get(`checklist.${ws}`) === "hidden",
   hide: (ws: string) => prefs.set(`checklist.${ws}`, "hidden"),
+  /** "How blocks work", ticked when someone clicks "Makes sense!" in its explainer. */
+  blocksSeen: (ws: string) => prefs.get(`checklist-blocks.${ws}`) === "seen",
+  seeBlocks: (ws: string) => prefs.set(`checklist-blocks.${ws}`, "seen"),
   /** The rail's "Finish setting up" card, closed on its own; the card on the team's home still shows. */
   railClosed: (ws: string) => prefs.get(`checklist-rail.${ws}`) === "closed",
   closeRail: (ws: string) => prefs.set(`checklist-rail.${ws}`, "closed"),
