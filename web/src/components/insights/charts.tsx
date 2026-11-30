@@ -40,6 +40,7 @@ export function TrendCharts({ trend, bucketHref }: { trend: Trend; bucketHref: (
         <Legend
           items={[
             ...OUTCOMES.map((o) => ({ label: o.label, color: o.color, tip: o.tip })),
+            { label: "Average grade", color: "var(--k-procedure)", line: true, tip: "Average final score of graded calls." },
             { label: "Pass rate", color: "var(--primary)", line: true, tip: `Followed checks out of measurable checks for each ${unit}.` },
             { label: "Release", color: "var(--k-procedure)", line: true, tip: `A dashed line marks the ${unit} a new release ran its first session.` },
           ]}
@@ -82,11 +83,12 @@ export function TrendCharts({ trend, bucketHref }: { trend: Trend; bucketHref: (
           <LineChart data={rows} syncId={sync} margin={{ top: 6, right: 8, bottom: 0, left: 0 }} onClick={(s) => open(s?.activeLabel)} className="cursor-pointer">
             <CartesianGrid vertical={false} stroke="var(--grid)" />
             <XAxis dataKey="x" {...AXIS} interval="preserveStartEnd" minTickGap={24} />
-            <YAxis {...AXIS} domain={[0, 100]} ticks={[0, 50, 100]} unit="%" width={44} />
-            <Tooltip content={(p) => <ChartTip {...p} format={(v, e) => `${fmtPct(v as number | null)} of ${(e.payload as { n: number }).n} checks`} />} />
+            <YAxis {...AXIS} domain={[0, 100]} ticks={[0, 50, 100]} width={44} />
+            <Tooltip content={(p) => <ChartTip {...p} format={(v, e) => e.dataKey === "average_grade" ? `${Number(v).toFixed(1)} from ${(e.payload as { graded_calls: number }).graded_calls} graded calls` : `${fmtPct(v as number | null)} of ${(e.payload as { n: number }).n} checks`} />} />
             {marks.map((m) => (
               <ReferenceLine key={m.release} x={m.x} stroke="var(--k-procedure)" strokeDasharray="4 3" />
             ))}
+            <Line type="linear" dataKey="average_grade" name="Average grade" stroke="var(--k-procedure)" isAnimationActive={false} />
             <Line type="monotone" dataKey="pass_rate" name="Pass rate" stroke="var(--primary)" strokeWidth={2} dot={{ r: 3, strokeWidth: 2, fill: "var(--card)" }} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>

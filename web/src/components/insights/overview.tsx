@@ -11,18 +11,19 @@ import { useWs } from "@/lib/workspace";
 import { RuleText } from "../bits";
 import { HrefLink, useGo } from "../href-link";
 import { Button } from "../ui/button";
+import { GradeMetrics } from "../grades";
 import { ProblemsChart, TrendCharts } from "./charts";
 import { SpendCard } from "./spend";
 import { DeltaMark, HeaderHint, Hint, Kpi, KpiGrid, OutcomeBar, OutcomeLegend, RateN, Spark, TipBody, WidgetCard } from "./kit";
 import { AsOf, InsightsShell, Pick } from "./scope";
 
-export const scopeOf = (f: { start: string; end: string; agent?: string | null; releases?: number[]; channel?: string | null; tags?: string[] }): Scope => ({
+export const scopeOf = (f: { start: string; end: string; agent?: string | null; releases?: number[]; channel?: string | null; test?: string | null; tags?: string[] }): Scope => ({
   start: f.start,
   end: f.end,
   agent: f.agent,
   releases: f.releases,
   channel: f.channel,
-  tags: f.tags,
+  tags: f.tags, test: f.test,
 });
 
 /** Insights queries refetch every minute, so a preset window keeps ending at "now" in a tab left open. */
@@ -395,6 +396,7 @@ export function OverviewView({ filters, onFilters }: { filters: InsightFilters; 
           <WidgetCard title="Results" {...shared} />
         ) : (
           <>
+            {d?.tiles.current.grading && <GradeMetrics data={d.tiles.current.grading} previous={d.tiles.prior.grading} scope={scope} procedure={filters.procedure} title="Workspace grade" />}
             <TilesRow tiles={d?.tiles} scope={scope} loading={res.isPending} />
             {d && scope && <Callouts callouts={d.callouts} scope={scope} />}
             {d && scope ? (

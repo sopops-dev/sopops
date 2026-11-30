@@ -232,6 +232,10 @@ export async function refresh(qc: QueryClient, ws: string) {
 
 /** The Sessions page's filters, as kept in the URL. `since`/`until` are local date-times (datetime-local inputs). */
 export type SessionFilters = {
+  grade?: "capped" | "ungraded" | "pending";
+  releases?: number[];
+  test?: string;
+  through?: string;
   agent?: string;
   channel?: "voice" | "text";
   status?: SessionSummary["status"];
@@ -255,13 +259,14 @@ export type SessionFilters = {
 };
 
 export function sessionQuery(f: SessionFilters) {
-  const iso = (local?: string) => (local ? new Date(local).toISOString() : undefined);
+  const iso = (local?: string) => local && /(?:Z|[+-]\d{2}:\d{2})$/.test(local) ? local : local ? new Date(local).toISOString() : undefined;
   return {
     agent: f.agent,
     channel: f.channel,
     status: f.status,
     result: f.result,
     since: iso(f.since),
+    grade: f.grade, releases: f.releases, test: f.test, through: f.through,
     until: iso(f.until),
     release: f.release,
     procedure: f.procedure,

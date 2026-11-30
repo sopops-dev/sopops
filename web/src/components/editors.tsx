@@ -1,5 +1,7 @@
 // The forms: agent builder, shared instruction, procedure, group and settings.
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { GradeMetrics } from "./grades";
 import { PlatformLabel } from "./brand-icon";
 import { type AgentConfig, type GroupConfig, type InstructionConfig, type IssueOut, type PreviewResponse, type ProcedureConfig, call, localIssue, sdk } from "@/lib/api";
 import { textCount } from "@/lib/diff";
@@ -7,6 +9,7 @@ import { DELIVERY, KIND, type Kind, PLATFORMS, slug } from "@/lib/kinds";
 import { usePlatforms } from "@/lib/platforms";
 import { useUnsavedRegistration } from "@/lib/unsaved";
 import { type Step, cleanStep } from "@/lib/model";
+import { insightsHref } from "@/lib/insights";
 import { prefs } from "@/lib/prefs";
 import { takeRestore } from "@/lib/restore";
 import { useWs } from "@/lib/workspace";
@@ -14,7 +17,7 @@ import { Banner, Counts, IssueList, PLACEHOLDER, Segmented, Tag, VarLegend, VarT
 import { DiffView } from "./diff-view";
 import { ActionBar, AgentVars, type Dirty, Field, StepOrder, StepRows, VarRows, useDirty, useItemSave } from "./form";
 import { AgentTags } from "./tags";
-import { useGo } from "./href-link";
+import { HrefLink, useGo } from "./href-link";
 import { ItemHeader, Missing, NewHeader, Page, UsedBy } from "./item-shell";
 import { BlockStack } from "./block-stack";
 import { SectionHead } from "./settings";
@@ -77,6 +80,8 @@ function AgentForm({ id, item }: { id: string; item?: AgentConfig }) {
   const { ws, cfg, model } = useWs();
   const plats = usePlatforms();
   const isNew = !item;
+  const grades = useQuery({ queryKey: ["ws", ws, "insights", "grading", id, "30d"], enabled: !isNew,
+    queryFn: () => call(sdk.insightsGrading({ path: { workspace: ws }, query: { agent: id, window: "30d" } })) });
   const blank: AgentModel = { id: "", platform: plats.first, platform_id: "", context: "", blocks: [], variables: {} };
   const { m, set, dirty, notice } = useFields<AgentModel>("agent", id, item ? { id: item.id, platform: item.platform, platform_id: item.platform_id, context: item.context, blocks: item.blocks, variables: item.variables } : blank);
   const { errors, banner, onSave, remove } = useOnSave("agent", id, isNew, dirty);
@@ -106,6 +111,7 @@ function AgentForm({ id, item }: { id: string; item?: AgentConfig }) {
     <Page wide>
       {notice}
       {isNew ? <NewHeader kind="agent" /> : <ItemHeader kind="agent" id={id} title={id} tab="" />}
+      {grades.data && <GradeMetrics title="Average call grade · last 30 days" data={grades.data} />}
       {banner}
       <div className="grid grid-cols-1 items-start gap-7 xl:grid-cols-2">
         <div className="grid min-w-0 gap-6">
@@ -276,6 +282,7 @@ export function ProcedureEditor({ id }: { id: string }) {
 }
 
 function ProcedureForm({ id, item }: { id: string; item?: ProcedureConfig }) {
+  const { ws } = useWs();
   const isNew = !item;
   const blank: ProcModel = { id: "", name: "", goal: "", when: "", guidance: "", order_matters: false, steps: [{ text: "", tool: null, required: false }], never: [], warning_signs: [], delivery: "prompt" };
   const { m, set, dirty, notice } = useFields<ProcModel>("procedure", id, item ? { id: item.id, name: item.name, goal: item.goal, when: item.when, guidance: item.guidance, order_matters: item.order_matters ?? false, steps: item.steps, never: item.never, warning_signs: item.warning_signs, delivery: item.delivery } : blank);
@@ -291,6 +298,7 @@ function ProcedureForm({ id, item }: { id: string; item?: ProcedureConfig }) {
         <>
           <ItemHeader kind="procedure" id={id} title={item.name} tab="" />
           <UsedBy kind="procedure" uses={item.used_by} />
+          <HrefLink href={insightsHref(ws, ["results", "procedures", id], {})}>View procedure grades and recurring misses</HrefLink>
         </>
       )}
       {banner}
