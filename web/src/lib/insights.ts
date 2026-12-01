@@ -111,7 +111,7 @@ export function insightsHref(ws: string, path: (string | number)[], f: InsightFi
   return wsHref(ws, ...path) + defaultStringifySearch(all);
 }
 
-export const KIND_LABEL = { step: "Step", never: "Never rule", warning: "Warning sign" } as const;
+export const KIND_LABEL = { step: "Step", never: "Forbidden rule", warning: "Warning sign" } as const;
 export const ruleName = (kind: string | null | undefined, index: number | null | undefined) =>
   kind ? `${KIND_LABEL[kind as keyof typeof KIND_LABEL] ?? kind} ${index ?? ""}`.trim() : "Rule";
 
@@ -138,8 +138,8 @@ export const OUTCOMES = [
     key: "followed",
     label: "Followed",
     color: "var(--o-followed)",
-    meaning: "every applicable step completed, including any required sequence, and no never rule broken",
-    tip: "The agent did every applicable step, respected any required sequence, and broke no never rule. Only followed checks count as a pass.",
+    meaning: "every applicable step completed, including any required sequence, and no forbidden rule broken",
+    tip: "The agent did every applicable step, respected any required sequence, and broke no forbidden rule. Only followed checks count as a pass.",
   },
   {
     key: "partial",
@@ -152,8 +152,8 @@ export const OUTCOMES = [
     key: "deviated",
     label: "Deviated",
     color: "var(--o-deviated)",
-    meaning: "a step skipped or a never rule broken",
-    tip: "The agent skipped a step or broke a never rule. These are the sessions to read first.",
+    meaning: "a step skipped or a forbidden rule broken",
+    tip: "The agent skipped a step or broke a forbidden rule. These are the sessions to read first.",
   },
 ] as const;
 
