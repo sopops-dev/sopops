@@ -18094,6 +18094,73 @@
             "type": "boolean",
             "title": "Thin"
           },
+          "goal_n": {
+            "type": "integer",
+            "title": "Goal N",
+            "description": "Measurable checks judged on the goal.",
+            "default": 0
+          },
+          "goal_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Rate"
+          },
+          "prior_goal_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Goal Rate"
+          },
+          "need_attention": {
+            "type": "integer",
+            "title": "Need Attention",
+            "description": "Sessions whose worst check deviated.",
+            "default": 0
+          },
+          "need_attention_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need Attention Pct"
+          },
+          "prior_sessions": {
+            "type": "integer",
+            "title": "Prior Sessions",
+            "default": 0
+          },
+          "prior_need_attention_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Need Attention Pct"
+          },
+          "never_sessions": {
+            "type": "integer",
+            "title": "Never Sessions",
+            "description": "Sessions that broke at least one never (forbidden) rule.",
+            "default": 0
+          },
           "top_gap": {
             "anyOf": [
               {
@@ -18131,6 +18198,14 @@
           "prior_measurable",
           "delta_points",
           "thin",
+          "goal_n",
+          "goal_rate",
+          "prior_goal_rate",
+          "need_attention",
+          "need_attention_pct",
+          "prior_sessions",
+          "prior_need_attention_pct",
+          "never_sessions",
           "top_gap",
           "median_duration_s"
         ],
@@ -19151,6 +19226,88 @@
             "type": "string",
             "title": "Body"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline",
+            "description": "The title without the procedure's name, for a table with a procedure column."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "One line under the headline (the rule's text, for a hot rule)."
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now",
+            "description": "The count behind it in this window."
+          },
+          "now_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now Of"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "The same count in the window before (or on the release before), if it compares."
+          },
+          "before_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Of"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "What `now` and `before` count: sessions, times, runs with the sign."
+          },
           "drill": {
             "$ref": "#/components/schemas/CalloutDrill"
           }
@@ -19165,6 +19322,13 @@
           "rule_id",
           "title",
           "body",
+          "headline",
+          "detail",
+          "now",
+          "now_of",
+          "before",
+          "before_of",
+          "unit",
           "drill"
         ],
         "title": "Callout"
@@ -32116,6 +32280,76 @@
             "type": "integer",
             "title": "Never Violations"
           },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Sessions this procedure was checked on (with a result).",
+            "default": 0
+          },
+          "prior_sessions": {
+            "type": "integer",
+            "title": "Prior Sessions",
+            "description": "The same, in the prior window.",
+            "default": 0
+          },
+          "goal_n": {
+            "type": "integer",
+            "title": "Goal N",
+            "description": "Measurable checks judged on the goal.",
+            "default": 0
+          },
+          "goal_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Rate",
+            "description": "Goal reached, out of goal_n."
+          },
+          "prior_goal_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Goal Rate"
+          },
+          "need_attention_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need Attention Pct",
+            "description": "Sessions where this procedure deviated, out of sessions."
+          },
+          "prior_need_attention_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Need Attention Pct"
+          },
+          "never_sessions": {
+            "type": "integer",
+            "title": "Never Sessions",
+            "description": "Sessions that broke at least one of this procedure's never (forbidden) rules.",
+            "default": 0
+          },
           "open_patterns": {
             "type": "integer",
             "title": "Open Patterns",
@@ -32162,6 +32396,14 @@
           "delta_points",
           "top_failing_rules",
           "never_violations",
+          "sessions",
+          "prior_sessions",
+          "goal_n",
+          "goal_rate",
+          "prior_goal_rate",
+          "need_attention_pct",
+          "prior_need_attention_pct",
+          "never_sessions",
           "open_patterns",
           "suppressed",
           "rules",

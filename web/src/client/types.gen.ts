@@ -656,6 +656,44 @@ export type AgentRow = {
      */
     thin: boolean;
     /**
+     * Goal N
+     *
+     * Measurable checks judged on the goal.
+     */
+    goal_n: number;
+    /**
+     * Goal Rate
+     */
+    goal_rate: number | null;
+    /**
+     * Prior Goal Rate
+     */
+    prior_goal_rate: number | null;
+    /**
+     * Need Attention
+     *
+     * Sessions whose worst check deviated.
+     */
+    need_attention: number;
+    /**
+     * Need Attention Pct
+     */
+    need_attention_pct: number | null;
+    /**
+     * Prior Sessions
+     */
+    prior_sessions: number;
+    /**
+     * Prior Need Attention Pct
+     */
+    prior_need_attention_pct: number | null;
+    /**
+     * Never Sessions
+     *
+     * Sessions that broke at least one never (forbidden) rule.
+     */
+    never_sessions: number;
+    /**
      * The rule this agent fails most, among rules it ran at least agent_min_n times.
      */
     top_gap: AgentGap | null;
@@ -1298,6 +1336,44 @@ export type Callout = {
      * Body
      */
     body: string;
+    /**
+     * Headline
+     *
+     * The title without the procedure's name, for a table with a procedure column.
+     */
+    headline: string | null;
+    /**
+     * Detail
+     *
+     * One line under the headline (the rule's text, for a hot rule).
+     */
+    detail: string | null;
+    /**
+     * Now
+     *
+     * The count behind it in this window.
+     */
+    now: number | null;
+    /**
+     * Now Of
+     */
+    now_of: number | null;
+    /**
+     * Before
+     *
+     * The same count in the window before (or on the release before), if it compares.
+     */
+    before: number | null;
+    /**
+     * Before Of
+     */
+    before_of: number | null;
+    /**
+     * Unit
+     *
+     * What `now` and `before` count: sessions, times, runs with the sign.
+     */
+    unit: string | null;
     drill: CalloutDrill;
 };
 
@@ -8712,6 +8788,50 @@ export type ScoreboardRow = {
      * Never Violations
      */
     never_violations: number;
+    /**
+     * Sessions
+     *
+     * Sessions this procedure was checked on (with a result).
+     */
+    sessions: number;
+    /**
+     * Prior Sessions
+     *
+     * The same, in the prior window.
+     */
+    prior_sessions: number;
+    /**
+     * Goal N
+     *
+     * Measurable checks judged on the goal.
+     */
+    goal_n: number;
+    /**
+     * Goal Rate
+     *
+     * Goal reached, out of goal_n.
+     */
+    goal_rate: number | null;
+    /**
+     * Prior Goal Rate
+     */
+    prior_goal_rate: number | null;
+    /**
+     * Need Attention Pct
+     *
+     * Sessions where this procedure deviated, out of sessions.
+     */
+    need_attention_pct: number | null;
+    /**
+     * Prior Need Attention Pct
+     */
+    prior_need_attention_pct: number | null;
+    /**
+     * Never Sessions
+     *
+     * Sessions that broke at least one of this procedure's never (forbidden) rules.
+     */
+    never_sessions: number;
     /**
      * Open Patterns
      *
