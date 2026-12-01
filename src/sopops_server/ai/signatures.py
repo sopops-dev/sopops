@@ -604,7 +604,10 @@ class MatchNearbyCorrections(dspy.Signature):
     the same specific edit corrects both observed mistakes under compatible conditions. Two sources can
     describe the same typical case even if one is more explicit about exceptions, prerequisites or the
     rule's wording. Never combine opposite actions or triggers, such as skipping and requiring confirmation,
-    or two different faults in the same script. Base the decision on descriptions and rule context.
+    or two different faults in the same script. Match the actual action as well as its condition. Asking
+    permission to submit an order and reciting its contents to confirm their accuracy are different actions,
+    even when both are unnecessary on short orders. A source must describe the same unwanted action or
+    same missing action as the anchor. Base the decision on descriptions and rule context.
     Omit any source without a clear match. Return source keys mapped to a single allowed anchor key."""
 
     sources: dict[str, dict[str, str]] = dspy.InputField()
