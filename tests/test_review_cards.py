@@ -118,3 +118,22 @@ def test_verification_can_split_a_proposed_merge_and_unknown_keys_fail_closed():
 
     recovered = review_cards.propose(FakeModels(missing_pattern), {}, evidence)
     assert sorted(g.patterns for g in recovered) == [["confirm"], ["skip"]]
+
+
+def test_ambiguous_assignments_do_not_discard_other_verified_groups():
+    from sopops_server.ai.signatures import GroupCorrections, VerifyCorrections
+
+    def responder(role, signature, inputs):
+        if signature is GroupCorrections:
+            return {"groups": [
+                dict(patterns=keys, correction="Collect the name", conditions="When missing", existing_card=None)
+                for keys in (["p0", "p1"], ["p2", "p3"], ["p3"], ["unknown"])
+            ]}
+        assert signature is VerifyCorrections
+        assert set(inputs["candidates"]) == {"p1"}
+        return {"separate": []}
+
+    evidence = {str(i): dict(pattern=f"Pattern {i}", description="An observed behavior", procedure="orders", rule="")
+                for i in range(5)}
+    groups = review_cards.propose(FakeModels(responder), {}, evidence)
+    assert [g.patterns for g in groups] == [["0", "1"], ["2"], ["3"], ["4"]]
