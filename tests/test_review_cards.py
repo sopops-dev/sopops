@@ -149,3 +149,23 @@ def test_truncated_model_output_keeps_sources_separate():
     evidence = {key: dict(pattern=key, description=key, procedure="flow", rule="") for key in ("first", "second")}
     groups = review_cards.propose(FakeModels(truncated), {}, evidence)
     assert [g.patterns for g in groups] == [["first"], ["second"]]
+
+
+def test_nearby_card_requires_explicit_match_and_keeps_opposite_separate():
+    from sopops_server.ai.signatures import GroupCorrections, MatchNearbyCorrections
+
+    def pattern(name, description):
+        return dict(pattern=name, description=description, procedure="orders", rule=description)
+    anchor = pattern("Confirmed short orders with a full read-back", "Place simple orders without confirming them.")
+    new = pattern("Confirmed short simple orders instead of placing them", "Place simple orders without confirmation.")
+    opposite = pattern("Skipped confirmation on a changed order", "Confirm a changed order before placing it.")
+    def respond(role, sig, inputs):
+        if sig is GroupCorrections:
+            return {"groups": [dict(patterns=[p], correction="Review order", conditions="Before submission")
+                               for p in inputs["patterns"]]}
+        assert sig is MatchNearbyCorrections and inputs["choices"]["p0"] == ["c0"]
+        return {"matches": {"p0": "c0", "p1": "unknown"}}
+
+    cards = {"simple": dict(correction="Skip the read-back", conditions="Simple orders", anchor=anchor)}
+    groups = review_cards.propose(FakeModels(respond), cards, {"short": new, "changed": opposite})
+    assert {g.patterns[0]: g.existing_card for g in groups} == {"short": "simple", "changed": None}

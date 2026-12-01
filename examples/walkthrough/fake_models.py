@@ -32,7 +32,7 @@ from sopops_server.ai.fakes import FakeModels, FakeSystemOne, default_reply
 from sopops_server.ai.signatures import (
     CheckRules,
     ClusterFindings,
-    GroupThemes, GroupCorrections, VerifyCorrections,
+    GroupThemes, GroupCorrections, MatchNearbyCorrections, VerifyCorrections,
     NameRulePattern,
     NameVariables,
     SegmentPrompt,
@@ -315,7 +315,7 @@ class WalkthroughModels(FakeModels):
             return check_rules(inputs)
         if signature is ClusterFindings:
             return cluster(inputs)
-        if signature in (GroupCorrections, VerifyCorrections):
+        if signature in (GroupCorrections, MatchNearbyCorrections, VerifyCorrections):
             return default_reply(signature, inputs)
         if signature is GroupThemes:
             return themes(inputs)

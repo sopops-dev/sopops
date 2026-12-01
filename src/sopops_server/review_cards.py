@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
+import re
 import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -15,7 +17,7 @@ from sqlmodel import Session, func, select
 from . import lineage
 from .ai import spend
 from .ai.lm import AIError
-from .ai.signatures import CorrectionGroup, GroupCorrections, VerifyCorrections, VERSIONS
+from .ai.signatures import CorrectionGroup, GroupCorrections, MatchNearbyCorrections, VerifyCorrections, VERSIONS
 from .auth import actor
 from .errors import Conflict, NotFound
 from .orm import CardFix, CardMember, Finding, Pattern, ProcedureCheck, ReviewCard, SessionRecord, Suggestion, Workspace
@@ -64,6 +66,46 @@ def _inputs(db, ws, rule, keys=None):
         if members.get(p.id) != fingerprint:
             pending[p.id] = (fingerprint, evidence)
     return pending
+
+
+def nearby_matches(ai, cards, sources, excluded):
+    """Shortlist anchors by weighted word overlap. Only an explicit semantic match can reuse a card."""
+    if not cards or not sources:
+        return {}
+
+    def words(source):
+        title = source["pattern"]
+        return Counter(re.findall(r"[^\W_]+", f"{title} {title} {source['description']}".casefold()))
+
+    docs = {cid: words(c["anchor"]) for cid, c in cards.items()}
+    frequency = Counter(term for doc in docs.values() for term in doc)
+    def weighted(doc):
+        weights = {t: n * (1 + math.log((len(docs) + 1) / (frequency[t] + 1))) for t, n in doc.items()}
+        norm = math.sqrt(sum(w * w for w in weights.values())) or 1
+        return {t: w / norm for t, w in weights.items()}
+
+    vectors = {cid: weighted(doc) for cid, doc in docs.items()}
+    candidates, anchors, choices = {}, {}, {}
+    card_ids = {f"c{i}": cid for i, cid in enumerate(cards)}
+    source_ids = {f"p{i}": sid for i, sid in enumerate(sources)}
+    for key, sid in source_ids.items():
+        vec = weighted(words(sources[sid]))
+        scores = [(sum(w * vectors[cid].get(t, 0) for t, w in vec.items()), alias)
+                  for alias, cid in card_ids.items() if cid != excluded.get(sid)]
+        nearest = [alias for score, alias in sorted(scores, reverse=True)[:3] if score >= 0.17]
+        if nearest:
+            choices[key] = nearest
+            candidates[key] = sources[sid]
+            anchors.update({a: cards[card_ids[a]]["anchor"] for a in nearest})
+    if not choices:
+        return {}
+    try:
+        matches = ai.predict("reasoning", MatchNearbyCorrections, sources=candidates, anchors=anchors, choices=choices).matches
+    except AIError as exc:
+        if not isinstance(exc.__cause__, AdapterParseError):
+            raise
+        return {}
+    return {source_ids[k]: card_ids[a] for k, a in matches.items() if a in choices.get(k, [])}
 
 
 def propose(ai, cards, evidence):
@@ -119,6 +161,16 @@ def propose(ai, cards, evidence):
         p = patterns[k]
         accepted.append(CorrectionGroup(patterns=[pattern_ids[k]], existing_card=None,
                                         correction=p["pattern"], conditions=p["description"] or p["rule"] or p["pattern"]))
+    # Give orphaned singletons a focused comparison before creating a persistent card.
+    invalid = {pattern_ids[k] for k in unassigned}
+    singletons = {g.patterns[0]: evidence[g.patterns[0]] for g in accepted
+                  if g.existing_card is None and len(g.patterns) == 1 and g.patterns[0] not in invalid}
+    rejected = {pattern_ids[k]: card_ids[g.existing_card] for g in groups if g.existing_card
+                for k in g.patterns if k in separate}
+    nearby = nearby_matches(ai, cards, singletons, rejected)
+    for g in accepted:
+        if g.patterns[0] in nearby:
+            g.existing_card = nearby[g.patterns[0]]
     return accepted
 
 

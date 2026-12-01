@@ -597,3 +597,17 @@ class VerifyCorrections(dspy.Signature):
     anchors: dict[str, dict[str, str]] = dspy.InputField()
     candidates: dict[str, dict[str, str]] = dspy.InputField(desc="Source evidence plus anchor key for each proposed merge.")
     separate: list[str] = dspy.OutputField()
+
+
+class MatchNearbyCorrections(dspy.Signature):
+    """For each proposed new pattern, check the listed nearby source patterns. Choose an anchor only when
+    the same specific edit corrects both observed mistakes under compatible conditions. Two sources can
+    describe the same typical case even if one is more explicit about exceptions, prerequisites or the
+    rule's wording. Never combine opposite actions or triggers, such as skipping and requiring confirmation,
+    or two different faults in the same script. Base the decision on descriptions and rule context.
+    Omit any source without a clear match. Return source keys mapped to a single allowed anchor key."""
+
+    sources: dict[str, dict[str, str]] = dspy.InputField()
+    anchors: dict[str, dict[str, str]] = dspy.InputField()
+    choices: dict[str, list[str]] = dspy.InputField()
+    matches: dict[str, str] = dspy.OutputField()

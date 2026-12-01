@@ -26,7 +26,7 @@ from pydantic import BaseModel, TypeAdapter
 from . import spend, tracing
 from .lm import DECIDE, NotConfigured, Usage, as_predict
 from .programs import rule_phrase
-from .signatures import GroupCorrections, VerifyCorrections, NameRulePattern, SplitRule
+from .signatures import GroupCorrections, MatchNearbyCorrections, VerifyCorrections, NameRulePattern, SplitRule
 
 Responder = Callable[[str, type[dspy.Signature], dict[str, Any]], BaseModel | Mapping[str, Any]]
 DecisionResponder = Callable[[dict[str, Any], dict[str, dict[str, Any]]], Mapping[str, Any]]
@@ -57,7 +57,7 @@ def group_corrections(inputs: Mapping[str, Any]) -> dict[str, Any]:
     return {"groups": list(groups.values())}
 
 
-DEFAULT_REPLIES: dict[type[dspy.Signature], Callable[[Mapping[str, Any]], dict[str, Any]]] = {SplitRule: split_rule, NameRulePattern: name_rule_pattern, GroupCorrections: group_corrections, VerifyCorrections: lambda inputs: {"separate": []}}
+DEFAULT_REPLIES: dict[type[dspy.Signature], Callable[[Mapping[str, Any]], dict[str, Any]]] = {SplitRule: split_rule, NameRulePattern: name_rule_pattern, GroupCorrections: group_corrections, VerifyCorrections: lambda inputs: {"separate": []}, MatchNearbyCorrections: lambda inputs: {"matches": {}}}
 
 
 def default_reply(signature: type[dspy.Signature], inputs: Mapping[str, Any]) -> dict[str, Any] | None:
