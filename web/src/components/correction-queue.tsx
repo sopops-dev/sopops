@@ -59,7 +59,7 @@ function Card({ card, ws }: { card: CorrectionCard; ws: string }) {
 export function CorrectionQueueView() {
   const { ws } = useWs();
   const qc = useQueryClient();
-  const res = useQuery(cardQuery(ws));
+  const res = useQuery({ ...cardQuery(ws), refetchInterval: q => q.state.data?.pending ? 15_000 : false });
   const [tab, setTab] = useState<Tab>("Needs review");
   const [search, setSearch] = useState("");
   const group = useMutation({
@@ -80,6 +80,7 @@ export function CorrectionQueueView() {
     {tab === "Quiet" && <Sub>At least ten measurable calls in each affected flow since the last occurrence.</Sub>}
     {Boolean(res.data?.pending) && <div className="mb-3 flex items-center gap-2 text-sm">{plural(res.data!.pending, "source pattern", "source patterns")} awaiting grouping.
       <Button variant="outline" size="sm" disabled={group.isPending} onClick={() => group.mutate()}>{group.isPending ? "Grouping…" : "Group now"}</Button></div>}
+    {group.isSuccess && Boolean(res.data?.pending) && <Sub>Grouping requested. New corrections appear here as each batch finishes.</Sub>}
     {group.error && <ErrorBanner error={group.error}/>}
     {res.isPending && <p>Loading corrections…</p>}
     {res.error && <ErrorBanner error={res.error}/>}

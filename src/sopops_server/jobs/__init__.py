@@ -20,7 +20,7 @@ from ..capture import LiveConversationRef, LiveRoomRef
 from ..capture.elevenlabs import watch_conversation
 from ..capture.livekit import watch_room
 from ..pipeline.process import process_session, session_event
-from ..pipeline.types import CalibrateRef, SessionRef, SuggestRef
+from ..pipeline.types import CalibrateRef, GroupCardsRef, SessionRef, SuggestRef
 
 if TYPE_CHECKING:
     from fastapi import BackgroundTasks
@@ -81,6 +81,16 @@ class Jobs:
 
     def suggest_inline(self, ref: SuggestRef) -> None:
         self.store.suggestions.generate(ref.workspace_id, ref.suggestion_id, self.ai)  # failures are stored on the suggestion
+
+    def group_cards(self, ws: str, background: BackgroundTasks) -> None:
+        if self.use_hatchet:
+            from .hatchet import group_cards_wf
+
+            group_cards_wf.run(GroupCardsRef(workspace_id=ws), wait_for_result=False)
+        else:
+            from .. import review_cards
+
+            background.add_task(review_cards.try_reconcile, self.store.engine, ws, self.ai or self.store.ai_keys.ai(ws))
 
     def calibrate(self, ref: CalibrateRef) -> dict:
         """Fit the workspace's check thresholds to its labels (`Calibrate.run`) and wait for the report: on Hatchet when

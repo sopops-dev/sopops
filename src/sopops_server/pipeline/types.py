@@ -56,6 +56,10 @@ class CheckResult(BaseModel):
     stored: bool
 
 
+class GroupCardsRef(BaseModel):
+    workspace_id: str
+
+
 class ReclusterRef(BaseModel):
     workspace_id: str
     procedure_id: str

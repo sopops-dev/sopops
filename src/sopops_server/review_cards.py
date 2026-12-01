@@ -5,7 +5,7 @@ import hashlib
 import json
 import logging
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 from sqlalchemy import case, update
@@ -73,14 +73,13 @@ def propose(ai, cards, evidence):
                      "anchor": cards[cid]["anchor"]["description"] or cards[cid]["anchor"]["pattern"]}
                for key, cid in card_ids.items()}
     groups = ai.predict("reasoning", GroupCorrections, cards=options, patterns=patterns).groups
-    if sorted(k for g in groups for k in g.patterns) != sorted(patterns):
-        raise ValueError("Grouping response must assign every pattern exactly once")
+    counts = Counter(k for g in groups for k in g.patterns)
+    # Keep only unambiguous proposals. A malformed or omitted assignment becomes a separate card.
+    groups = [g for g in groups if g.patterns and all(k in patterns and counts[k] == 1 for k in g.patterns)
+              and (g.existing_card in card_ids or (g.existing_card is None and g.correction.strip() and g.conditions.strip()))]
+    unassigned = set(patterns) - {k for g in groups for k in g.patterns}
     anchors, matches = {}, {}
     for i, g in enumerate(groups):
-        if not g.patterns or (g.existing_card is not None and g.existing_card not in card_ids):
-            raise ValueError("Grouping response contains an invalid correction")
-        if not g.existing_card and not (g.correction.strip() and g.conditions.strip()):
-            raise ValueError("A new correction needs a title and conditions")
         key = f"a{i}"
         if g.existing_card:
             anchors[key] = cards[card_ids[g.existing_card]]["anchor"]
@@ -91,7 +90,7 @@ def propose(ai, cards, evidence):
         matches.update({pid: {**patterns[pid], "anchor": key} for pid in candidates})
     separate = set(ai.predict("reasoning", VerifyCorrections, anchors=anchors, candidates=matches).separate) if matches else set()
     if not separate.issubset(matches):
-        raise ValueError("Correction verification returned an unknown pattern")
+        separate = set(matches)  # An invalid verification cannot authorize any merge.
     accepted = []
     for g in groups:
         kept = [pattern_ids[k] for k in g.patterns if k not in separate]
@@ -104,7 +103,7 @@ def propose(ai, cards, evidence):
             title, conditions = anchor["pattern"], anchor["description"] or anchor["rule"] or anchor["pattern"]
         accepted.append(CorrectionGroup(patterns=kept, existing_card=card_ids.get(g.existing_card),
                                         correction=title, conditions=conditions))
-    for k in sorted(separate):
+    for k in sorted(separate | unassigned):
         p = patterns[k]
         accepted.append(CorrectionGroup(patterns=[pattern_ids[k]], existing_card=None,
                                         correction=p["pattern"], conditions=p["description"] or p["rule"] or p["pattern"]))

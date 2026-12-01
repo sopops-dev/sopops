@@ -51,8 +51,9 @@ def test_grouped_queue_lifecycle(client):
             finding(db, opposite, sid)
     ai = FakeModels()
     assert client.get(url).json()["pending"] == 3
-    review_cards.reconcile(store.engine, ws, ai)
-    review_cards.reconcile(store.engine, ws, ai)
+    client.app.state.jobs.ai = ai
+    assert client.post(url + "/group").status_code == 202
+    assert client.post(url + "/group").status_code == 202
     assert len(ai.calls) == 2
     def items():
         r = client.get(url)
@@ -94,7 +95,6 @@ def test_grouped_queue_lifecycle(client):
 
 
 def test_verification_can_split_a_proposed_merge_and_unknown_keys_fail_closed():
-    import pytest
     from sopops_server.ai.signatures import GroupCorrections, VerifyCorrections
 
     evidence = {
@@ -116,5 +116,5 @@ def test_verification_can_split_a_proposed_merge_and_unknown_keys_fail_closed():
     def missing_pattern(role, signature, inputs):
         return {"groups": []}
 
-    with pytest.raises(ValueError, match="exactly once"):
-        review_cards.propose(FakeModels(missing_pattern), {}, evidence)
+    recovered = review_cards.propose(FakeModels(missing_pattern), {}, evidence)
+    assert sorted(g.patterns for g in recovered) == [["confirm"], ["skip"]]

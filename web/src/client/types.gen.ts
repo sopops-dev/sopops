@@ -17421,10 +17421,8 @@ export type GroupReviewCardsResponses = {
     /**
      * Successful Response
      */
-    204: void;
+    202: unknown;
 };
-
-export type GroupReviewCardsResponse = GroupReviewCardsResponses[keyof GroupReviewCardsResponses];
 
 export type RecordCardFixData = {
     body: CardFixIn;

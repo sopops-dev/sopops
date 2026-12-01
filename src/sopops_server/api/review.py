@@ -45,16 +45,16 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         """Corrections across rules and procedures, with distinct affected calls and fix history."""
         return review_cards.queue(store.engine, workspace_id(workspace))
 
-    @r.post("/v1/workspaces/{workspace}/review-cards/group", status_code=204, dependencies=OPEN, tags=["review"])
-    def group_review_cards(workspace: str) -> Response:
+    @r.post("/v1/workspaces/{workspace}/review-cards/group", status_code=202, response_class=Response, dependencies=OPEN, tags=["review"])
+    def group_review_cards(workspace: str, background: BackgroundTasks) -> Response:
         """Group pending source patterns without reclustering their evidence."""
         ws = workspace_id(workspace)
         store.analysis.require_running(ws)
         ai = jobs.ai or store.ai_keys.ai(ws)
         if not ai.model("reasoning"):
             raise Conflict("Configure a reasoning model to group patterns.")
-        review_cards.reconcile(store.engine, ws, ai)
-        return Response(status_code=204)
+        jobs.group_cards(ws, background)
+        return Response(status_code=202)
 
     @r.post("/v1/workspaces/{workspace}/review-cards/{card_id}/fixes", status_code=204, dependencies=OPEN, tags=["review"])
     def record_card_fix(workspace: str, card_id: str, req: CardFixIn) -> Response:

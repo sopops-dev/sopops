@@ -31,7 +31,7 @@ from hatchet_sdk import (
 from hatchet_sdk.rate_limit import RateLimit, RateLimitDuration
 from sqlmodel import Session, select
 
-from .. import extensions, repo_sync
+from .. import extensions, repo_sync, review_cards
 from ..ai import lm as ai_lm
 from ..capture import LiveConversationRef, LiveRoomRef
 from ..capture.elevenlabs import watch_conversation
@@ -49,6 +49,7 @@ from ..pipeline.types import (
     CalibrateRef,
     CheckRef,
     CheckResult,
+    GroupCardsRef,
     ProcessResult,
     ReclusterRef,
     RouteRef,
@@ -81,6 +82,7 @@ check_wf = hatchet.workflow(name="sopops_check", input_validator=CheckRef)
 _per_workspace = ConcurrencyExpression(expression="input.workspace_id", max_runs=1, limit_strategy=ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN)
 patterns_wf = hatchet.workflow(name="sopops_patterns", input_validator=SessionRef, concurrency=_per_workspace)
 recluster_wf = hatchet.workflow(name="sopops_recluster", input_validator=ReclusterRef, concurrency=_per_workspace)
+group_cards_wf = hatchet.workflow(name="sopops_group_cards", input_validator=GroupCardsRef, concurrency=_per_workspace)
 suggest_wf = hatchet.workflow(name="sopops_suggest", input_validator=SuggestRef)
 pr_status_wf = hatchet.workflow(name="sopops_pr_status", on_crons=[os.environ.get("SOPOPS_PR_STATUS_CRON", "*/15 * * * *")])
 calibrate_wf = hatchet.workflow(name="sopops_calibrate", input_validator=CalibrateRef, concurrency=_per_workspace)
@@ -174,6 +176,13 @@ def recluster_one(input: ReclusterRef, ctx: Context) -> dict:
     return {"reclustered": done, "themed": themed}
 
 
+@group_cards_wf.task(execution_timeout=timedelta(hours=2), retries=1)
+def group_cards(input: GroupCardsRef, ctx: Context) -> None:
+    store = _get_store()
+    if not store.analysis.paused(input.workspace_id):
+        review_cards.reconcile(store.engine, input.workspace_id, store.ai_keys.ai(input.workspace_id))
+
+
 @recluster_daily_wf.task(execution_timeout=timedelta(hours=2), retries=1)
 def recluster_daily(input, ctx: Context) -> dict:
     store = _get_store()
@@ -257,6 +266,6 @@ def trigger_process_session(ref: SessionRef) -> None:
 def start_worker() -> None:
     extensions.load_worker(_get_store())  # checks run here: an extension's model-call listeners must see them
     worker = hatchet.worker(
-        "sopops-worker", slots=int(os.environ.get("SOPOPS_WORKER_SLOTS", "20")), workflows=[process_session_wf, route_wf, check_wf, patterns_wf, recluster_wf, recluster_daily_wf, suggest_wf, calibrate_wf, pr_status_wf, livekit_room_wf, elevenlabs_monitor_wf]
+        "sopops-worker", slots=int(os.environ.get("SOPOPS_WORKER_SLOTS", "20")), workflows=[process_session_wf, route_wf, check_wf, patterns_wf, recluster_wf, recluster_daily_wf, group_cards_wf, suggest_wf, calibrate_wf, pr_status_wf, livekit_room_wf, elevenlabs_monitor_wf]
     )
     worker.start()
