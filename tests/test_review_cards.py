@@ -137,3 +137,15 @@ def test_ambiguous_assignments_do_not_discard_other_verified_groups():
                 for i in range(5)}
     groups = review_cards.propose(FakeModels(responder), {}, evidence)
     assert [g.patterns for g in groups] == [["0", "1"], ["2"], ["3"], ["4"]]
+
+
+def test_truncated_model_output_keeps_sources_separate():
+    from dspy.utils.exceptions import AdapterParseError
+    from sopops_server.ai.lm import AIError
+
+    def truncated(role, signature, inputs):
+        raise AIError("Incomplete output") from AdapterParseError("JSON", signature, "[]")
+
+    evidence = {key: dict(pattern=key, description=key, procedure="flow", rule="") for key in ("first", "second")}
+    groups = review_cards.propose(FakeModels(truncated), {}, evidence)
+    assert [g.patterns for g in groups] == [["first"], ["second"]]

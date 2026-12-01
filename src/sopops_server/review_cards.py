@@ -8,11 +8,13 @@ import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
+from dspy.utils.exceptions import AdapterParseError
 from sqlalchemy import case, update
 from sqlmodel import Session, func, select
 
 from . import lineage
 from .ai import spend
+from .ai.lm import AIError
 from .ai.signatures import CorrectionGroup, GroupCorrections, VerifyCorrections, VERSIONS
 from .auth import actor
 from .errors import Conflict, NotFound
@@ -21,7 +23,7 @@ from .orm import CardFix, CardMember, Finding, Pattern, ProcedureCheck, ReviewCa
 log = logging.getLogger(__name__)
 MAIN_MIN = 5
 QUIET_CALLS = 10
-BATCH_SIZE = 20
+BATCH_SIZE = 12
 
 
 def _id():
@@ -72,7 +74,12 @@ def propose(ai, cards, evidence):
     options = {key: {"correction": cards[cid]["correction"], "conditions": cards[cid]["conditions"],
                      "anchor": cards[cid]["anchor"]["description"] or cards[cid]["anchor"]["pattern"]}
                for key, cid in card_ids.items()}
-    groups = ai.predict("reasoning", GroupCorrections, cards=options, patterns=patterns).groups
+    try:
+        groups = ai.predict("reasoning", GroupCorrections, cards=options, patterns=patterns).groups
+    except AIError as exc:
+        if not isinstance(exc.__cause__, AdapterParseError):
+            raise
+        groups = []  # A truncated response cannot establish a match.
     counts = Counter(k for g in groups for k in g.patterns)
     # Keep only unambiguous proposals. A malformed or omitted assignment becomes a separate card.
     groups = [g for g in groups if g.patterns and all(k in patterns and counts[k] == 1 for k in g.patterns)
@@ -88,7 +95,12 @@ def propose(ai, cards, evidence):
             anchors[key] = patterns[g.patterns[0]]
             candidates = g.patterns[1:]
         matches.update({pid: {**patterns[pid], "anchor": key} for pid in candidates})
-    separate = set(ai.predict("reasoning", VerifyCorrections, anchors=anchors, candidates=matches).separate) if matches else set()
+    try:
+        separate = set(ai.predict("reasoning", VerifyCorrections, anchors=anchors, candidates=matches).separate) if matches else set()
+    except AIError as exc:
+        if not isinstance(exc.__cause__, AdapterParseError):
+            raise
+        separate = set(matches)
     if not separate.issubset(matches):
         separate = set(matches)  # An invalid verification cannot authorize any merge.
     accepted = []

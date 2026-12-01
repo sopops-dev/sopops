@@ -560,9 +560,9 @@ class KeyCheck(dspy.Signature):
 
 class CorrectionGroup(BaseModel):
     patterns: list[str]
-    existing_card: str | None
-    correction: str
-    conditions: str
+    existing_card: str | None = None
+    correction: str = ""
+    conditions: str = ""
 
 
 class GroupCorrections(dspy.Signature):
