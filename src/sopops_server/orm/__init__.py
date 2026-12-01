@@ -41,6 +41,7 @@ from .provider_events import ProviderEvent
 from .push_results import PushResult
 from .releases import Release
 from .repo_connections import RepoConnection
+from .review_cards import CardFix, CardMember, ReviewCard
 from .rule_checks import RuleChecks
 from .rule_labels import RuleLabel
 from .rule_lineage import RuleLineage
@@ -60,4 +61,4 @@ from .workspaces import Workspace
 metadata = SQLModel.metadata
 
 __all__ = [
-    "AgentDelivery", "AISetting", "Backfill", "Calibration", "CaptureSetting", "EmailLink", "Fetch", "FileVersion", "Finding", "FindingOverride", "GitHubApp", "GitHubDelivery", "GitHubInstallation", "Identity", "ImportEvent", "ImportRecord", "Invite", "JoinLink", "JSONDoc", "LoginAttempt", "LoginSession", "Membership", "ModelCall", "Org", "PasswordLink", "Pattern", "PlatformDelivery", "PlatformSecret", "ProcedureCheck", "PromptText", "ProviderEvent", "PushResult", "Release", "RepoConnection", "RuleChecks", "RuleLabel", "RuleLineage", "RuleResult", "RuntimeServe", "SessionRecord", "SpotCheck", "Suggestion", "SupportSession", "SyncConflict", "Theme", "Token", "User", "Verdict", "Workspace", "metadata"]
+    "AgentDelivery", "AISetting", "Backfill", "Calibration", "CaptureSetting", "CardFix", "CardMember", "ReviewCard", "EmailLink", "Fetch", "FileVersion", "Finding", "FindingOverride", "GitHubApp", "GitHubDelivery", "GitHubInstallation", "Identity", "ImportEvent", "ImportRecord", "Invite", "JoinLink", "JSONDoc", "LoginAttempt", "LoginSession", "Membership", "ModelCall", "Org", "PasswordLink", "Pattern", "PlatformDelivery", "PlatformSecret", "ProcedureCheck", "PromptText", "ProviderEvent", "PushResult", "Release", "RepoConnection", "RuleChecks", "RuleLabel", "RuleLineage", "RuleResult", "RuntimeServe", "SessionRecord", "SpotCheck", "Suggestion", "SupportSession", "SyncConflict", "Theme", "Token", "User", "Verdict", "Workspace", "metadata"]

@@ -45,7 +45,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlmodel import Session, func, select
 
-from . import lineage
+from . import lineage, review_cards
 from .ai import decide, spend
 from .ai import lm as ai_lm
 from .ai.programs import NamePattern, rule_phrase
@@ -531,12 +531,13 @@ class Patterns:
         touched = set()
         for rp in rule_pats:
             changed = rp.finding_count != rp.clustered_count or rp.prompt_version != VERSIONS["cluster"]
-            if rp.session_count >= MIN_PATTERN_SESSIONS and changed and self.recluster(workspace, rp.procedure_id, rp.rule_id, ai, force=True):
+            if rp.session_count >= MIN_PATTERN_SESSIONS and changed and self.recluster(workspace, rp.procedure_id, rp.rule_id, ai, force=True, group_cards=False):
                 out.reclustered.append(rp.rule_id)
                 touched.add(rp.procedure_id)
         for pid in sorted({p.procedure_id for p in rule_pats}):
             if (pid in touched or self.themes_due(workspace, pid)) and self.regroup_themes(workspace, pid, ai, force=pid in touched):
                 out.themed.append(pid)
+        review_cards.try_reconcile(self.store.engine, workspace, ai)
         return out
 
     def recluster_all(self, workspace: str, procedure_id: str | None = None, ai: AI | None = None) -> Outcome:
@@ -550,20 +551,21 @@ class Patterns:
             rule_pats = list(db.exec(q))
         self.name(workspace, [rp.id for rp in rule_pats], ai)  # those named without a model get the model's name
         for rp in rule_pats:
-            if self.recluster(workspace, rp.procedure_id, rp.rule_id, ai, force=True):
+            if self.recluster(workspace, rp.procedure_id, rp.rule_id, ai, force=True, group_cards=False):
                 out.reclustered.append(rp.rule_id)
         for pid in sorted({p.procedure_id for p in rule_pats}):
             if self.regroup_themes(workspace, pid, ai, force=True):
                 out.themed.append(pid)
+        review_cards.try_reconcile(self.store.engine, workspace, ai)
         return out
 
-    def recluster(self, ws: str, procedure_id: str, rule_id: str, ai: AI | None = None, force: bool = False) -> bool:
+    def recluster(self, ws: str, procedure_id: str, rule_id: str, ai: AI | None = None, force: bool = False, *, group_cards: bool = True) -> bool:
         """Reconcile findings across all wordings of a rule with its existing modes. Return whether it ran.
         A forced pass still requires at least two distinct sessions."""
         with spend.scope(self.store.engine, ws, "cluster"):
-            return self._recluster(ws, procedure_id, rule_id, ai, force)
+            return self._recluster(ws, procedure_id, rule_id, ai, force, group_cards)
 
-    def _recluster(self, ws: str, procedure_id: str, rule_id: str, ai: AI | None = None, force: bool = False) -> bool:
+    def _recluster(self, ws: str, procedure_id: str, rule_id: str, ai: AI | None, force: bool, group_cards: bool) -> bool:
         ai = ai or self.store.ai_keys.ai(ws)
         with self._db() as db:
             rule_id = lineage.lineage_of(db, ws, procedure_id, rule_id)
@@ -603,6 +605,8 @@ class Patterns:
         if moved:
             self._assign(ws, moved, ai)
         self.store.verdicts.refresh(ws, rules=[(procedure_id, rule_id)])
+        if group_cards:
+            review_cards.try_reconcile(self.store.engine, ws, ai, (procedure_id, rule_id))
         return True
 
     def _apply_clusters(self, ws: str, snapshot: Pattern, clusters: list[Cluster], seen: set[str],

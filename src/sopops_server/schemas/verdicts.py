@@ -151,3 +151,54 @@ class SpotCheckSettings(BaseModel):
 
 class SpotCheckSettingsIn(BaseModel):
     batch: int | None = Field(description="1 to 200; null goes back to the default.", ge=1, le=200)
+
+
+class CardSuggestion(BaseModel):
+    id: str
+    status: str
+
+
+class CardSource(BaseModel):
+    suggestions: list[CardSuggestion]
+    id: str
+    name: str
+    procedure: str
+    rule: str
+    status: str
+
+
+class FixSource(BaseModel):
+    id: str
+    procedure: str
+    rule: str
+
+
+class CardFixOut(BaseModel):
+    sources: list[FixSource]
+    reviewer: str | None
+    id: str
+    at: datetime
+    note: str
+
+
+class CardFixIn(BaseModel):
+    pattern_ids: list[str]
+    id: str = Field(min_length=1, max_length=36)
+    previous_fix: str | None = None
+    note: str = Field(min_length=1, max_length=4000, pattern=r"\S")
+
+
+class CorrectionCard(BaseModel):
+    id: str
+    correction: str
+    conditions: str
+    state: Literal["review", "low_volume", "quiet", "addressed", "reopened"]
+    sessions: int
+    last_seen: datetime | None
+    patterns: list[CardSource]
+    fixes: list[CardFixOut]
+
+
+class CorrectionQueue(BaseModel):
+    items: list[CorrectionCard]
+    pending: int

@@ -1,3 +1,5 @@
+import { cardQuery, needsReview as cardNeedsReview } from "./correction-queue";
+import { DEMO } from "@/lib/demo";
 // Home: what needs you (patterns to review, fixes waiting, unpublished changes) beside what the published fixes did,
 // then this week's miss rate against the week before, and the latest sessions. Every figure comes from the API; the
 // only arithmetic is a before/after difference and the sessions it adds up to.
@@ -369,8 +371,9 @@ function LatestSessions() {
 
 export function HomeView() {
   const { ws, legacy, draft } = useWs();
-  const mistakes = useQuery({ ...rq.review(ws), retry: false, enabled: !legacy });
+  const mistakes = useQuery({ ...rq.review(ws), retry: false, enabled: DEMO && !legacy });
   const needsReview = useNeedsReview(ws);
+  const cards = useQuery({ ...cardQuery(ws), enabled: !DEMO && !legacy });
   const fixes = useQuery({ ...rq.suggestions(ws, "proposed"), retry: false, enabled: !legacy }).data?.items;
   return (
     <Page wide>
@@ -378,12 +381,12 @@ export function HomeView() {
       <Sub>What needs you in {ws}, and how the last 7 days went.</Sub>
       <Block title="What needs you" tour="needs-you" className="mb-6 grid md:grid-cols-3 md:[&>header]:col-span-3">
         <Queue
-          label="Patterns to review"
+          label={DEMO ? "Patterns to review" : "Corrections to review"}
           n={needsReview}
-          items={(mistakes.data?.items ?? []).map((p) => ({ key: p.pattern_id, href: wsHref(ws, "patterns", p.pattern_id), text: p.name ?? "Unnamed mistake" }))}
+          items={!DEMO ? (cards.data?.items ?? []).filter(cardNeedsReview).slice(0, 3).map(c => ({ key: c.id, href: wsHref(ws, "patterns") + "#" + c.id, text: c.correction })) : (mistakes.data?.items ?? []).map((p) => ({ key: p.pattern_id, href: wsHref(ws, "patterns", p.pattern_id), text: p.name ?? "Unnamed mistake" }))}
           href={wsHref(ws, "patterns")}
           action="Review patterns"
-          empty="Nothing waiting for a verdict."
+          empty="Nothing waiting for review."
         />
         <Queue
           label="Fixes waiting"

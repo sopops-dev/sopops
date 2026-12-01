@@ -9224,6 +9224,140 @@
         }
       }
     },
+    "/v1/workspaces/{workspace}/review-cards": {
+      "get": {
+        "tags": [
+          "review"
+        ],
+        "summary": "List Review Cards",
+        "description": "Corrections across rules and procedures, with distinct affected calls and fix history.",
+        "operationId": "list_review_cards",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionQueue"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/review-cards/group": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Group Review Cards",
+        "description": "Group pending source patterns without reclustering their evidence.",
+        "operationId": "group_review_cards",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/review-cards/{card_id}/fixes": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Record Card Fix",
+        "description": "Record one fix for the correction. A finding on a later call reopens the card.",
+        "operationId": "record_card_fix",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardFixIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace}/review": {
       "get": {
         "tags": [
@@ -19271,6 +19405,151 @@
         ],
         "title": "CaptureTestOut"
       },
+      "CardFixIn": {
+        "properties": {
+          "pattern_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pattern Ids"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "previous_fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Fix"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_ids",
+          "id",
+          "note"
+        ],
+        "title": "CardFixIn"
+      },
+      "CardFixOut": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FixSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "reviewer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources",
+          "reviewer",
+          "id",
+          "at",
+          "note"
+        ],
+        "title": "CardFixOut"
+      },
+      "CardSource": {
+        "properties": {
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/CardSuggestion"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "procedure": {
+            "type": "string",
+            "title": "Procedure"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "suggestions",
+          "id",
+          "name",
+          "procedure",
+          "rule",
+          "status"
+        ],
+        "title": "CardSource"
+      },
+      "CardSuggestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "CardSuggestion"
+      },
       "Changed": {
         "properties": {
           "original": {
@@ -19828,6 +20107,96 @@
           "at"
         ],
         "title": "ConflictOut"
+      },
+      "CorrectionCard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "correction": {
+            "type": "string",
+            "title": "Correction"
+          },
+          "conditions": {
+            "type": "string",
+            "title": "Conditions"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "review",
+              "low_volume",
+              "quiet",
+              "addressed",
+              "reopened"
+            ],
+            "title": "State"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/CardSource"
+            },
+            "type": "array",
+            "title": "Patterns"
+          },
+          "fixes": {
+            "items": {
+              "$ref": "#/components/schemas/CardFixOut"
+            },
+            "type": "array",
+            "title": "Fixes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "correction",
+          "conditions",
+          "state",
+          "sessions",
+          "last_seen",
+          "patterns",
+          "fixes"
+        ],
+        "title": "CorrectionCard"
+      },
+      "CorrectionQueue": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionCard"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pending"
+        ],
+        "title": "CorrectionQueue"
       },
       "CostEstimate": {
         "properties": {
@@ -21298,6 +21667,29 @@
           "password"
         ],
         "title": "FirstAccountIn"
+      },
+      "FixSource": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "procedure": {
+            "type": "string",
+            "title": "Procedure"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "procedure",
+          "rule"
+        ],
+        "title": "FixSource"
       },
       "GitHubAppOut": {
         "properties": {

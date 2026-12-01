@@ -9,7 +9,9 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Query, Response
 
-from ..errors import workspace_id
+from .. import review_cards
+from ..schemas.verdicts import CardFixIn, CorrectionQueue
+from ..errors import Conflict, workspace_id
 from ..jobs import Jobs
 from ..pipeline.types import CalibrateRef, SuggestRef
 from ..schemas.verdicts import SpotCheckWhy, VerdictFilter
@@ -37,6 +39,28 @@ from .pagination import PageRequest
 
 def router(store: Store, jobs: Jobs) -> APIRouter:
     r = APIRouter()
+
+    @r.get("/v1/workspaces/{workspace}/review-cards", response_model=CorrectionQueue, dependencies=OPEN, tags=["review"])
+    def list_review_cards(workspace: str) -> dict:
+        """Corrections across rules and procedures, with distinct affected calls and fix history."""
+        return review_cards.queue(store.engine, workspace_id(workspace))
+
+    @r.post("/v1/workspaces/{workspace}/review-cards/group", status_code=204, dependencies=OPEN, tags=["review"])
+    def group_review_cards(workspace: str) -> Response:
+        """Group pending source patterns without reclustering their evidence."""
+        ws = workspace_id(workspace)
+        store.analysis.require_running(ws)
+        ai = jobs.ai or store.ai_keys.ai(ws)
+        if not ai.model("reasoning"):
+            raise Conflict("Configure a reasoning model to group patterns.")
+        review_cards.reconcile(store.engine, ws, ai)
+        return Response(status_code=204)
+
+    @r.post("/v1/workspaces/{workspace}/review-cards/{card_id}/fixes", status_code=204, dependencies=OPEN, tags=["review"])
+    def record_card_fix(workspace: str, card_id: str, req: CardFixIn) -> Response:
+        """Record one fix for the correction. A finding on a later call reopens the card."""
+        review_cards.record_fix(store.engine, workspace_id(workspace), card_id, req)
+        return Response(status_code=204)
 
     @r.get("/v1/workspaces/{workspace}/review", response_model=ReviewResponse, dependencies=OPEN, tags=["review"])
     def review_queue(response: Response, workspace: str, offset: int = Query(0, ge=0, le=2_147_483_647),

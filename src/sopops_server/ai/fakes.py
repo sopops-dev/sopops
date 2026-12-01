@@ -26,7 +26,7 @@ from pydantic import BaseModel, TypeAdapter
 from . import spend, tracing
 from .lm import DECIDE, NotConfigured, Usage, as_predict
 from .programs import rule_phrase
-from .signatures import NameRulePattern, SplitRule
+from .signatures import GroupCorrections, VerifyCorrections, NameRulePattern, SplitRule
 
 Responder = Callable[[str, type[dspy.Signature], dict[str, Any]], BaseModel | Mapping[str, Any]]
 DecisionResponder = Callable[[dict[str, Any], dict[str, dict[str, Any]]], Mapping[str, Any]]
@@ -45,7 +45,19 @@ def name_rule_pattern(inputs: Mapping[str, Any]) -> dict[str, Any]:
     return {"name": rule_phrase(str(inputs.get("rule") or ""))}
 
 
-DEFAULT_REPLIES: dict[type[dspy.Signature], Callable[[Mapping[str, Any]], dict[str, Any]]] = {SplitRule: split_rule, NameRulePattern: name_rule_pattern}
+def group_corrections(inputs: Mapping[str, Any]) -> dict[str, Any]:
+    """Match identical fake correction descriptions. Real models compare the required behavior and conditions."""
+    existing = {c["conditions"]: key for key, c in inputs["cards"].items()}
+    groups = {}
+    for key, pattern in inputs["patterns"].items():
+        description = pattern["description"] or pattern["pattern"]
+        group = groups.setdefault(description, {"existing_card": existing.get(description), "patterns": [],
+                                                "correction": pattern["pattern"], "conditions": description})
+        group["patterns"].append(key)
+    return {"groups": list(groups.values())}
+
+
+DEFAULT_REPLIES: dict[type[dspy.Signature], Callable[[Mapping[str, Any]], dict[str, Any]]] = {SplitRule: split_rule, NameRulePattern: name_rule_pattern, GroupCorrections: group_corrections, VerifyCorrections: lambda inputs: {"separate": []}}
 
 
 def default_reply(signature: type[dspy.Signature], inputs: Mapping[str, Any]) -> dict[str, Any] | None:

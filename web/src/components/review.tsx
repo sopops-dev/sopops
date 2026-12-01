@@ -1,6 +1,8 @@
 // Patterns: every cluster (themes, rule patterns, the patterns they split into) in tabs by review state (needs review, open,
 // fixing, fixed, all), one pattern's page with where its fix stands, and the
 // "wrong?" control on a single finding.
+import { DEMO } from "@/lib/demo";
+import { cardQuery, needsReview } from "./correction-queue";
 import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Download, EyeOff, Keyboard, Loader2, RefreshCw, RotateCcw, Sparkles, Undo2, X, Check } from "lucide-react";
@@ -703,13 +705,15 @@ function ReviewQueue({ items, loading, pageSize, pageKey, error, onRetry }: { it
 
 // --- the Patterns page ---------------------------------------------------------------------------------------------
 
-export type PatternsSearch = { tab?: Exclude<PatternsTab, "review">; procedure?: string; theme?: string; verdict?: "none" | "has" | "any" | Verdict };
+export type PatternsSearch = { tab?: PatternsTab; procedure?: string; theme?: string; verdict?: "none" | "has" | "any" | Verdict };
 
 const matchesVerdict = (v: VerdictOut | null, f: PatternsSearch["verdict"]) => !f || f === "any" || (f === "none" ? !v : f === "has" ? !!v : v?.verdict === f);
 
 /** Patterns needing a look: no verdict yet, or a fix that didn't hold. */
 export function useNeedsReview(ws: string) {
-  const res = useQuery({ ...rq.reviewCount(ws), retry: false });
+  const res = useQuery({ ...rq.reviewCount(ws), enabled: DEMO, retry: false });
+  const grouped = useQuery({ ...cardQuery(ws), enabled: !DEMO });
+  if (!DEMO) return grouped.data?.items.filter(needsReview).length ?? null;
   return res.data ? (res.data.total ?? res.data.items.length) : null;
 }
 
@@ -814,6 +818,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
       <PageTitle
         aside={
           <span className="ml-auto flex flex-wrap items-center gap-2">
+            {!DEMO && <HrefLink href={wsHref(ws, "patterns")}>Grouped queue</HrefLink>}
             <Hint tip={<TipBody head="Last clustered">{lastClustered ? `Findings were last grouped into patterns ${when(lastClustered)}. It runs on its own every day; Recluster runs it now.` : "Findings haven't been grouped yet. It runs on its own every day."}</TipBody>}>
               <Note>{lastClustered ? `Last clustered ${ago(lastClustered)}` : "Not clustered yet"}</Note>
             </Hint>
@@ -826,7 +831,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
         Patterns
       </PageTitle>
       <Sub>What keeps happening in your sessions, grouped by rule. Answer two questions for each one. Real mistakes and wrong SOPs get an SOP edit, and you can follow it until it holds.</Sub>
-      <Tabs value={tab} onValueChange={(t) => onSearch({ procedure: search.procedure, theme: search.theme, verdict: t === "review" || t === "all" ? search.verdict : undefined, tab: t === "review" ? undefined : (t as PatternsSearch["tab"]) })} className="mb-1 gap-0">
+      <Tabs value={tab} onValueChange={(t) => onSearch({ procedure: search.procedure, theme: search.theme, verdict: t === "review" || t === "all" ? search.verdict : undefined, tab: t as PatternsSearch["tab"] })} className="mb-1 gap-0">
         <div className="-mx-1 overflow-x-auto border-b px-1">
           <TabsList variant="line" aria-label="Pattern views" className="h-10 gap-0">
             {TABS.map((t) => {

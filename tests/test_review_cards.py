@@ -1,0 +1,120 @@
+"""One workspace-wide correction keeps its evidence, scope and review history across grouping runs."""
+
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
+from sqlmodel import Session
+
+from sopops_server import review_cards
+from sopops_server.ai.fakes import FakeModels
+from sopops_server.orm import Finding, Pattern, ProcedureCheck, RuleResult
+from sopops_server.schemas import SessionIn
+
+
+def uid():
+    return str(uuid4())
+
+
+def test_grouped_queue_lifecycle(client):
+    store = client.app.state.store
+    ws, url = "demo", "/v1/workspaces/demo/review-cards"
+    now = datetime.now(timezone.utc)
+
+    def session(i, start):
+        return store.sessions.ingest(ws, SessionIn(platform="api", external_id=str(i), started_at=start)).id
+
+    def source(db, procedure, correction):
+        p = Pattern(id=uid(), workspace_id=ws, procedure_id=procedure, rule_id=uid(), kind="sub", name="Order read-back",
+                    description=correction, session_count=3, created_at=now, updated_at=now)
+        db.add(p)
+        db.flush()
+        return p
+
+    def finding(db, p, sid):
+        rid = uid()
+        db.add(RuleResult(id=rid, workspace_id=ws, procedure_id=p.procedure_id, rule_id=p.rule_id, session_id=sid,
+                          kind="step", index=1, rule_text=p.description, rule_text_hash="abc", status="skipped", evidence=[]))
+        db.flush()
+        db.add(Finding(id=uid(), workspace_id=ws, procedure_id=p.procedure_id, rule_id=p.rule_id, session_id=sid,
+                       rule_result_id=rid, status="skipped", pattern_id=p.id, created_at=now))
+
+    calls = [session(i, now - timedelta(days=1)) for i in range(5)]
+    skip = "Skip the full read-back on simple orders."
+    confirm = "Read back changed orders before placing them."
+    with Session(store.engine, expire_on_commit=False) as db, db.begin():
+        a, b, opposite = source(db, "upsell", skip), source(db, "basic", skip), source(db, "basic", confirm)
+        for sid in calls[:3]:
+            finding(db, a, sid)
+        for sid in calls[2:]:
+            finding(db, b, sid)
+        for sid in calls[:2]:
+            finding(db, opposite, sid)
+    ai = FakeModels()
+    assert client.get(url).json()["pending"] == 3
+    review_cards.reconcile(store.engine, ws, ai)
+    review_cards.reconcile(store.engine, ws, ai)
+    assert len(ai.calls) == 2
+    def items():
+        r = client.get(url)
+        assert r.status_code == 200, r.text
+        return {c["conditions"]: c for c in r.json()["items"]}
+    cards = items()
+    assert set(cards) == {skip, confirm}
+    card = cards[skip]
+    assert (card["sessions"], card["state"]) == (5, "review")
+    assert {p["procedure"] for p in card["patterns"]} == {"basic", "upsell"}
+    assert (cards[confirm]["sessions"], cards[confirm]["state"]) == (2, "low_volume")
+
+    endpoint = f"{url}/{card['id']}/fixes"
+    fix = dict(id=uid(), previous_fix=None, note="Updated both order flows.", pattern_ids=[a.id, b.id])
+    assert client.post(endpoint, json={**fix, "pattern_ids": [a.id]}).status_code == 409
+    assert client.post(endpoint.replace("/demo/", "/other/"), json=fix).status_code == 404
+    for _ in range(2):
+        assert client.post(endpoint, json=fix).status_code == 204
+    saved = items()[skip]
+    assert saved["state"] == "addressed" and len(saved["fixes"]) == 1
+    assert {s["id"] for s in saved["fixes"][0]["sources"]} == {a.id, b.id}
+
+    # A replacement source joins the same card and a later call reopens the reviewed issue.
+    later = session("recur", now + timedelta(hours=1))
+    with Session(store.engine) as db, db.begin():
+        new = source(db, "upsell", skip)
+        finding(db, new, later)
+    review_cards.reconcile(store.engine, ws, ai)
+    assert items()[skip]["id"] == card["id"] and items()[skip]["state"] == "reopened"
+
+    # Ten measured calls in only one affected flow cannot retire a shared correction.
+    clean = [session(i + 20, now + timedelta(days=1)) for i in range(10)]
+    for proc in ("basic", "upsell"):
+        with Session(store.engine) as db, db.begin():
+            for sid in clean:
+                db.add(ProcedureCheck(id=uid(), workspace_id=ws, procedure_id=proc, session_id=sid, applicable=True,
+                                      result="followed", revision="rev", checked_at=now))
+        assert items()[skip]["state"] == ("quiet" if proc == "upsell" else "reopened")
+
+
+def test_verification_can_split_a_proposed_merge_and_unknown_keys_fail_closed():
+    import pytest
+    from sopops_server.ai.signatures import GroupCorrections, VerifyCorrections
+
+    evidence = {
+        "skip": dict(pattern="Confirmed short orders unnecessarily", description="Place simple orders immediately.",
+                     rule="Skip optional read-back on a short order.", procedure="upsell"),
+        "confirm": dict(pattern="Skipped confirmation on a changed order", description="Read changed orders back.",
+                        rule="Read back and confirm a changed order.", procedure="basic"),
+    }
+    def responder(role, signature, inputs):
+        if signature is GroupCorrections:
+            return {"groups": [dict(patterns=list(inputs["patterns"]), existing_card=None,
+                                    correction="Handle order confirmation", conditions="Before placing an order")]}
+        assert signature is VerifyCorrections
+        return {"separate": list(inputs["candidates"])}
+
+    groups = review_cards.propose(FakeModels(responder), {}, evidence)
+    assert [g.patterns for g in groups] == [["skip"], ["confirm"]]
+
+    def missing_pattern(role, signature, inputs):
+        return {"groups": []}
+
+    with pytest.raises(ValueError, match="exactly once"):
+        review_cards.propose(FakeModels(missing_pattern), {}, evidence)

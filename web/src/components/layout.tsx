@@ -486,7 +486,7 @@ export function Rail() {
           <RailItem collapsed={c} href={wsHref(ws)} icon={House} label="Home" active={home} />
         </RailGroup>
         <RailGroup label="Review" collapsed={c}>
-          <RailItem collapsed={c} href={wsHref(ws, "patterns")} icon={CircleAlert} label="Patterns" count={needsReview} countTitle="Patterns to review: no verdict yet, or back after a fix" />
+          <RailItem collapsed={c} href={wsHref(ws, "patterns")} icon={CircleAlert} label="Patterns" count={needsReview} countTitle="Corrections waiting for review" />
           <RailItem collapsed={c} href={wsHref(ws, "suggestions")} icon={Wrench} label="Fixes" count={proposed} countTitle="Fixes waiting for a decision" />
           <RailItem collapsed={c} href={wsHref(ws, "sessions")} icon={MessagesSquare} label="Sessions" />
           <RailItem collapsed={c} href={wsHref(ws, "fine-tune")} icon={SlidersHorizontal} label="Fine tune" extra={fineTune ? undefined : <Tag>Hosted</Tag>} />

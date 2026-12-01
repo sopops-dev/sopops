@@ -36,7 +36,14 @@ Live UI updates work from any process on Postgres, only from the sopops process 
 
 **Patterns.** Each rule with findings is a pattern, named by the reviewer model ("Didn't read the order back") or by the rule's words without one. At 8 findings it splits into named patterns ("Told the caller a dish is safe") that new findings join. Themes group them by call phase. Names and ids stay stable across reclusters ([how](api/checks-and-review.md#patterns-and-themes)).
 
-**Review.** Review → Patterns → Needs review shows one pattern at a time as a card; the others are one line each (`j` and `k` move). The card labels what it's about: the **procedure**, what the **SOP says**, the **order** of the steps for an out-of-order pattern (at most three, the full order on the pattern's page), and one **example** linked to its session, with the rest folded under it. The model's summary is on the pattern's page ("Read more").
+**Grouped review.** Patterns opens a workspace-wide queue of corrections. Each card links to the rules and flows that produced its evidence, their example calls and their proposed SOP edits. Grouping compares the required behavior and its conditions. A single call counts once on a card even when several rules flag it.
+
+- Five distinct affected calls bring a correction into Needs review. Smaller groups are available under Low volume. The displayed call count uses the workspace’s finding window.
+- Record fix saves a dated review note on the card. A later affected call reopens the same card.
+- Quiet shows corrections where every affected procedure has had at least ten measurable calls since the last occurrence.
+- Grouping runs with rule clustering. The daily pass also picks up existing patterns and retries incomplete groups. Group now processes pending patterns on demand.
+
+**Source pattern review.** Patterns → Source patterns → Needs review shows one pattern at a time as a card; the others are one line each (`j` and `k` move). The card labels what it's about: the **procedure**, what the **SOP says**, the **order** of the steps for an out-of-order pattern (at most three, the full order on the pattern's page), and one **example** linked to its session, with the rest folded under it. The model's summary is on the pattern's page ("Read more").
 
 The verdict is two questions, answered by keys:
 

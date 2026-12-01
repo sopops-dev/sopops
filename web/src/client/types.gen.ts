@@ -1445,6 +1445,98 @@ export type CaptureTestOut = {
 };
 
 /**
+ * CardFixIn
+ */
+export type CardFixIn = {
+    /**
+     * Pattern Ids
+     */
+    pattern_ids: Array<string>;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Previous Fix
+     */
+    previous_fix?: string | null;
+    /**
+     * Note
+     */
+    note: string;
+};
+
+/**
+ * CardFixOut
+ */
+export type CardFixOut = {
+    /**
+     * Sources
+     */
+    sources: Array<FixSource>;
+    /**
+     * Reviewer
+     */
+    reviewer: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Note
+     */
+    note: string;
+};
+
+/**
+ * CardSource
+ */
+export type CardSource = {
+    /**
+     * Suggestions
+     */
+    suggestions: Array<CardSuggestion>;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Procedure
+     */
+    procedure: string;
+    /**
+     * Rule
+     */
+    rule: string;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
+ * CardSuggestion
+ */
+export type CardSuggestion = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
  * Changed
  */
 export type Changed = {
@@ -1732,6 +1824,58 @@ export type ConflictOut = {
      * At
      */
     at: string;
+};
+
+/**
+ * CorrectionCard
+ */
+export type CorrectionCard = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Correction
+     */
+    correction: string;
+    /**
+     * Conditions
+     */
+    conditions: string;
+    /**
+     * State
+     */
+    state: 'review' | 'low_volume' | 'quiet' | 'addressed' | 'reopened';
+    /**
+     * Sessions
+     */
+    sessions: number;
+    /**
+     * Last Seen
+     */
+    last_seen: string | null;
+    /**
+     * Patterns
+     */
+    patterns: Array<CardSource>;
+    /**
+     * Fixes
+     */
+    fixes: Array<CardFixOut>;
+};
+
+/**
+ * CorrectionQueue
+ */
+export type CorrectionQueue = {
+    /**
+     * Items
+     */
+    items: Array<CorrectionCard>;
+    /**
+     * Pending
+     */
+    pending: number;
 };
 
 /**
@@ -2604,6 +2748,24 @@ export type FirstAccountIn = {
      * 10 to 256 characters, not the email address.
      */
     password: string;
+};
+
+/**
+ * FixSource
+ */
+export type FixSource = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Procedure
+     */
+    procedure: string;
+    /**
+     * Rule
+     */
+    rule: string;
 };
 
 /**
@@ -17203,6 +17365,100 @@ export type ReclusterPatternsResponses = {
 };
 
 export type ReclusterPatternsResponse = ReclusterPatternsResponses[keyof ReclusterPatternsResponses];
+
+export type ListReviewCardsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/review-cards';
+};
+
+export type ListReviewCardsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListReviewCardsError = ListReviewCardsErrors[keyof ListReviewCardsErrors];
+
+export type ListReviewCardsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CorrectionQueue;
+};
+
+export type ListReviewCardsResponse = ListReviewCardsResponses[keyof ListReviewCardsResponses];
+
+export type GroupReviewCardsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/review-cards/group';
+};
+
+export type GroupReviewCardsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GroupReviewCardsError = GroupReviewCardsErrors[keyof GroupReviewCardsErrors];
+
+export type GroupReviewCardsResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type GroupReviewCardsResponse = GroupReviewCardsResponses[keyof GroupReviewCardsResponses];
+
+export type RecordCardFixData = {
+    body: CardFixIn;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Card Id
+         */
+        card_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/review-cards/{card_id}/fixes';
+};
+
+export type RecordCardFixErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordCardFixError = RecordCardFixErrors[keyof RecordCardFixErrors];
+
+export type RecordCardFixResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RecordCardFixResponse = RecordCardFixResponses[keyof RecordCardFixResponses];
 
 export type ReviewQueueData = {
     body?: never;
