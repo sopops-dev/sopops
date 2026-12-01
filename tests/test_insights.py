@@ -124,6 +124,14 @@ def test_overview_tiles_and_denominators(env):
     [row] = o["scoreboard"]
     assert (row["procedure_id"], row["measurable"], row["deviated"], row["pass_rate"], row["excluded"], row["never_violations"]) == (ALLERGEN, 14, 5, 64, 2, 5)
     assert row["open_patterns"] == 1
+    # per-procedure session numbers, so the overview needs no call per row
+    assert (row["sessions"], row["need_attention_pct"], row["never_sessions"], row["goal_n"], row["goal_rate"]) == (14, 36, 5, 14, 100)
+    assert (row["prior_sessions"], row["prior_need_attention_pct"], row["prior_goal_rate"]) == (3, 100, 100)
+    # the same numbers as the overview filtered to the procedure
+    tiles = get(env, "overview", procedure=ALLERGEN)["tiles"]
+    assert (tiles["current"]["sessions_checked"], tiles["current"]["need_attention_pct"], tiles["current"]["never_sessions"], tiles["current"]["goal_rate"]) == (
+        row["sessions"], row["need_attention_pct"], row["never_sessions"], row["goal_rate"])
+    assert tiles["prior"]["need_attention_pct"] == row["prior_need_attention_pct"]
     assert row["top_failing_rules"][0]["rule_id"] == env.rules[("never", 1)] and row["top_failing_rules"][0]["fail_rate"] == 36
     # filters narrow every number
     assert get(env, "overview", release=2)["tiles"]["current"]["sessions_checked"] == 4
@@ -201,6 +209,9 @@ def test_tiles_problems_agents_and_spark(env):
     assert (agent["agent"], agent["measurable"], agent["followed"], agent["pass_rate"], agent["thin"]) == ("tonys-pizza", 14, 9, 64, False)
     assert agent["delta_points"] is None and agent["prior_measurable"] == 3  # the prior window is thin
     assert agent["top_gap"]["rule_id"] == env.rules[("never", 1)] and agent["top_gap"]["tone"] == "bad"
+    assert (agent["sessions"], agent["need_attention"], agent["need_attention_pct"], agent["never_sessions"], agent["goal_n"], agent["goal_rate"]) == (14, 5, 36, 5, 14, 100)
+    assert (agent["prior_sessions"], agent["prior_need_attention_pct"], agent["prior_goal_rate"]) == (3, 100, 100)
+    assert problems["never"]["label"] == "Forbidden rule broken"
     [row] = o["scoreboard"]
     assert sum(p["n"] for p in row["spark"]) == 14 and [p["start"] for p in row["spark"]] == [b["start"] for b in o["trend"]["buckets"]]
     assert row["top_failing_rules"][0]["tone"] == "bad"
@@ -223,9 +234,11 @@ def test_callouts_hot_rule_and_no_rising_from_nothing(env):
     o = get(env, "overview", **wide)
     kinds = {c["kind"]: c for c in o["callouts"]}
     hot = kinds["hot_rule"]
-    assert hot["rule_id"] == env.rules[("never", 1)] and hot["title"].endswith("fails 47% of the time") and hot["drill"]["rule_status"] == ["violated"]
+    assert hot["rule_id"] == env.rules[("never", 1)] and hot["title"].endswith("is broken in 47% of sessions") and hot["drill"]["rule_status"] == ["violated"]
     # the window before has no sessions: nothing can be "rising" from it; release 2 is thin, so no release callout
     assert "rising_pattern" not in kinds and "release" not in kinds
+    assert (hot["headline"], hot["now"], hot["now_of"], hot["before"], hot["unit"]) == ("Forbidden rule 1 is broken in 47% of sessions", 8, 17, None, "sessions")
+    assert hot["detail"].startswith("Never say")
     assert o["scoreboard"][0]["callouts"] == len(o["callouts"])
 
 

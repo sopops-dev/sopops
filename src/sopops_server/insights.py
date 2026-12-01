@@ -274,6 +274,16 @@ class Insights:
             q = q.where(S.id.in_(select(PC.session_id).where(PC.procedure_id == f.procedure, PC.applicable.is_(True))))
         return dict(db.exec(q.group_by(S.status)).all())
 
+    def _never_sessions(self, db: Session, f: Filters, by: str) -> dict[Any, int]:
+        """Sessions with at least one forbidden (never) rule broken, per procedure (`by="procedure"`) or agent."""
+        S, R = SessionRecord, RuleResult
+        group = R.procedure_id if by == "procedure" else func.coalesce(S.agent_id, S.agent_ref)
+        q = f.sessions(select(group, func.count(func.distinct(R.session_id))).join(S, S.id == R.session_id))
+        q = q.where(ELIGIBLE, R.kind == "never", R.status.in_(NEVER_FAIL), UNSUPPRESSED)
+        if f.procedure:
+            q = q.where(R.procedure_id == f.procedure)
+        return dict(db.exec(q.group_by(group)).all())
+
     def _grade_scope(self, f, q):
         S, PC = SessionRecord, ProcedureCheck
         q = f.sessions(q)
@@ -306,7 +316,7 @@ class Insights:
             for pid, rid, text, kind, count in db.exec(q.group_by(R.procedure_id, R.rule_id, R.rule_text, R.kind)):
                 key = (pid, lineage_ids.get((pid, rid), rid))
                 counts[key] += count
-                labels[key] = (current.get(key, {}).get("text") or text, "Never rule violated" if kind == "never" else "Required step skipped")
+                labels[key] = (current.get(key, {}).get("text") or text, "Forbidden rule broken" if kind == "never" else "Required step skipped")
         reasons = [dict(procedure_id=pid, rule_id=rid, text=labels[pid, rid][0], reason=labels[pid, rid][1], calls=count)
                    for (pid, rid), count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:10]]
         return dict(average=avg, procedure_average=proc_avg, procedure_n=proc_n, total=total, graded=graded,
@@ -523,7 +533,7 @@ class Insights:
 
     PROBLEMS = (
         ("skipped", "Step skipped", ("skipped",), "step"),
-        ("never", "Never rule broken", NEVER_FAIL, "never"),
+        ("never", "Forbidden rule broken", NEVER_FAIL, "never"),
         ("out_of_order", "Step out of order", ("out_of_order",), "step"),
         ("not_reached", "Ended before a step", ("not_reached",), "step"),
         ("unheeded", "Warning sign unheeded", ("unheeded",), "warning"),
@@ -553,7 +563,7 @@ class Insights:
         agent = func.coalesce(S.agent_id, S.agent_ref)
 
         def load(ff: Filters):
-            q = ff.sessions(select(agent, PC.session_id, PC.result, S.started_at, S.ended_at).join(S, S.id == PC.session_id)).where(ELIGIBLE, PC.result.is_not(None))
+            q = ff.sessions(select(agent, PC.session_id, PC.result, S.started_at, S.ended_at, PC.goal_reached).join(S, S.id == PC.session_id)).where(ELIGIBLE, PC.result.is_not(None))
             if ff.procedure:
                 q = q.where(PC.procedure_id == ff.procedure)
             return list(db.exec(q).all())
@@ -563,10 +573,14 @@ class Insights:
         for row in cur:
             by[row[0]].append(row)
         prior_by: dict[Any, Counter] = defaultdict(Counter)
-        for a, _sid, result, *_ in prior:
+        prior_rows: dict[Any, list] = defaultdict(list)
+        for row in prior:
+            a, _sid, result, *_ = row
+            prior_rows[a].append(row)
             if result in MEASURABLE:
                 prior_by[a]["n"] += 1
                 prior_by[a]["followed"] += result == "followed"
+        nevers = self._never_sessions(db, f, "agent")
         rules: dict[tuple[Any, str, str], list[tuple]] = defaultdict(list)
         for pid, rid, kind, _i, status, a, n in self._rule_rows(db, f, by="agent"):
             if kind != "option":  # a step with OR options counts once, as the step
@@ -587,8 +601,15 @@ class Insights:
                     t = texts.get((pid, rid), {})
                     gap = {"procedure_id": pid, "rule_id": t.get("rule_id", rid), "kind": t.get("kind"), "index": t.get("index"), "text": fill(t["text"], self._variables(db, f, a)) if t.get("text") else None, "n": st["n"], "fails": st["fails"],
                            "fail_rate": st["fail_rate"], "tone": fail_tone(st["fail_rate"], st["n"])}
-            durations = [(_utc(e) - _utc(s)).total_seconds() for *_x, s, e in {r[1]: r for r in rows}.values() if e is not None]
-            out.append({"agent": a, "sessions": len({r[1] for r in rows}), "checks": len(rows), "measurable": len(m), "followed": fol,
+            durations = [(_utc(r[4]) - _utc(r[3])).total_seconds() for r in {r[1]: r for r in rows}.values() if r[4] is not None]
+            sessions, deviated = _session_outcomes(rows)
+            prior_sessions, prior_deviated = _session_outcomes(prior_rows.get(a, []))
+            goals = [r[5] for r in m if r[5] is not None]
+            prior_goals = [r[5] for r in prior_rows.get(a, []) if r[2] in MEASURABLE and r[5] is not None]
+            out.append({"agent": a, "sessions": sessions, "checks": len(rows), "measurable": len(m), "followed": fol,
+                        "goal_n": len(goals), "goal_rate": pct(sum(goals), len(goals)), "prior_goal_rate": pct(sum(prior_goals), len(prior_goals)),
+                        "need_attention": deviated, "need_attention_pct": pct(deviated, sessions), "prior_sessions": prior_sessions,
+                        "prior_need_attention_pct": pct(prior_deviated, prior_sessions), "never_sessions": nevers.get(a, 0),
                         "partial": sum(r[2] == "partial" for r in m), "deviated": sum(r[2] == "deviated" for r in m), "pass_rate": rate,
                         "prior_pass_rate": prate, "prior_measurable": pn, "delta_points": delta_points(rate, prate) if len(m) >= MIN_N and pn >= MIN_N else None,
                         "thin": len(m) < MIN_N, "top_gap": gap, "median_duration_s": _median(durations)})
@@ -602,10 +623,13 @@ class Insights:
         hot = [r for r in ladder if r["kind"] != "warning" and r["n"] >= HOT_MIN_N and (r["fail_rate"] or 0) >= FAIL_BAD]
         if hot:
             r = max(hot, key=lambda r: (r["fail_rate"], r["n"]))
-            label = f"{'Step' if r['kind'] == 'step' else 'Never rule'} {r['index']}"
+            step = r["kind"] == "step"
+            label = f"{'Step' if step else 'Forbidden rule'} {r['index']}"
+            verb = f"fails {r['fail_rate']}% of the time" if step else f"is broken in {r['fail_rate']}% of sessions"
             out.append({"id": f"hot:{procedure_id}:{r['rule_id']}", "kind": "hot_rule", "tone": "bad", "procedure_id": procedure_id, "procedure_name": name,
-                        "rule_id": r["rule_id"], "title": f"{label} of {name} fails {r['fail_rate']}% of the time",
+                        "rule_id": r["rule_id"], "title": f"{label} of {name} {verb}",
                         "body": f"{r['fails']} of {r['n']} sessions: “{r['text']}”",
+                        "headline": f"{label} {verb}", "detail": r["text"], "now": r["fails"], "now_of": r["n"], "before": None, "before_of": None, "unit": "sessions",
                         "drill": {"procedure": procedure_id, "rule": r["rule_id"], "rule_status": list(STEP_FAIL if r["kind"] == "step" else NEVER_FAIL)}})
         # release effect: the latest release in the window against the one before, by the release each session ran
         per: dict[int, list[int]] = defaultdict(lambda: [0, 0])
@@ -622,6 +646,8 @@ class Insights:
                 out.append({"id": f"release:{procedure_id}:{a}:{b}", "kind": "release", "tone": "good" if flag == "improved" else "bad", "procedure_id": procedure_id,
                             "procedure_name": name, "rule_id": None, "title": f"Release #{b} {verb} {name} from {ra}% to {rb}%",
                             "body": f"Followed end to end on {per[b][0]} of {per[b][1]} sessions on #{b}, against {per[a][0]} of {per[a][1]} on #{a}. The two releases' 95% ranges don't overlap, so the change is unlikely to be chance.",
+                            "headline": f"Release #{b} {verb} it from {ra}% to {rb}%", "detail": f"Sessions followed end to end on #{b}, against #{a}. Unlikely to be chance.",
+                            "now": per[b][0], "now_of": per[b][1], "before": per[a][0], "before_of": per[a][1], "unit": "sessions",
                             "drill": {"procedure": procedure_id, "release": b}})
         # warning signs that drop the pass rate
         for w in impact:
@@ -629,6 +655,9 @@ class Insights:
                 out.append({"id": f"warning:{procedure_id}:{w['rule_id']}", "kind": "warning", "tone": "bad", "procedure_id": procedure_id, "procedure_name": name,
                             "rule_id": w["rule_id"], "title": f"{name} passes less often when warning sign {w['index']} comes up",
                             "body": f"Pass rate {w['present_pass_rate']}% of {w['present_n']} checks with the sign, against {w['absent_pass_rate']}% of {w['absent_n']} without it: “{w['text']}”",
+                            "headline": f"Passes less often when warning sign {w['index']} comes up",
+                            "detail": f"Fully followed in {w['present_pass_rate']}% of runs with the sign, against {w['absent_pass_rate']}% without it: “{w['text']}”",
+                            "now": w["present_n"], "now_of": None, "before": None, "before_of": None, "unit": "runs with the sign",
                             "drill": {"procedure": procedure_id, "rule": w["rule_id"], "rule_status": list(WARNING_PRESENT)}})
         # Rising patterns use the same named, recurring issues as the review queue.
         now, before = self._pattern_window_counts(db, f, procedure_id), self._pattern_window_counts(db, f.prior(), procedure_id)
@@ -644,6 +673,7 @@ class Insights:
                 continue
             out.append({"id": f"rising:{p.id}", "kind": "rising_pattern", "tone": "bad", "procedure_id": procedure_id, "procedure_name": name, "rule_id": p.rule_id,
                         "title": f"“{p.name}” is rising on {name}", "body": f"{n} findings in this time range, up from {was} in the period before ({prior_checks} checks then).",
+                        "headline": f"“{p.name}” is rising", "detail": "A pattern of findings that at least doubled.", "now": n, "now_of": None, "before": was, "before_of": None, "unit": "times",
                         "drill": {"pattern": p.id}})
         return out
 
@@ -727,21 +757,25 @@ class Insights:
         excluded_ids = ignored_ids(pats)
         excluded = dict(db.exec(f.sessions(select(ProcedureCheck.procedure_id, func.count(ProcedureCheck.id)).join(SessionRecord, SessionRecord.id == ProcedureCheck.session_id))
                                 .where(ProcedureCheck.excluded_reason.is_not(None)).group_by(ProcedureCheck.procedure_id)).all())
+        never_sessions = self._never_sessions(db, f, "procedure")
         out = []
         for pid in sorted(set(by_proc) | set(prior_by)):
             rows = by_proc.get(pid, [])
             m = [c for c in rows if c[3] in MEASURABLE]
             pm = [c for c in prior_by.get(pid, []) if c[3] in MEASURABLE]
             rate, prate = pct(sum(c[3] == "followed" for c in m), len(m)), pct(sum(c[3] == "followed" for c in pm), len(pm))
+            goals, prior_goals = [c[4] for c in m if c[4] is not None], [c[4] for c in pm if c[4] is not None]
+            sessions, deviated = _session_outcomes(rows, sid=0, result=3)
+            prior_sessions, prior_deviated = _session_outcomes(prior_by.get(pid, []), sid=0, result=3)
             worst = []
-            nevers = 0
+            never_n = 0
             for (p2, rid), rr in per_rule.items():
                 if p2 != pid:
                     continue
                 st = self._rule_stats(rr)
                 t = texts.get((pid, rid), {})
                 if t.get("kind") == "never":
-                    nevers += st["fails"] or 0
+                    never_n += st["fails"] or 0
                 if st["n"] >= MIN_N and st["fails"]:  # a rule judged a handful of times is never "most failed"
                     worst.append({"rule_id": t.get("rule_id", rid), "kind": t.get("kind"), "index": t.get("index"), "text": t.get("text"), "n": st["n"], "fails": st["fails"],
                                   "fail_rate": st["fail_rate"], "tone": fail_tone(st["fail_rate"], st["n"])})
@@ -753,7 +787,10 @@ class Insights:
                 "checks": len(rows), "measurable": len(m), "followed": sum(c[3] == "followed" for c in m), "partial": sum(c[3] == "partial" for c in m),
                 "deviated": sum(c[3] == "deviated" for c in m), "not_measurable": len(rows) - len(m), "excluded": excluded.get(pid, 0),
                 "pass_rate": rate, "prior_pass_rate": prate, "prior_measurable": len(pm), "delta_points": delta_points(rate, prate),
-                "top_failing_rules": worst[:2], "never_violations": nevers, "open_patterns": open_patterns, "suppressed": suppressed,
+                "sessions": sessions, "prior_sessions": prior_sessions, "goal_n": len(goals), "goal_rate": pct(sum(goals), len(goals)),
+                "prior_goal_rate": pct(sum(prior_goals), len(prior_goals)), "need_attention_pct": pct(deviated, sessions),
+                "prior_need_attention_pct": pct(prior_deviated, prior_sessions), "never_sessions": never_sessions.get(pid, 0),
+                "top_failing_rules": worst[:2], "never_violations": never_n, "open_patterns": open_patterns, "suppressed": suppressed,
                 "rules": sum(1 for (p2, _r) in texts if p2 == pid), "spark": self._spark(f, rows), "callouts": 0,
             })
         out.sort(key=lambda r: (r["pass_rate"] if r["pass_rate"] is not None else 101, -r["deviated"]))
@@ -1180,6 +1217,15 @@ class Insights:
     def releases(self, workspace: str) -> list[int]:
         with self._db() as db:
             return sorted(r for r in db.exec(select(SessionRecord.release_id).where(SessionRecord.workspace_id == workspace, SessionRecord.release_id.is_not(None)).distinct()).all())
+
+
+def _session_outcomes(rows: Iterable[tuple], sid: int = 1, result: int = 2) -> tuple[int, int]:
+    """(sessions, sessions whose worst result is deviated) for procedure-check rows."""
+    worst: dict[str, str] = {}
+    for r in rows:
+        if r[sid] not in worst or SEVERITY[r[result]] > SEVERITY[worst[r[sid]]]:
+            worst[r[sid]] = r[result]
+    return len(worst), sum(1 for v in worst.values() if v == "deviated")
 
 
 def _rate_out(st: dict[str, Any]) -> dict[str, Any]:

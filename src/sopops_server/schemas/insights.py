@@ -137,6 +137,14 @@ class ScoreboardRow(BaseModel):
     delta_points: int | None
     top_failing_rules: list[FailingRule] = Field(description="The two rules failing most, among rules judged at least min_n times.")
     never_violations: int
+    sessions: int = Field(0, description="Sessions this procedure was checked on (with a result).")
+    prior_sessions: int = Field(0, description="The same, in the prior window.")
+    goal_n: int = Field(0, description="Measurable checks judged on the goal.")
+    goal_rate: int | None = Field(None, description="Goal reached, out of goal_n.")
+    prior_goal_rate: int | None = None
+    need_attention_pct: int | None = Field(None, description="Sessions where this procedure deviated, out of sessions.")
+    prior_need_attention_pct: int | None = None
+    never_sessions: int = Field(0, description="Sessions that broke at least one of this procedure's never (forbidden) rules.")
     open_patterns: int = Field(description="Patterns (each finding's most specific one) with findings in the window.")
     suppressed: int = Field(0, description="Suppressed findings in the window (not in any other count).")
     rules: int
@@ -171,6 +179,14 @@ class AgentRow(BaseModel):
     prior_measurable: int
     delta_points: int | None = Field(description="Null unless both windows have at least min_n measurable checks.")
     thin: bool
+    goal_n: int = Field(0, description="Measurable checks judged on the goal.")
+    goal_rate: int | None = None
+    prior_goal_rate: int | None = None
+    need_attention: int = Field(0, description="Sessions whose worst check deviated.")
+    need_attention_pct: int | None = None
+    prior_sessions: int = 0
+    prior_need_attention_pct: int | None = None
+    never_sessions: int = Field(0, description="Sessions that broke at least one never (forbidden) rule.")
     top_gap: AgentGap | None = Field(description="The rule this agent fails most, among rules it ran at least agent_min_n times.")
     median_duration_s: float | None
 
@@ -194,6 +210,13 @@ class Callout(BaseModel):
     rule_id: str | None
     title: str
     body: str
+    headline: str | None = Field(None, description="The title without the procedure's name, for a table with a procedure column.")
+    detail: str | None = Field(None, description="One line under the headline (the rule's text, for a hot rule).")
+    now: int | None = Field(None, description="The count behind it in this window.")
+    now_of: int | None = None
+    before: int | None = Field(None, description="The same count in the window before (or on the release before), if it compares.")
+    before_of: int | None = None
+    unit: str | None = Field(None, description="What `now` and `before` count: sessions, times, runs with the sign.")
     drill: CalloutDrill
 
 
