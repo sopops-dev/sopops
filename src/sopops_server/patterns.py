@@ -738,12 +738,15 @@ class Patterns:
 
     # --- themes ----------------------------------------------------------------------------------------------------
 
+    def _theme_rules(self, db, ws, procedure_id):
+        q = select(Pattern).where(Pattern.workspace_id == ws, Pattern.procedure_id == procedure_id, Pattern.kind == "rule")
+        days = window_days(db, ws)
+        return q if days is None else q.where(Pattern.last_seen >= ttl_cutoff(days))
+
     def themes_due(self, ws: str, procedure_id: str) -> bool:
-        """Some rule pattern of the procedure has no theme yet."""
+        """Some eligible rule pattern of the procedure has no theme yet."""
         with self._db() as db:
-            return db.exec(
-                select(func.count(Pattern.id)).where(Pattern.workspace_id == ws, Pattern.procedure_id == procedure_id, Pattern.kind == "rule", Pattern.theme_id.is_(None))
-            ).one() > 0
+            return db.exec(self._theme_rules(db, ws, procedure_id).where(Pattern.theme_id.is_(None)).limit(1)).first() is not None
 
     def regroup_themes(self, ws: str, procedure_id: str, ai: AI | None = None, force: bool = False) -> bool:
         with spend.scope(self.store.engine, ws, "theme"):
@@ -754,7 +757,7 @@ class Patterns:
         if not force and not self.themes_due(ws, procedure_id):
             return False
         with self._db() as db:
-            rule_pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == ws, Pattern.procedure_id == procedure_id, Pattern.kind == "rule")))
+            rule_pats = list(db.exec(self._theme_rules(db, ws, procedure_id)))
             if not rule_pats:
                 return False
             subs: dict[str, list[Pattern]] = defaultdict(list)
