@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, Query
 from ..errors import NotFound, workspace_id
 from ..insights import Filters
 from ..jobs import Jobs
-from ..patterns import ttl_cutoff
+from sqlmodel import Session
+
+from ..patterns import ttl_cutoff, window_days
 from ..schemas import (
     Channel,
     IgnoredPatternsResponse,
@@ -32,7 +34,8 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
     def pattern_filters(workspace: str, window: str | None = Query(None, description="Default 365d."), start: datetime | None = None, end: datetime | None = None,
                         agent: str | None = None, release: list[int] | None = Query(None), channel: Channel | None = None) -> Filters:
         f = Filters.make(workspace_id(workspace), window or "365d", start, end, agent, None, release, channel)
-        cut = ttl_cutoff()  # findings past the TTL aren't part of patterns
+        with Session(store.engine) as db:
+            cut = ttl_cutoff(window_days(db, f.workspace))
         return f.with_(start=cut) if cut is not None and f.start < cut else f
 
     @r.get("/v1/workspaces/{workspace}/patterns", response_model=PatternsResponse, dependencies=OPEN, tags=["patterns"])

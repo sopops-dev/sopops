@@ -15,6 +15,7 @@ class Workspace(SQLModel, table=True):
     )
 
     workspace: str = Field(primary_key=True, max_length=128)
+    pattern_window_days: int | None = Field(default=None, gt=0)
     current_release: int | None = Field(default=None, description="The release agents are served.")
     org_id: str = Field(max_length=36, description="The org it belongs to.")
     spot_check_batch: int | None = Field(default=None, description="How many rule results a spot-check batch draws; null is the default (`labels.SPOT_CHECK_BATCH`).")

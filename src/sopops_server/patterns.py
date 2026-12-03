@@ -59,7 +59,7 @@ from .ai.signatures import (
     ThemeGroup,
     ThemeIn,
 )
-from .orm import Finding, Pattern, ProcedureCheck, RuleResult, SessionRecord, Suggestion, Theme, Verdict
+from .orm import Finding, Pattern, ProcedureCheck, RuleResult, SessionRecord, Suggestion, Theme, Verdict, Workspace
 from .auth import actor
 from .errors import NotFound
 from .labels import latest_calls
@@ -93,15 +93,29 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def ttl_cutoff() -> datetime | None:
+def ttl_cutoff(days: int | None = None) -> datetime | None:
     """Sessions that started before this are too old for patterns (None: no TTL)."""
-    return _now() - FINDING_TTL if FINDING_TTL else None
+    window = FINDING_TTL if days is None else timedelta(days=days)
+    return _now() - window if window else None
 
 
-def _fresh(q):
-    """Only findings on sessions inside the TTL, for a query joined to sessions."""
+def window_days(db, ws):
+    return db.exec(select(Workspace.pattern_window_days).where(Workspace.workspace == ws)).first()
+
+
+def _fresh(q, db, ws=None):
+    if ws is not None:
+        cut = ttl_cutoff(window_days(db, ws))
+        return q if cut is None else q.where(SessionRecord.started_at >= cut)
+    overrides = dict(db.exec(select(Workspace.workspace, Workspace.pattern_window_days)
+                             .where(Workspace.pattern_window_days.is_not(None))).all())
     cut = ttl_cutoff()
-    return q if cut is None else q.where(SessionRecord.started_at >= cut)
+    eligible = SessionRecord.workspace_id.not_in(overrides)
+    if cut is not None:
+        eligible &= SessionRecord.started_at >= cut
+    for key, days in overrides.items():
+        eligible |= (SessionRecord.workspace_id == key) & (SessionRecord.started_at >= ttl_cutoff(days))
+    return q.where(eligible)
 
 
 def _id() -> str:
@@ -308,7 +322,7 @@ class Patterns:
         """Put a checked session's unassigned findings into patterns, then recluster and regroup what's due
         (`recluster=False`: only report what's due, for a background job to pick up)."""
         with self._db() as db:
-            q = _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id))
+            q = _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id), db, workspace)
             findings = list(db.exec(q.where(Finding.workspace_id == workspace, Finding.session_id == session_id, Finding.pattern_id.is_(None))))
         return self._assign_and_follow_up(workspace, findings, ai, recluster)
 
@@ -316,7 +330,7 @@ class Patterns:
         """Every finding without a pattern (a backfill, or after a model outage)."""
         out = Outcome()
         with self._db() as db:
-            q = _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id)).where(Finding.pattern_id.is_(None))
+            q = _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id), db, workspace).where(Finding.pattern_id.is_(None))
             if workspace:
                 q = q.where(Finding.workspace_id == workspace)
             findings = list(db.exec(q))
@@ -500,7 +514,7 @@ class Patterns:
         out = Outcome()
         if workspace is None:
             with self._db() as db:
-                pending = _fresh(select(Finding.workspace_id).join(SessionRecord, SessionRecord.id == Finding.session_id)).where(Finding.pattern_id.is_(None))
+                pending = _fresh(select(Finding.workspace_id).join(SessionRecord, SessionRecord.id == Finding.session_id), db).where(Finding.pattern_id.is_(None))
                 workspaces = set(db.exec(select(Pattern.workspace_id).distinct())) | set(db.exec(pending.distinct()))
             failures = []
             for ws in sorted(workspaces):
@@ -577,7 +591,7 @@ class Patterns:
                 return False
             findings = list(
                 db.exec(
-                    _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id))
+                    _fresh(select(Finding).join(SessionRecord, SessionRecord.id == Finding.session_id), db, ws)
                     .where(Finding.workspace_id == ws, Finding.procedure_id == procedure_id, lineage.in_lineage(Finding.rule_id, ws, procedure_id, rule_id))
                     .order_by(SessionRecord.started_at.desc(), Finding.id)
                 )
@@ -849,14 +863,14 @@ def refresh_counts(db: Session, rule_pat: Pattern) -> None:
     ids = [p.id for p in family]
     rows = db.exec(
         _fresh(select(Finding.pattern_id, func.count(Finding.id), func.count(func.distinct(Finding.session_id)), func.min(SessionRecord.started_at), func.max(SessionRecord.started_at))
-        .join(SessionRecord, SessionRecord.id == Finding.session_id))
+        .join(SessionRecord, SessionRecord.id == Finding.session_id), db, rule_pat.workspace_id)
         .where(Finding.pattern_id.in_(ids))
         .group_by(Finding.pattern_id)
     ).all()
     stats = {r[0]: r[1:] for r in rows}
     total = db.exec(
         _fresh(select(func.count(Finding.id), func.count(func.distinct(Finding.session_id)), func.min(SessionRecord.started_at), func.max(SessionRecord.started_at))
-        .join(SessionRecord, SessionRecord.id == Finding.session_id))
+        .join(SessionRecord, SessionRecord.id == Finding.session_id), db, rule_pat.workspace_id)
         .where(Finding.workspace_id == rule_pat.workspace_id, Finding.procedure_id == rule_pat.procedure_id,
                lineage.in_lineage(Finding.rule_id, rule_pat.workspace_id, rule_pat.procedure_id, rule_pat.rule_id))
     ).one()

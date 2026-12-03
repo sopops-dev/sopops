@@ -517,3 +517,20 @@ def test_index_names_are_renamed_by_the_migration_then_the_backfill(env, monkeyp
     cli(["patterns", "rename", "--database-url", url, "--workspace", "demo"])
     assert "demo: 0 rule patterns renamed" in capsys.readouterr().out  # a model's name is kept
 
+
+
+def test_workspace_window_limits_global_and_scoped_backfill(env, monkeypatch):
+    from sopops_server.orm import Workspace
+    sid = env.send("A")
+    with Session(env.store.engine) as db, db.begin():
+        f = db.exec(select(Finding).where(Finding.session_id == sid)).one()
+        f.pattern_id = None
+        ws_id = f.workspace_id
+        ws = db.get(Workspace, ws_id)
+        ws.pattern_window_days = 14
+    monkeypatch.setattr(patterns_mod, "_now", lambda: T0 + timedelta(days=16))
+    assert env.store.patterns.assign_pending(ai=env.fake).assigned == 0
+    assert env.store.patterns.assign_session(ws_id, sid, env.fake).assigned == 0
+    with Session(env.store.engine) as db, db.begin():
+        db.get(Workspace, ws_id).pattern_window_days = None
+    assert env.store.patterns.assign_pending(ai=env.fake).assigned == 1

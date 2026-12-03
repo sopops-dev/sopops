@@ -241,7 +241,7 @@ def record_fix(engine, ws, card_id, req):
 
 
 def queue(engine, ws):
-    from .patterns import hidden, ttl_cutoff
+    from .patterns import hidden, ttl_cutoff, window_days
     with Session(engine) as db:
         catalog = _catalog(db, ws)
         pats = db.exec(select(Pattern).where(Pattern.workspace_id == ws)).all()
@@ -259,7 +259,8 @@ def queue(engine, ws):
         # A session may occur under several rules on the same card. Count the union inside the database.
         seen = SessionRecord.started_at
         recent = SessionRecord.id
-        cutoff = ttl_cutoff()
+        days = window_days(db, ws)
+        cutoff = ttl_cutoff(days)
         if cutoff:
             recent = case((seen >= cutoff, SessionRecord.id))
         counts = {cid: (n, lifetime, _utc(last)) for cid, n, lifetime, last in db.exec(
@@ -268,7 +269,8 @@ def queue(engine, ws):
             .join(SessionRecord, SessionRecord.id == Finding.session_id)
             .join(Pattern, Pattern.id == Finding.pattern_id)
             .where(Finding.workspace_id == ws, SessionRecord.workspace_id == ws, Pattern.workspace_id == ws,
-                   Finding.suppressed.is_(False), Finding.pattern_id.not_in(gone))
+                   Finding.suppressed.is_(False), Finding.pattern_id.not_in(gone),
+                   *((seen >= cutoff,) if days is not None else ()))
             .group_by(CardMember.card_id))}
         # The tenth latest measurable call in each source flow gives an exposure threshold shared by its cards.
         rank = func.row_number().over(partition_by=ProcedureCheck.procedure_id, order_by=seen.desc())
