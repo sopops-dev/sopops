@@ -274,7 +274,7 @@ export function ProceduresTable({ rows, filters, minN, period }: { rows: Scorebo
           Each session is checked against the procedures that apply to it after it ends. Pick a longer time range or clear a filter.
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[960px] border-collapse text-sm">
             <thead>
               <tr>
@@ -360,7 +360,7 @@ export function CalloutsTable({ callouts, scope, period }: { callouts: Callout[]
     v == null ? <span className="text-muted-foreground">—</span> : of != null ? `${n(v)} of ${n(of)} ${unit ?? ""}`.trim() : `${n(v)} ${unit ?? ""}`.trim();
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[860px] border-collapse text-sm">
           <thead>
             <tr>
@@ -639,7 +639,7 @@ export function AgentsSection({ agents, scope, procedure, minN, period }: { agen
   const sessions = (a: AgentRow, f: SessionFilters = {}) => sessionsHref(ws, { ...(a.agent ? { agent: a.agent } : {}), ...(procedure ? { procedure } : {}), eligible: true, ...f }, scope);
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[960px] border-collapse text-sm">
           <thead>
             <tr>

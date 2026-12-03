@@ -173,7 +173,7 @@ export function AgentsTable({ agents, scope, procedure, minN, agentMinN, loading
       emptyMessage="No sessions were checked in this time range."
       flush
     >
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
             <tr>
