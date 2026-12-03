@@ -10,8 +10,8 @@ const TABS = ["review", "open", "fixing", "fixed", "all", "ignored"] as const;
 const VERDICT_FILTERS = ["none", "has", "any", ...VERDICTS] as const;
 
 export const Route = createFileRoute("/w/$ws/patterns/")({
-  validateSearch: (s: Record<string, unknown>): PatternsSearch & { view?: "grouped" } => ({
-    view: s.view === "grouped" ? "grouped" : undefined,
+  validateSearch: (s: Record<string, unknown>): PatternsSearch & { view?: "grouped" | "individual" } => ({
+    view: s.view === "grouped" || s.view === "individual" ? s.view : undefined,
     tab: TABS.find((t) => t === s.tab),
     procedure: str(s.procedure),
     theme: str(s.theme),
@@ -24,5 +24,5 @@ function Patterns() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   if (!DEMO && search.view === "grouped") return <CorrectionQueueView/>;
-  return <PatternsView search={search} onSearch={(s) => navigate({ search: s, replace: true })} />;
+  return <PatternsView individual={search.view==="individual"} search={search} onSearch={(s) => navigate({ search: {...s,view:search.view}, replace: true })} />;
 }

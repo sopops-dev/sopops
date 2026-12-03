@@ -1,6 +1,7 @@
 // Patterns: every cluster (themes, rule patterns, the patterns they split into) in tabs by review state (needs review, open,
 // fixing, fixed, all), one pattern's page with where its fix stands, and the
 // "wrong?" control on a single finding.
+import { SopReviewList, useSopSummary } from "./sop-review";
 import { DEMO } from "@/lib/demo";
 import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -92,7 +93,7 @@ export function VerdictLegend({ className }: { className?: string }) {
 
 /** The verdict, asked as two questions (`ASK`): is this a problem, then whether the SOP's rule is right. Answer keys
  * go through `keysRef` (the queue's keyboard); the hint under the buttons says what the hovered answer does. */
-function VerdictPicker({
+export function VerdictPicker({
   current,
   busy,
   onPick,
@@ -710,7 +711,9 @@ const matchesVerdict = (v: VerdictOut | null, f: PatternsSearch["verdict"]) => !
 
 /** Patterns needing a look: no verdict yet, or a fix that didn't hold. */
 export function useNeedsReview(ws: string) {
-  const res = useQuery({ ...rq.reviewCount(ws), retry: false });
+  const sop = useSopSummary(ws);
+  const res = useQuery({ ...rq.reviewCount(ws), enabled: DEMO || sop.isError || sop.data?.enabled === false, retry: false });
+  if (sop.data?.enabled) return sop.data.counts.review;
   return res.data ? (res.data.total ?? res.data.items.length) : null;
 }
 
@@ -728,19 +731,26 @@ const TABS: { tab: PatternsTab; label: string; help: string; badge: string }[] =
   },
 ];
 
-export function PatternsView({ search, onSearch }: { search: PatternsSearch; onSearch: (s: PatternsSearch) => void }) {
+export function PatternsView({ search, onSearch, individual = false }: { individual?: boolean; search: PatternsSearch; onSearch: (s: PatternsSearch) => void }) {
   const { ws, cfg } = useWs();
   const qc = useQueryClient();
   const tab: PatternsTab = search.tab ?? "review";
   const states = tab === "all" || tab === "ignored" ? undefined : TAB_STATES[tab];
   const filters = { procedure: search.procedure, theme: search.theme, verdict: tab === "all" || tab === "review" ? search.verdict : undefined };
+  const sopSummary = useSopSummary(ws);
+  const sopMode = !!sopSummary.data?.enabled && !individual;
+  const resolvingMode = !DEMO && !individual && sopSummary.isPending;
+  const scopedTab = tab === "ignored" ? "all" : tab;
+  const sopPage = useTablePage(["ws", ws, "sop-review", scopedTab, filters], (page) =>
+    sdk.listSopReview({ path: { workspace: ws }, query: { ...page, ...filters, tab: scopedTab } }),
+    sopMode && tab !== "ignored", sopSummary.data?.pending ? 30_000 : false);
   const reviewRes = useTablePage(["ws", ws, "review", states, filters], (page) =>
-    sdk.reviewQueue({ path: { workspace: ws }, query: { ...page, ...filters, state: states, regressed_first: tab === "review" } }), tab !== "all" && tab !== "ignored");
+    sdk.reviewQueue({ path: { workspace: ws }, query: { ...page, ...filters, state: states, regressed_first: tab === "review" } }), !resolvingMode && !sopMode && tab !== "all" && tab !== "ignored");
   const all = useTablePage(["ws", ws, "patterns", filters], (page) =>
-    sdk.listPatterns({ path: { workspace: ws }, query: { ...page, ...filters, visible_rows: true } }), tab === "all");
+    sdk.listPatterns({ path: { workspace: ws }, query: { ...page, ...filters, visible_rows: true } }), !sopMode && tab === "all");
   const summary = useQuery({ queryKey: ["ws", ws, "patterns", "summary"], queryFn: () =>
     call(sdk.listPatterns({ path: { workspace: ws }, query: { limit: 1, visible_rows: true } })) });
-  const reviewCounts = useQuery({ ...rq.reviewCount(ws), enabled: tab === "all" || tab === "ignored" });
+  const reviewCounts = useQuery({ ...rq.reviewCount(ws), enabled: !sopMode && (tab === "all" || tab === "ignored") });
   const stateTab = tab === "open" || tab === "fixing" || tab === "fixed" ? tab : null;
   const ignoredRes = useQuery(rq.ignored(ws));
   const ignoredPage = useTablePage(["ws", ws, "ignored", search.procedure], (page) =>
@@ -753,24 +763,27 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
 
   const reviewItems = useMemo(() => reviewRes.data?.items ?? [], [reviewRes.data]);
   const counts = reviewRes.data?.counts ?? reviewCounts.data?.counts;
-  const countOf = (t: PatternsTab): number | null =>
-    t === "all" ? (summary.data?.total_patterns ?? null) : t === "ignored" ? ignoredRes.data?.pattern_ids?.length ?? null : counts ? TAB_STATES[t].reduce((n, st) => n + (counts[st] ?? 0), 0) : null;
-  const procName = (id: string) => cfg.procedures.find((p) => p.id === id)?.name ?? id;
+  const countOf = (t: PatternsTab): number | null => {
+    if (sopMode && t !== "ignored") return sopPage.data?.counts[t] ?? sopSummary.data?.counts[t] ?? null;
+    return t === "all" ? (summary.data?.total_patterns ?? null) : t === "ignored" ? ignoredRes.data?.pattern_ids?.length ?? null : counts ? TAB_STATES[t].reduce((n, st) => n + (counts[st] ?? 0), 0) : null;
+  };
+  const procName = (id: string) => sopPage.data?.procedures[id] ?? cfg.procedures.find((p) => p.id === id)?.name ?? id;
 
   const themes = useMemo(() => {
     const names = new Set<string>();
     for (const i of reviewItems) if (i.theme_name) names.add(i.theme_name);
-    for (const name of summary.data?.themes ?? []) names.add(name);
+    for (const name of sopPage.data?.themes ?? summary.data?.themes ?? []) names.add(name);
     return [...names].sort();
-  }, [reviewItems, summary.data]);
+  }, [reviewItems, summary.data, sopPage.data]);
   const procedures = useMemo(() => {
     const ids = new Set<string>([
+      ...Object.keys(sopPage.data?.procedures??{}),
       ...reviewItems.map((i) => i.procedure_id),
       ...(summary.data?.procedures ?? []),
       ...(ignoredRes.data?.procedures ?? []),
     ]);
     return [...ids].map((id) => [id, procName(id)] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
-  }, [reviewItems, summary.data, ignoredRes.data, cfg]);
+  }, [reviewItems, summary.data, ignoredRes.data, cfg, sopPage.data]);
 
   const inScope = (i: ReviewItem) => (!search.procedure || i.procedure_id === search.procedure) && (!search.theme || i.theme_name === search.theme);
   const scope = JSON.stringify([ws, tab, filters, reviewRes.offset]);
@@ -815,6 +828,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
       <PageTitle
         aside={
           <span className="ml-auto flex flex-wrap items-center gap-2">
+            {sopSummary.data?.enabled && <HrefLink href={wsHref(ws,"patterns")+(sopMode?"?view=individual":"")}>{sopMode?"View individual patterns":"View by SOP"}</HrefLink>}
             {!DEMO && <HrefLink href={wsHref(ws, "patterns") + "?view=grouped"}>Grouped queue</HrefLink>}
             <Hint tip={<TipBody head="Last clustered">{lastClustered ? `Findings were last grouped into patterns ${when(lastClustered)}. It runs on its own every day; Recluster runs it now.` : "Findings haven't been grouped yet. It runs on its own every day."}</TipBody>}>
               <Note>{lastClustered ? `Last clustered ${ago(lastClustered)}` : "Not clustered yet"}</Note>
@@ -827,7 +841,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
       >
         Patterns
       </PageTitle>
-      <Sub>What keeps happening in your sessions, grouped by rule. Answer two questions for each one. Real mistakes and wrong SOPs get an SOP edit, and you can follow it until it holds.</Sub>
+      <Sub>{sopMode?"Review flagged behaviors within each SOP. Expand a behavior to inspect its evidence and decide whether it needs a fix.":"What keeps happening in your sessions, grouped by rule. Answer two questions for each one. Real mistakes and wrong SOPs get an SOP edit, and you can follow it until it holds."}</Sub>
       <Tabs value={tab} onValueChange={(t) => onSearch({ procedure: search.procedure, theme: search.theme, verdict: t === "review" || t === "all" ? search.verdict : undefined, tab: t as PatternsSearch["tab"] })} className="mb-1 gap-0">
         <div className="-mx-1 overflow-x-auto border-b px-1">
           <TabsList variant="line" aria-label="Pattern views" className="h-10 gap-0">
@@ -835,9 +849,9 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
               const n = countOf(t.tab);
               return (
                 <TabsTrigger key={t.tab} value={t.tab} className="flex-none px-3 text-sm">
-                  {t.label}
+                  {sopMode && t.tab==="all"?"All SOPs":t.label}
                   {n != null && n > 0 && (
-                    <Hint focusable={false} tip={t.badge}>
+                    <Hint focusable={false} tip={sopMode && t.tab !== "ignored" ? `SOPs in ${t.label}` : t.badge}>
                       <span className={cn("rounded-full px-2 text-xs tabular-nums", t.tab === "review" ? "bg-warn-soft text-warn" : "bg-muted text-muted-foreground")}>{n}</span>
                     </Hint>
                   )}
@@ -847,7 +861,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
           </TabsList>
         </div>
       </Tabs>
-      <p className="text-muted-foreground mt-2 mb-3 text-sm">{meta.help}</p>
+      <p className="text-muted-foreground mt-2 mb-3 text-sm">{sopMode&&tab==="review"?"SOPs with a recurring flagged behavior in five or more calls, or a behavior that returned after a fix.":meta.help}</p>
       {tab === "review" && (
         <details
           open={verdictLegend.open()}
@@ -881,7 +895,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
           </Hint>
         )}
       </div>
-      {tab === "review" ? (
+      {resolvingMode ? <ReviewQueueSkeleton pageSize={3}/> : sopMode && tab!=="ignored" ? (sopPage.error ? <ErrorBanner error={sopPage.error}/> : sopPage.isPending ? <ReviewQueueSkeleton pageSize={3}/> : <SopReviewList items={sopPage.data?.items??[]} pending={sopPage.data?.pending??0}/>) : tab === "review" ? (
         <ReviewQueue items={queue} loading={reviewRes.isPending} pageSize={reviewRes.pageSize} pageKey={scope} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       ) : tab === "all" ? (
         <AllPatterns items={all.data?.items} loading={all.isPending} error={all.error} onRetry={() => void all.refetch()} search={{ ...search, verdict: verdictFilter }} procName={procName} />
@@ -896,7 +910,7 @@ export function PatternsView({ search, onSearch }: { search: PatternsSearch; onS
       ) : (
         <StateList tab={stateTab} items={(reviewRes.data?.items ?? []).filter(inScope)} loading={reviewRes.isPending} error={reviewRes.error} onRetry={() => void reviewRes.refetch()} />
       )}
-      {tab === "all" ? all.controls : tab === "ignored" ? ignoredPage.controls : reviewRes.controls}
+      {sopMode && tab!=="ignored" ? sopPage.controls : tab === "all" ? all.controls : tab === "ignored" ? ignoredPage.controls : reviewRes.controls}
     </Page>
   );
 }

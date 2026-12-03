@@ -36,6 +36,8 @@ Live UI updates work from any process on Postgres, only from the sopops process 
 
 **Patterns.** Each rule with findings is a pattern, named by the reviewer model ("Didn't read the order back") or by the rule's words without one. At 8 findings it splits into named patterns ("Told the caller a dish is safe") that new findings join. Themes group them by call phase. Names and ids stay stable across reclusters ([how](api/checks-and-review.md#patterns-and-themes)).
 
+**SOP-first review.** Patterns opens with one row per SOP. The Home and sidebar counts use the same queue. A behavior needs evidence on five distinct calls within that SOP and its clustering window, or a confirmed recurrence after a fix. Ten subsequent measurable calls in the SOP without an occurrence move it to Quiet. All SOPs includes quiet and low-volume behaviors. Expand a behavior to inspect its source patterns and an example call. A verdict applies to the displayed sources in that SOP. New sources require their own review. View individual patterns opens the original queue, including patterns awaiting grouping.
+
 **Grouped review.** Patterns → Grouped queue opens a workspace-wide queue of corrections. Each card links to the rules and flows that produced its evidence, their example calls and their proposed SOP edits. Grouping compares the required behavior and its conditions. A single call counts once on a card even when several rules flag it.
 
 - Five distinct affected calls bring a correction into Needs review. Smaller groups are available under Low volume. The displayed call count uses the workspace’s finding window.

@@ -3,7 +3,8 @@
 // only arithmetic is a before/after difference and the sessions it adds up to.
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { q } from "@/lib/api";
+import { useSopSummary } from "./sop-review";
+import { q, call, sdk } from "@/lib/api";
 import { fmtPct } from "@/lib/insights";
 import { KIND, when } from "@/lib/kinds";
 import { rq } from "@/lib/review";
@@ -369,7 +370,13 @@ function LatestSessions() {
 
 export function HomeView() {
   const { ws, legacy, draft } = useWs();
-  const mistakes = useQuery({ ...rq.review(ws), retry: false, enabled: !legacy });
+  const sop = useSopSummary(ws);
+  const sopRows = useQuery({
+    queryKey: ["ws", ws, "sop-review", "home"],
+    queryFn: () => call(sdk.listSopReview({ path: { workspace: ws }, query: { limit: SHOWN } })),
+    enabled: !!sop.data?.enabled && !legacy,
+  });
+  const mistakes = useQuery({ ...rq.review(ws), retry: false, enabled: !legacy && !sop.data?.enabled });
   const needsReview = useNeedsReview(ws);
   const fixes = useQuery({ ...rq.suggestions(ws, "proposed"), retry: false, enabled: !legacy }).data?.items;
   return (
@@ -378,12 +385,14 @@ export function HomeView() {
       <Sub>What needs you in {ws}, and how the last 7 days went.</Sub>
       <Block title="What needs you" tour="needs-you" className="mb-6 grid md:grid-cols-3 md:[&>header]:col-span-3">
         <Queue
-          label="Patterns to review"
+          label={sop.data?.enabled ? "SOPs to review" : "Patterns to review"}
           n={needsReview}
-          items={(mistakes.data?.items ?? []).map((p) => ({ key: p.pattern_id, href: wsHref(ws, "patterns", p.pattern_id), text: p.name ?? "Unnamed mistake" }))}
+          items={sop.data?.enabled
+            ? (sopRows.data?.items ?? []).map(r => ({ key: r.procedure, href: wsHref(ws, "patterns") + "?procedure=" + encodeURIComponent(r.procedure), text: r.name }))
+            : (mistakes.data?.items ?? []).map(p => ({ key: p.pattern_id, href: wsHref(ws, "patterns", p.pattern_id), text: p.name ?? "Unnamed mistake" }))}
           href={wsHref(ws, "patterns")}
-          action="Review patterns"
-          empty="Nothing waiting for a verdict."
+          action={sop.data?.enabled ? "Review SOPs" : "Review patterns"}
+          empty={sop.data?.enabled && sop.data.pending ? "Grouping in progress." : "Nothing waiting for a verdict."}
         />
         <Queue
           label="Fixes waiting"
