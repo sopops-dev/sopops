@@ -70,7 +70,7 @@ export function CorrectionQueueView() {
   const needle = search.trim().toLowerCase();
   const matches = cards.filter(c => tabOf(c) === tab && [c.correction, c.conditions, ...c.patterns.flatMap(p => [p.procedure, p.name])].some(s => s.toLowerCase().includes(needle)));
   return <Page wide>
-    <PageTitle aside={<HrefLink href={wsHref(ws, "patterns") + "?tab=review"}>Source patterns</HrefLink>}>Patterns</PageTitle>
+    <PageTitle aside={<HrefLink href={wsHref(ws, "patterns")}>Back to Patterns</HrefLink>}>Grouped queue</PageTitle>
     <Sub>Review recurring corrections across rules and flows. Each call counts once per correction.</Sub>
     <div className="my-4 flex flex-wrap gap-2">
       {tabs.map(t => <Button key={t} aria-pressed={t === tab} variant={t === tab ? "default" : "outline"} onClick={() => setTab(t)}>{t} · {cards.filter(c => tabOf(c) === t).length}</Button>)}
