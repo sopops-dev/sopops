@@ -50,6 +50,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 import dspy
+from sqlalchemy import update
 from sqlmodel import Session, and_, func, or_, select
 
 from . import lineage, merge
@@ -308,6 +309,7 @@ class Verdicts:
         if verdict not in VERDICTS:
             raise ValueError(f"verdict must be one of {', '.join(VERDICTS)}")
         with self._db() as db, db.begin():
+            db.execute(update(Workspace).where(Workspace.workspace == ws).values(workspace=ws))
             p = self._pattern(db, ws, pattern_id)
             v = Verdict(id=str(uuid.uuid4()), workspace_id=ws, pattern_id=p.id, verdict=verdict, note=note or None, reviewer=reviewer or None, created_at=_now())
             db.add(v)

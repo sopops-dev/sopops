@@ -84,6 +84,16 @@ def test_grouped_queue_lifecycle(client):
     review_cards.reconcile(store.engine, ws, ai)
     assert items()[skip]["id"] == card["id"] and items()[skip]["state"] == "reopened"
 
+    sop = "/v1/workspaces/demo/sop-review"
+    assert client.get(sop).json()["total"] == 0  # a new source alone is not a confirmed recurrence
+    with Session(store.engine) as db, db.begin():
+        finding(db, a, later)
+    result = client.get(sop).json()
+    assert result["counts"]["review"] == 1  # the later call reopened only the upsell SOP
+    assert result["items"][0]["procedure"] == "upsell"
+    assert client.get(sop + "/summary").json()["counts"] == result["counts"]
+    assert client.get(sop, params={"procedure":"basic"}).json()["total"] == 0
+
     # Ten measured calls in only one affected flow cannot retire a shared correction.
     clean = [session(i + 20, now + timedelta(days=1)) for i in range(10)]
     for proc in ("basic", "upsell"):
@@ -92,6 +102,25 @@ def test_grouped_queue_lifecycle(client):
                 db.add(ProcedureCheck(id=uid(), workspace_id=ws, procedure_id=proc, session_id=sid, applicable=True,
                                       result="followed", revision="rev", checked_at=now))
         assert items()[skip]["state"] == ("quiet" if proc == "upsell" else "reopened")
+
+    assert client.get(sop).json()["total"] == 0
+    all_rows = client.get(sop, params={"tab":"all"}).json()["items"]
+    row = next(x for x in all_rows if x["procedure"] == "upsell")
+    selected = row["behaviors"][0]
+    endpoint = sop + "/upsell/" + selected["id"] + "/verdict"
+    payload = dict(request_id=uid(), versions={s["id"]:s["version"] for s in selected["sources"]},
+                   scope_version=selected["scope_version"], verdict="checker_wrong")
+    assert client.post(endpoint.replace("upsell","basic"),json=payload).status_code == 409
+    assert client.post(endpoint,json={**payload,"scope_version":"stale"}).status_code == 409
+    assert client.post(endpoint,json=payload).status_code == 204
+    assert client.post(endpoint,json=payload).status_code == 204
+    assert client.post(endpoint,json={**payload,"request_id":uid()}).status_code == 409
+    from sqlmodel import select
+    from sopops_server.orm import Verdict
+    with Session(store.engine) as db:
+        assert {v.pattern_id for v in db.exec(select(Verdict))} == set(payload["versions"])
+        assert all(f.suppressed == (f.pattern_id in payload["versions"]) for f in db.exec(select(Finding)))
+
 
 
 def test_verification_can_split_a_proposed_merge_and_unknown_keys_fail_closed():

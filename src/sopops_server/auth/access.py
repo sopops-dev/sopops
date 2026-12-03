@@ -127,7 +127,7 @@ ROUTES: dict[str, str] = {
         "file_history",                                         "migrate",         "create_release", "list_releases", "get_release", "activate", "publish", "list_agents",
         "list_fetches", "list_sessions", "stream_sessions", "get_session", "get_capture", "set_livekit", "delete_livekit", "test_livekit",
         "set_post_call_secret", "delete_post_call_secret", "set_elevenlabs_live", "list_tokens", "create_token", "revoke_token", "list_patterns",
-        "get_pattern", "list_ignored_patterns", "ignore_pattern", "restore_pattern", "recluster_patterns", "review_queue", "list_review_cards", "record_card_fix", "group_review_cards", "set_verdict", "override_finding", "label_rule", "spot_checks", "draw_spot_checks",
+        "get_pattern", "list_ignored_patterns", "ignore_pattern", "restore_pattern", "recluster_patterns", "review_queue", "sop_review_summary", "list_sop_review", "save_sop_verdict", "list_review_cards", "record_card_fix", "group_review_cards", "set_verdict", "override_finding", "label_rule", "spot_checks", "draw_spot_checks",
         "get_spot_check_settings", "set_spot_check_settings", "export_regression", "calibrate",
         "list_suggestions", "get_suggestion", "suggest_edit", "apply_suggestion", "rewrite_suggestion", "dismiss_suggestion", "insights_grading", "insights_overview",
         "insights_procedure", "insights_rule", "insights_compare", "insights_versions", "insights_report", "get_rule_lineage", "link_rule", "unlink_rule",

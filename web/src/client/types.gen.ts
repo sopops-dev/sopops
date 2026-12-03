@@ -10006,6 +10006,194 @@ export type SkillOut = {
 };
 
 /**
+ * SopBehavior
+ */
+export type SopBehavior = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Sources
+     */
+    sources: Array<SopSource>;
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Last Seen
+     */
+    last_seen: string | null;
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Example
+     */
+    example: string | null;
+    /**
+     * Rule Text
+     */
+    rule_text: string | null;
+    /**
+     * Scope Version
+     */
+    scope_version: string;
+};
+
+/**
+ * SopReviewPage
+ */
+export type SopReviewPage = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Counts
+     */
+    counts: {
+        [key: string]: number;
+    };
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * Items
+     */
+    items: Array<SopReviewRow>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Next
+     */
+    next: number | null;
+    /**
+     * Procedures
+     */
+    procedures: {
+        [key: string]: string;
+    };
+    /**
+     * Themes
+     */
+    themes: Array<string>;
+};
+
+/**
+ * SopReviewRow
+ */
+export type SopReviewRow = {
+    /**
+     * Procedure
+     */
+    procedure: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Last Seen
+     */
+    last_seen: string | null;
+    /**
+     * Behaviors
+     */
+    behaviors: Array<SopBehavior>;
+};
+
+/**
+ * SopReviewSummary
+ */
+export type SopReviewSummary = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Counts
+     */
+    counts: {
+        [key: string]: number;
+    };
+    /**
+     * Pending
+     */
+    pending: number;
+};
+
+/**
+ * SopSource
+ */
+export type SopSource = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Rule
+     */
+    rule: string;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
+ * SopVerdictIn
+ */
+export type SopVerdictIn = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Versions
+     */
+    versions: {
+        [key: string]: string;
+    };
+    /**
+     * Scope Version
+     */
+    scope_version: string;
+    /**
+     * Verdict
+     */
+    verdict: 'real' | 'acceptable' | 'sop_wrong' | 'checker_wrong';
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Reviewer
+     */
+    reviewer?: string | null;
+};
+
+/**
  * SourcePrompt
  *
  * One existing agent's instructions, as they run today.
@@ -17485,6 +17673,129 @@ export type ReclusterPatternsResponses = {
 };
 
 export type ReclusterPatternsResponse = ReclusterPatternsResponses[keyof ReclusterPatternsResponses];
+
+export type SopReviewSummaryData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/sop-review/summary';
+};
+
+export type SopReviewSummaryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SopReviewSummaryError = SopReviewSummaryErrors[keyof SopReviewSummaryErrors];
+
+export type SopReviewSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: SopReviewSummary;
+};
+
+export type SopReviewSummaryResponse = SopReviewSummaryResponses[keyof SopReviewSummaryResponses];
+
+export type ListSopReviewData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: {
+        /**
+         * Tab
+         */
+        tab?: 'review' | 'all' | 'open' | 'fixing' | 'fixed';
+        /**
+         * Procedure
+         */
+        procedure?: string | null;
+        /**
+         * Theme
+         */
+        theme?: string | null;
+        /**
+         * Verdict
+         */
+        verdict?: 'real' | 'acceptable' | 'sop_wrong' | 'checker_wrong' | 'any' | 'has' | 'none' | null;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/v1/workspaces/{workspace}/sop-review';
+};
+
+export type ListSopReviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSopReviewError = ListSopReviewErrors[keyof ListSopReviewErrors];
+
+export type ListSopReviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: SopReviewPage;
+};
+
+export type ListSopReviewResponse = ListSopReviewResponses[keyof ListSopReviewResponses];
+
+export type SaveSopVerdictData = {
+    body: SopVerdictIn;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Procedure
+         */
+        procedure: string;
+        /**
+         * Card
+         */
+        card: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/sop-review/{procedure}/{card}/verdict';
+};
+
+export type SaveSopVerdictErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveSopVerdictError = SaveSopVerdictErrors[keyof SaveSopVerdictErrors];
+
+export type SaveSopVerdictResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type SaveSopVerdictResponse = SaveSopVerdictResponses[keyof SaveSopVerdictResponses];
 
 export type ListReviewCardsData = {
     body?: never;

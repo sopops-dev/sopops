@@ -202,3 +202,57 @@ class CorrectionCard(BaseModel):
 class CorrectionQueue(BaseModel):
     items: list[CorrectionCard]
     pending: int
+
+
+SopTab = Literal["review", "all", "open", "fixing", "fixed"]
+
+
+class SopSource(BaseModel):
+    id: str
+    name: str
+    rule: str
+    version: str
+
+
+class SopBehavior(BaseModel):
+    id: str
+    name: str
+    description: str | None
+    sources: list[SopSource]
+    calls: int
+    last_seen: datetime | None
+    state: str
+    example: str | None
+    rule_text: str | None
+    scope_version: str
+
+
+class SopReviewRow(BaseModel):
+    procedure: str
+    name: str
+    calls: int
+    last_seen: datetime | None
+    behaviors: list[SopBehavior]
+
+
+class SopReviewSummary(BaseModel):
+    enabled: bool
+    counts: dict[str, int]
+    pending: int
+
+
+class SopReviewPage(SopReviewSummary):
+    items: list[SopReviewRow]
+    total: int
+    next: int | None
+    procedures: dict[str, str]
+    themes: list[str]
+
+
+class SopVerdictIn(BaseModel):
+    request_id: str = Field(min_length=1, max_length=64)
+    versions: dict[str, str] = Field(min_length=1)
+    scope_version: str
+    verdict: VerdictKind
+    note: str | None = Field(default=None, max_length=4000)
+    reviewer: str | None = None

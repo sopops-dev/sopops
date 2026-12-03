@@ -9,8 +9,8 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Query, Response
 
-from .. import review_cards
-from ..schemas.verdicts import CardFixIn, CorrectionQueue
+from .. import review_cards, sop_review
+from ..schemas.verdicts import CardFixIn, CorrectionQueue, SopReviewPage, SopReviewSummary, SopTab, SopVerdictIn
 from ..errors import Conflict, workspace_id
 from ..jobs import Jobs
 from ..pipeline.types import CalibrateRef, SuggestRef
@@ -39,6 +39,26 @@ from .pagination import PageRequest
 
 def router(store: Store, jobs: Jobs) -> APIRouter:
     r = APIRouter()
+
+    @r.get("/v1/workspaces/{workspace}/sop-review/summary", response_model=SopReviewSummary, dependencies=OPEN, tags=["review"])
+    def sop_review_summary(workspace: str) -> dict:
+        return sop_review.page(store, workspace_id(workspace), summary=True)
+
+    @r.get("/v1/workspaces/{workspace}/sop-review", response_model=SopReviewPage, dependencies=OPEN, tags=["review"])
+    def list_sop_review(workspace: str, response: Response, tab: SopTab = "review", procedure: str | None = None,
+                        theme: str | None = None, verdict: VerdictFilter | None = None, offset: int = Query(0, ge=0),
+                        limit: int = Query(10, ge=1, le=100)) -> dict:
+        out = sop_review.page(store, workspace_id(workspace), tab=tab, procedure=procedure, theme=theme,
+                              verdict=verdict, offset=offset, limit=limit)
+        response.headers["X-Total-Count"] = str(out["total"])
+        if out["next"] is not None:
+            response.headers["X-Next-Offset"] = str(out["next"])
+        return out
+
+    @r.post("/v1/workspaces/{workspace}/sop-review/{procedure}/{card}/verdict", status_code=204, dependencies=OPEN, tags=["review"])
+    def save_sop_verdict(workspace: str, procedure: str, card: str, req: SopVerdictIn) -> Response:
+        sop_review.save(store, workspace_id(workspace), procedure, card, req)
+        return Response(status_code=204)
 
     @r.get("/v1/workspaces/{workspace}/review-cards", response_model=CorrectionQueue, dependencies=OPEN, tags=["review"])
     def list_review_cards(workspace: str) -> dict:
