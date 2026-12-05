@@ -29,7 +29,9 @@ from __future__ import annotations
 
 import difflib
 import logging
+import threading
 import uuid
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -81,6 +83,7 @@ def changes(path: str, before: str, after: str) -> str:
 class Suggestions:
     def __init__(self, store: Store):
         self.store = store
+        self._locks = [threading.Lock() for _ in range(64)]
         self._fits: dict[tuple[str, str, tuple[tuple[str, int], ...]], dict[str, Any]] = {}  # since_written by suggestion and head
 
     def _db(self) -> Session:
@@ -91,6 +94,22 @@ class Suggestions:
         if s is None or s.workspace_id != ws:
             raise NotFound(f"no suggestion '{suggestion_id}'")
         return s
+
+    @contextmanager
+    def _locked(self, ws: str, suggestion_id: str):
+        # SQLite lacks row locks. Serialize competing reviewer actions in the local server.
+        local = self._locks[hash(suggestion_id) % len(self._locks)] if self.store.engine.dialect.name == "sqlite" else nullcontext()
+        with local, self._db() as db, db.begin():
+            row = db.get(Suggestion, suggestion_id, with_for_update=True)
+            if row is None or row.workspace_id != ws:
+                raise NotFound(f"no suggestion '{suggestion_id}'")
+            yield db, row
+
+    def delete(self, ws: str, suggestion_id: str) -> None:
+        with self._locked(ws, suggestion_id) as (db, row):
+            if row.status != "proposed":
+                raise Conflict(f"only a proposed suggestion can be deleted; this one is {row.status}")
+            db.delete(row)
 
     def _out(self, db: Session, s: Suggestion, since: dict[str, Any] | None = None) -> dict[str, Any]:
         p = db.get(Pattern, s.pattern_id)
@@ -255,22 +274,23 @@ class Suggestions:
         """A new suggestion for the same pattern, to be generated (`generate`) against the procedure's file as it is
         now, keeping the edits made since this one was written. This one is dismissed, pointing to it. `guidance`
         replaces what this one was asked to do; empty keeps it."""
-        with self._db() as db:
-            old = self._row(db, ws, suggestion_id)
-        if old.status != "proposed":
-            raise Conflict(f"only a proposed suggestion can be rewritten; this one is {old.status}")
-        new = self.create(ws, old.pattern_id, rewrite_of=old.id, guidance=(guidance or "").strip() or old.guidance)
-        self._save(old, status="dismissed", note=REWRITTEN, reviewer=reviewer or old.reviewer)
-        return new
+        with self._locked(ws, suggestion_id) as (db, old):
+            if old.status != "proposed":
+                raise Conflict(f"only a proposed suggestion can be rewritten; this one is {old.status}")
+            new = self.create(ws, old.pattern_id, rewrite_of=old.id, guidance=(guidance or "").strip() or old.guidance)
+            self._update(db, old, status="dismissed", note=REWRITTEN, reviewer=reviewer or old.reviewer)
+            return new
 
     def _save(self, s: Suggestion, **fields: Any) -> dict[str, Any]:
         with self._db() as db, db.begin():
             row = self._row(db, s.workspace_id, s.id)
-            for k, v in {**fields, "updated_at": _now()}.items():
-                setattr(row, k, v)
-            db.add(row)
-        with self._db() as db:
-            return self._out(db, row)
+            return self._update(db, row, **fields)
+
+    def _update(self, db: Session, row: Suggestion, **fields: Any) -> dict[str, Any]:
+        for k, v in {**fields, "updated_at": _now()}.items():
+            setattr(row, k, v)
+        db.flush()
+        return self._out(db, row)
 
     def generate(self, ws: str, suggestion_id: str, ai: AI | None = None) -> dict[str, Any]:
         """Ask the reasoning model for the edit and check it. Does nothing unless the suggestion is `generating`."""
@@ -348,37 +368,35 @@ class Suggestions:
 
     def apply(self, ws: str, suggestion_id: str, reviewer: str | None = None) -> dict[str, Any]:
         """A pull request when the workspace has a repo connection, else a draft edit of the procedure's file."""
-        with self._db() as db:
-            s = self._row(db, ws, suggestion_id)
+        with self._locked(ws, suggestion_id) as (db, s):
             p = db.get(Pattern, s.pattern_id)
-        if s.status != "proposed":
-            raise Conflict(f"only a proposed suggestion can be applied; this one is {s.status}")
-        assert s.path is not None and s.new_text is not None
-        since = self._since(s, self._head(ws))
-        assert since is not None
-        if since["state"] == "conflict":
-            why = (f"the merged file doesn't compile: {since['issues']}" if since["issues"] and not since["conflicts"] else
-                   since["issues"] or ("the same part of the file was changed" if len(since["conflicts"]) == 1 else f"{len(since['conflicts'])} parts of the file were changed both ways"))
-            raise Conflict(f"the procedure changed since this suggestion was written, and the two don't merge ({why}). Rewrite it against the current text.")
-        text, merged = (since["merged_text"], since["head_version"]) if since["state"] == "merges" else (s.new_text, None)
-        repo = github.repo_connection(self.store, ws)
-        name = p.name if p else s.pattern_id
-        if repo is not None:
-            agents = [a["agent"] for a in (s.plan or {}).get("agents", [])]
-            body = "\n\n".join(x for x in (s.rationale, f"Pattern: {name}", f"Agents whose instructions change: {', '.join(agents) or 'none'}",
-                                            "Merged with changes made to the file since it was written." if merged else None, "Suggested by sopops.") if x)
-            url = github.open_pull_request(self.store, ws, {s.path: text}, f"{s.procedure_id}: {name}", body)
-            return self._save(s, status="pr_open", pr_url=url, reviewer=reviewer or s.reviewer, pr_opened_at=_now(), merged_into_version=merged)
-        written = self.store.edit(ws, {s.path: text}, author=reviewer or "sopops", note=f"Suggestion for “{name}”" + (" (merged with changes made since)" if merged else ""))
-        version = next((w["version"] for w in written if w["path"] == s.path), None)
-        return self._save(s, status="applied", reviewer=reviewer or s.reviewer, applied_at=_now(), merged_into_version=merged, applied_version=version)
+            if s.status != "proposed":
+                raise Conflict(f"only a proposed suggestion can be applied; this one is {s.status}")
+            assert s.path is not None and s.new_text is not None
+            since = self._since(s, self._head(ws))
+            assert since is not None
+            if since["state"] == "conflict":
+                why = (f"the merged file doesn't compile: {since['issues']}" if since["issues"] and not since["conflicts"] else
+                       since["issues"] or ("the same part of the file was changed" if len(since["conflicts"]) == 1 else f"{len(since['conflicts'])} parts of the file were changed both ways"))
+                raise Conflict(f"the procedure changed since this suggestion was written, and the two don't merge ({why}). Rewrite it against the current text.")
+            text, merged = (since["merged_text"], since["head_version"]) if since["state"] == "merges" else (s.new_text, None)
+            repo = github.repo_connection(self.store, ws)
+            name = p.name if p else s.pattern_id
+            if repo is not None:
+                agents = [a["agent"] for a in (s.plan or {}).get("agents", [])]
+                body = "\n\n".join(x for x in (s.rationale, f"Pattern: {name}", f"Agents whose instructions change: {', '.join(agents) or 'none'}",
+                                                "Merged with changes made to the file since it was written." if merged else None, "Suggested by sopops.") if x)
+                url = github.open_pull_request(self.store, ws, {s.path: text}, f"{s.procedure_id}: {name}", body)
+                return self._update(db, s, status="pr_open", pr_url=url, reviewer=reviewer or s.reviewer, pr_opened_at=_now(), merged_into_version=merged)
+            written = self.store.edit(ws, {s.path: text}, author=reviewer or "sopops", note=f"Suggestion for “{name}”" + (" (merged with changes made since)" if merged else ""))
+            version = next((w["version"] for w in written if w["path"] == s.path), None)
+            return self._update(db, s, status="applied", reviewer=reviewer or s.reviewer, applied_at=_now(), merged_into_version=merged, applied_version=version)
 
     def dismiss(self, ws: str, suggestion_id: str, note: str | None = None, reviewer: str | None = None) -> dict[str, Any]:
-        with self._db() as db:
-            s = self._row(db, ws, suggestion_id)
-        if s.status in ("applied", "pr_open", "merged"):
-            raise Conflict(f"this suggestion is already {s.status}")
-        return self._save(s, status="dismissed", note=note or None, reviewer=reviewer or s.reviewer)
+        with self._locked(ws, suggestion_id) as (db, s):
+            if s.status in ("applied", "pr_open", "merged"):
+                raise Conflict(f"this suggestion is already {s.status}")
+            return self._update(db, s, status="dismissed", note=note or None, reviewer=reviewer or s.reviewer)
 
 
 def _utc(at: datetime | None) -> datetime | None:

@@ -488,6 +488,8 @@ def test_suggestions_retry_apply_and_dismiss(env):
     assert env.client.post(f"{WS}/suggestions/{sid}/apply").status_code == 409  # only once
     assert env.client.get(f"{WS}/patterns/{never['pattern_id']}").json()["suggestions"][0]["status"] == "applied"
 
+    assert env.client.delete(f"{WS}/suggestions/{sid}").status_code == 409
+
     # a suggestion made before the file changed can't be applied; it can be dismissed
     env.model.edits = [fixed.replace("lookup_allergens", "the allergen lookup")]
     env.store.edit("demo", {PATH: old})
@@ -510,6 +512,25 @@ def suggested(env, pattern_id: str, edit) -> dict:
     s = env.client.get(f"{WS}/suggestions/{s['suggestion_id']}").json()
     assert s["status"] == "proposed", s
     return s
+
+
+def test_delete_proposed_suggestion(env):
+    for _ in range(3):
+        env.send("A")
+    pid = rule_pattern(env)["pattern_id"]
+    verdict(env, pid, "acceptable")
+    old = env.files[PATH]
+    s = suggested(env, pid, old.replace(STEP, STEP.replace("allergy", "allergy, and who it is for")))
+    sid = s["suggestion_id"]
+    url = f"{WS}/suggestions/{sid}"
+    assert env.client.delete(f"/v1/workspaces/other/suggestions/{sid}").status_code == 404
+    assert env.client.delete(url).status_code == 204
+    assert env.client.get(url).status_code == 404
+    assert env.client.delete(url).status_code == 404
+    assert sid not in {x["suggestion_id"] for x in env.client.get(f"{WS}/suggestions").json()["items"]}
+    pattern = env.client.get(f"{WS}/patterns/{pid}").json()
+    assert sid not in {x["suggestion_id"] for x in pattern["suggestions"]}
+    assert env.client.get(f"{WS}/draft").json()["items"] == []
 
 
 def test_suggestions_made_before_another_was_applied_merge_into_it(env):

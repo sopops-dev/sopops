@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, Query
+from fastapi import APIRouter, BackgroundTasks, Query, Response
 
 from ..errors import workspace_id
 from ..jobs import Jobs
@@ -67,5 +67,11 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
     def dismiss_suggestion(workspace: str, suggestion_id: str, req: DismissIn | None = None) -> dict:
         req = req or DismissIn()
         return store.suggestions.dismiss(workspace_id(workspace), suggestion_id, req.note, req.reviewer)
+
+    @r.delete("/v1/workspaces/{workspace}/suggestions/{suggestion_id}", status_code=204, dependencies=OPEN, tags=["suggestions"])
+    def delete_suggestion(workspace: str, suggestion_id: str) -> Response:
+        """Permanently delete a proposed fix. Other statuses return 409."""
+        store.suggestions.delete(workspace_id(workspace), suggestion_id)
+        return Response(status_code=204)
 
     return r

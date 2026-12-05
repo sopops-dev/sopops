@@ -397,6 +397,7 @@ A procedure with fewer than 5 labeled sessions, or no rule with 3 labeled failur
 | `POST /v1/workspaces/{ws}/suggestions/{id}/apply` | `{reviewer?}`. A pull request or a draft edit, merged with changes made since when they don't overlap. `409` when it isn't proposed or is in conflict. |
 | `POST /v1/workspaces/{ws}/suggestions/{id}/rewrite` | `{reviewer?, guidance?}`. A new suggestion against the procedure as it is now; without `guidance` it keeps the old one's. Returns it, `generating`. `409` unless it's proposed. |
 | `POST /v1/workspaces/{ws}/suggestions/{id}/dismiss` | `{note?, reviewer?}`. |
+| `DELETE /v1/workspaces/{ws}/suggestions/{id}` | Permanently deletes a proposed fix. Returns `204` on success, `404` for an unknown fix, or `409` for another status. |
 
 **`GET /review`** returns `{items, total, counts, clustered_at}`: recurring named issues in the requested review states, most sessions first, with `counts` per state. Query: `state` (repeatable; default `needs_review` and `regressed`) and `limit` (default 50, at most 500). Set `named_only=false` to inspect historical review states on unclustered rules.
 

@@ -258,7 +258,7 @@ export function SuggestionView({ id }: { id: string }) {
   const go = useGo();
   const repo = useQuery({ ...repoQuery(ws), retry: false });
   const res = useQuery({ ...rq.suggestion(ws, id), refetchInterval: (query) => (query.state.data?.status === "generating" ? 2500 : false) });
-  const [busy, setBusy] = useState<null | "apply" | "dismiss" | "regenerate" | "rewrite">(null);
+  const [busy, setBusy] = useState<null | "apply" | "dismiss" | "delete" | "regenerate" | "rewrite">(null);
   const [note, setNote] = useState("");
   const [dismissing, setDismissing] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -287,11 +287,19 @@ export function SuggestionView({ id }: { id: string }) {
   const since = open ? s.since_written : null;
   const conflict = since?.state === "conflict";
 
-  const act = async (what: "apply" | "dismiss" | "regenerate" | "rewrite", guidance: string | null = null) => {
+  const act = async (what: "apply" | "dismiss" | "delete" | "regenerate" | "rewrite", guidance: string | null = null) => {
     setAsking(null);
     setBusy(what);
     setError(null);
     try {
+      if (what === "delete") {
+        await call(sdk.deleteSuggestion({ path: { workspace: ws, suggestion_id: id } }));
+        await go(wsHref(ws, "suggestions"), { replace: true });
+        qc.removeQueries({ queryKey: rq.suggestion(ws, id).queryKey, exact: true });
+        await refresh(qc, ws);
+        toast.success("Proposed fix deleted.");
+        return;
+      }
       if (what === "apply") {
         const r = await review.apply(ws, id, author());
         const merged = r.merged_into_version != null ? " Merged with the changes made since." : "";
@@ -315,7 +323,7 @@ export function SuggestionView({ id }: { id: string }) {
     } catch (e) {
       const stale = what === "apply" && e instanceof ApiError && e.status === 409;
       setError(stale && !/rewrite/i.test(e.message) ? new Error(`${e.message} If the procedure changed since this suggestion was written, rewrite it against the current text.`) : e);
-      if (stale) await refresh(qc, ws);
+      if (stale || (what === "delete" && e instanceof ApiError && e.status === 409)) await refresh(qc, ws);
     } finally {
       setBusy(null);
     }
@@ -396,6 +404,11 @@ export function SuggestionView({ id }: { id: string }) {
               {busy === "apply" ? <Loader2 className="animate-spin" /> : pr ? <GitPullRequest /> : null}
               {pr ? "Open PR" : "Save as draft"}
             </Button>
+          )}
+          {open && (
+            <ConfirmButton variant="outline" className="text-err" confirm="Permanently delete?" disabled={!!busy} onConfirm={() => void act("delete")}>
+              Delete fix
+            </ConfirmButton>
           )}
           {open &&
             (dismissing ? (

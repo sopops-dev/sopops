@@ -18356,6 +18356,40 @@ export type ListSuggestionsResponses = {
 
 export type ListSuggestionsResponse = ListSuggestionsResponses[keyof ListSuggestionsResponses];
 
+export type DeleteSuggestionData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+        /**
+         * Suggestion Id
+         */
+        suggestion_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/suggestions/{suggestion_id}';
+};
+
+export type DeleteSuggestionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteSuggestionError = DeleteSuggestionErrors[keyof DeleteSuggestionErrors];
+
+export type DeleteSuggestionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteSuggestionResponse = DeleteSuggestionResponses[keyof DeleteSuggestionResponses];
+
 export type GetSuggestionData = {
     body?: never;
     path: {

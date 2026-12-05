@@ -10633,6 +10633,49 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Delete Suggestion",
+        "description": "Permanently delete a proposed fix. Other statuses return 409.",
+        "operationId": "delete_suggestion",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "suggestion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Suggestion Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/workspaces/{workspace}/patterns/{pattern_id}/suggest": {
