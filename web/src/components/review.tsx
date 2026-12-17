@@ -1,6 +1,8 @@
 // Patterns: every cluster (themes, rule patterns, the patterns they split into) in tabs by review state (needs review, open,
 // fixing, fixed, all), one pattern's page with where its fix stands, and the
 // "wrong?" control on a single finding.
+import { CreateWatch, PatternNav } from "./pattern-watches";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { SopReviewList, useSopSummary } from "./sop-review";
 import { DEMO } from "@/lib/demo";
 import { useTablePage } from "./table-page";
@@ -731,7 +733,7 @@ const TABS: { tab: PatternsTab; label: string; help: string; badge: string }[] =
   },
 ];
 
-export function PatternsView({ search, onSearch, individual = false }: { individual?: boolean; search: PatternsSearch; onSearch: (s: PatternsSearch) => void }) {
+export function PatternsView({ search, onSearch, hostedWatches = false, individual = false }: { hostedWatches?: boolean; individual?: boolean; search: PatternsSearch; onSearch: (s: PatternsSearch) => void }) {
   const { ws, cfg } = useWs();
   const qc = useQueryClient();
   const tab: PatternsTab = search.tab ?? "review";
@@ -830,17 +832,35 @@ export function PatternsView({ search, onSearch, individual = false }: { individ
           <span className="ml-auto flex flex-wrap items-center gap-2">
             {sopSummary.data?.enabled && <HrefLink href={wsHref(ws,"patterns")+(sopMode?"?view=individual":"")}>{sopMode?"View individual patterns":"View by SOP"}</HrefLink>}
             {!DEMO && <HrefLink href={wsHref(ws, "patterns") + "?view=grouped"}>Grouped queue</HrefLink>}
-            <Hint tip={<TipBody head="Last clustered">{lastClustered ? `Findings were last grouped into patterns ${when(lastClustered)}. It runs on its own every day; Recluster runs it now.` : "Findings haven't been grouped yet. It runs on its own every day."}</TipBody>}>
-              <Note>{lastClustered ? `Last clustered ${ago(lastClustered)}` : "Not clustered yet"}</Note>
-            </Hint>
-            <Button size="sm" variant="outline" onClick={recluster} disabled={reclustering} title="Group new findings, and regroup rules that are due">
-              <RefreshCw className={cn(reclustering && "animate-spin")} /> {reclustering ? "Reclustering…" : "Recluster"}
-            </Button>
+            {hostedWatches ? (
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" aria-label="Pattern actions">•••</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>{lastClustered ? `Last clustered ${ago(lastClustered)}` : "No clusters yet"}</DropdownMenuLabel>
+                    <DropdownMenuItem disabled={reclustering} onSelect={recluster}>Recluster</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <CreateWatch />
+              </>
+            ) : (
+              <>
+                <Hint tip={<TipBody head="Last clustered">{lastClustered ? `Findings were last grouped into patterns ${when(lastClustered)}. It runs on its own every day; Recluster runs it now.` : "Findings haven't been grouped yet. It runs on its own every day."}</TipBody>}>
+                  <Note>{lastClustered ? `Last clustered ${ago(lastClustered)}` : "Not clustered yet"}</Note>
+                </Hint>
+                <Button size="sm" variant="outline" onClick={recluster} disabled={reclustering} title="Group new findings, and regroup rules that are due">
+                  <RefreshCw className={cn(reclustering && "animate-spin")} /> {reclustering ? "Reclustering…" : "Recluster"}
+                </Button>
+              </>
+            )}
           </span>
         }
       >
         Patterns
       </PageTitle>
+      {hostedWatches && <PatternNav/>}
       <Sub>{sopMode?"Review flagged behaviors within each SOP. Expand a behavior to inspect its evidence and decide whether it needs a fix.":"What keeps happening in your sessions, grouped by rule. Answer two questions for each one. Real mistakes and wrong SOPs get an SOP edit, and you can follow it until it holds."}</Sub>
       <Tabs value={tab} onValueChange={(t) => onSearch({ procedure: search.procedure, theme: search.theme, verdict: t === "review" || t === "all" ? search.verdict : undefined, tab: t as PatternsSearch["tab"] })} className="mb-1 gap-0">
         <div className="-mx-1 overflow-x-auto border-b px-1">

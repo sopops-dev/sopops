@@ -6,6 +6,7 @@ import { plural, when } from "@/lib/kinds";
 import { useWs, wsHref } from "@/lib/workspace";
 import { ErrorBanner, PageTitle, Sub } from "./bits";
 import { HrefLink } from "./href-link";
+import { CreateWatch, PatternNav } from "./pattern-watches";
 import { Page } from "./item-shell";
 import { Button } from "./ui/button";
 
@@ -56,7 +57,7 @@ function Card({ card, ws }: { card: CorrectionCard; ws: string }) {
   </details>;
 }
 
-export function CorrectionQueueView() {
+export function CorrectionQueueView({ hostedWatches = false }: { hostedWatches?: boolean }) {
   const { ws } = useWs();
   const qc = useQueryClient();
   const res = useQuery({ ...cardQuery(ws), refetchInterval: q => q.state.data?.pending ? 15_000 : false });
@@ -70,7 +71,8 @@ export function CorrectionQueueView() {
   const needle = search.trim().toLowerCase();
   const matches = cards.filter(c => tabOf(c) === tab && [c.correction, c.conditions, ...c.patterns.flatMap(p => [p.procedure, p.name])].some(s => s.toLowerCase().includes(needle)));
   return <Page wide>
-    <PageTitle aside={<HrefLink href={wsHref(ws, "patterns")}>Back to Patterns</HrefLink>}>Grouped queue</PageTitle>
+    <PageTitle aside={hostedWatches ? <div className="ml-auto"><CreateWatch/></div> : <HrefLink href={wsHref(ws, "patterns")}>Back to Patterns</HrefLink>}>Grouped queue</PageTitle>
+    {hostedWatches && <PatternNav/>}
     <Sub>Review recurring corrections across rules and flows. Each call counts once per correction.</Sub>
     <div className="my-4 flex flex-wrap gap-2">
       {tabs.map(t => <Button key={t} aria-pressed={t === tab} variant={t === tab ? "default" : "outline"} onClick={() => setTab(t)}>{t} · {cards.filter(c => tabOf(c) === t).length}</Button>)}
