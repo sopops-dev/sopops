@@ -410,7 +410,7 @@ const ROLE: Record<SessionTurn["role"], { label: string; className: string }> = 
   system: { label: "System", className: "text-muted-foreground" },
 };
 
-function Turn({ turn, index, marks, activeKey, onSelect }: { turn: SessionTurn; index: number; marks?: ReturnType<TurnMarks["get"]>; activeKey: string | null; onSelect: (key: string | null) => void }) {
+function Turn({ turn, index, marks, activeKey, onSelect, focused }: { focused?: boolean; turn: SessionTurn; index: number; marks?: ReturnType<TurnMarks["get"]>; activeKey: string | null; onSelect: (key: string | null) => void }) {
   const r = ROLE[turn.role];
   const extra = turn as SessionTurn & { name?: string; interrupted?: boolean };
   const quiet = turn.role === "tool" || turn.role === "system";
@@ -425,6 +425,7 @@ function Turn({ turn, index, marks, activeKey, onSelect }: { turn: SessionTurn; 
         quiet && "text-sm",
         finding && "border-l-err",
         active && "bg-muted",
+        focused && "bg-brand-soft border-l-primary",
       )}
     >
       <span className="text-muted-foreground pt-px font-mono text-xs" title={`Turn ${index}`}>
@@ -464,7 +465,7 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
   // Opened at a finding: once the session loads, scroll to its turn (or the rule's first evidence).
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || !res.data || !at?.procedure || !at.rule) return;
+    if (opened.current || !res.data || !at || (at.turn == null && (!at.procedure || !at.rule))) return;
     opened.current = true;
     const rule = res.data.checks.find((c) => c.procedure_id === at.procedure)?.rules.find((r) => r.rule_id === at.rule);
     const turn = at.turn ?? rule?.evidence.find((e) => e.turn != null)?.turn;
@@ -533,7 +534,7 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
           {s.turns.length ? (
             <ol>
               {s.turns.map((t, i) => (
-                <Turn key={i} index={i} turn={t} marks={marks.get(i)} activeKey={activeKey} onSelect={(k) => select(k)} />
+                <Turn key={i} focused={at?.turn === i && !activeKey} index={i} turn={t} marks={marks.get(i)} activeKey={activeKey} onSelect={(k) => select(k)} />
               ))}
             </ol>
           ) : (
