@@ -64,7 +64,7 @@ export function jsonText(v: unknown): string {
 /** On one line: a scalar as it is, a nested value as its JSON, shortened with its shape. */
 export function jsonInline(v: unknown, max = 40): string {
   const p = parsed(v);
-  if (p == null) return "—";
+  if (p == null) return "-";
   if (!isNested(p)) return String(p);
   const json = JSON.stringify(p) ?? "";
   if (json.length <= max) return json;

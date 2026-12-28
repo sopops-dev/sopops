@@ -1,4 +1,5 @@
 // The pages that aren't forms: lists, overview, instructions, unpublished changes, releases, convert, home.
+import { ChevronRight } from "lucide-react";
 import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -9,6 +10,7 @@ import { textCount } from "@/lib/diff";
 import { KIND, type Kind, type ListKind, itemOfPath, kindOfComponent, platformName, platformRefName, plural, when } from "@/lib/kinds";
 import type { Item } from "@/lib/model";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
+import { SkeletonPage, SkeletonRows } from "./ui/skeleton";
 import { Banner, ConfirmButton, Counts, ErrorBanner, IssueList, LintList, Note, PageTitle, Panel, Segmented, Sub, Tag } from "./bits";
 import { ChangeList, useFieldChanges } from "./change-list";
 import { DiffView } from "./diff-view";
@@ -89,8 +91,8 @@ export function ListView({ kind }: { kind: ListKind }) {
         {KIND[kind].many}
       </PageTitle>
       <Sub>{INTRO[kind]}</Sub>
-      {rows.isError ? <ErrorBanner error={rows.error} /> : rows.isPending ? <Note>Loading…</Note> : items.length ? (
-        <table className="w-full border-collapse">
+      {rows.isError ? <ErrorBanner error={rows.error} /> : rows.isPending ? <SkeletonRows /> : items.length ? (
+        <div className="overflow-x-auto"><table className="w-full border-collapse">
           <thead>
             <tr>
               {cols[kind].map(([h]) => (
@@ -116,7 +118,7 @@ export function ListView({ kind }: { kind: ListKind }) {
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       ) : (
         <Note>No {KIND[kind].many.toLowerCase()} yet.</Note>
       )}
@@ -138,7 +140,7 @@ function Parts({ components }: { components: Component[] }) {
             key={i}
             href={href(kind, c.id)}
             title={`${KIND[kind].one}, version ${c.version ?? "?"}`}
-            className="bg-card text-foreground rounded-full border px-2 py-px text-xs hover:no-underline hover:bg-muted"
+            className="bg-card text-foreground border px-2 py-px text-xs hover:no-underline hover:bg-muted"
           >
             {c.kind === "agent" ? "Agent setup" : model.itemName(kind, c.id)} v{c.version ?? "?"}
           </HrefLink>
@@ -177,7 +179,7 @@ export function PromptView({ id }: { id: string }) {
   const rel = useQuery({ ...q.release(ws, d.release ?? 0), enabled: !!d.release });
   if (!cfg.agents.some((a) => a.id === id)) return <Missing kind="agent" id={id} />;
   const head = <ItemHeader kind="agent" id={id} title={id} tab="prompt" />;
-  if (d.release && rel.isPending) return <Page wide>{head}<p className="text-muted-foreground">Loading…</p></Page>;
+  if (d.release && rel.isPending) return <Page wide>{head}<SkeletonRows /></Page>;
   if (rel.isError) return <Page wide>{head}<ErrorBanner error={rel.error} /></Page>;
   const draft = d.agents.find((a) => a.agent === id);
   const liveAgent = rel.data?.agents[id];
@@ -212,7 +214,7 @@ export function PromptView({ id }: { id: string }) {
       ? "The draft gives this agent the same instructions as the live release."
       : status === "added"
         ? "This agent isn't live yet. It gets these instructions once you publish."
-        : "The draft changes this agent's instructions. The agent gets it once you publish.";
+        : "The draft changes this agent's instructions. It goes live once you publish.";
   return (
     <Page wide>
       {head}
@@ -263,8 +265,8 @@ export function PromptView({ id }: { id: string }) {
 export function Collapsible({ open: initial, summary, children }: { open: boolean; summary: ReactNode; children: ReactNode }) {
   return (
     <details open={initial} className="group bg-card mb-2 rounded-xl border">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
-        <span className="text-muted-foreground transition-transform group-open:rotate-90">▸</span>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-2 hover:bg-muted [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="text-muted-foreground size-4 transition-transform group-open:rotate-90" />
         {summary}
       </summary>
       <div className="px-4 pb-3.5">{children}</div>
@@ -295,14 +297,14 @@ export function ChangedItem({ i, open = true }: { i: DraftItem; open?: boolean }
       open={open}
       summary={
         <>
-          <Tag tone={i.change}>{CHANGE_LABEL[i.change]}</Tag>
+          <Tag tone={i.change === "deleted" ? "deleted" : undefined}>{CHANGE_LABEL[i.change]}</Tag>
           <b>{i.name}</b>
           <span className="text-muted-foreground">{KIND[i.kind].one}</span>
           {n > 0 && <Note>{plural(n, "field", "fields")}</Note>}
           <span className="flex-1" />
           {i.change !== "deleted" && (
             <HrefLink href={href(i.kind, i.id)} className="text-sm" onClick={(e) => e.stopPropagation()}>
-              Open
+              Open {KIND[i.kind].one.toLowerCase()}
             </HrefLink>
           )}
         </>
@@ -320,7 +322,7 @@ export function ChangedAgent({ a, open }: { a: DraftAgent; open: boolean }) {
       open={open}
       summary={
         <>
-          <Tag tone={a.status}>{{ added: "New agent", changed: "Instructions change", removed: "Removed", unchanged: "Unchanged" }[a.status]}</Tag>
+          {(a.status === "added" || a.status === "removed") && <Tag tone={a.status === "removed" ? "removed" : undefined}>{a.status === "added" ? "New agent" : "Removed"}</Tag>}
           <b>{a.agent}</b>
           <span className="text-muted-foreground">{platformRefName(a.platform_ref)}</span>
           <Counts {...textCount(a.released_prompt, a.prompt)} />
@@ -347,12 +349,6 @@ export function ChangesView() {
   return (
     <Page>
       <PageTitle
-        aside={
-          <>
-            {d.items.length > 0 && <Tag tone="changed" big>{plural(d.items.length, "change", "changes")}</Tag>}
-            {changed.length > 0 && <Tag tone="changed" big>{plural(changed.length, "agent changes", "agents change")}</Tag>}
-          </>
-        }
       >
         Unpublished changes
       </PageTitle>
@@ -367,7 +363,7 @@ export function ChangesView() {
       {d.items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pb-2">
           <Button disabled={errors.length > 0} onClick={() => setPublishing(true)}>
-            Publish…
+            Publish changes
           </Button>
           <Note>You'll see a summary and add a release note before anything goes live.</Note>
         </div>
@@ -440,8 +436,8 @@ export function ReleasesView() {
       <PageTitle>Releases</PageTitle>
       <Sub>Each publish makes a release. Agents get the live release when a call starts. Roll back to an older one from its row, or open it to see what's in it first.</Sub>
       {error != null && <ErrorBanner error={error} />}
-      {rows.isError ? <ErrorBanner error={rows.error} /> : rows.isPending ? <Note>Loading…</Note> : releases.length ? (
-        <table className="w-full border-collapse">
+      {rows.isError ? <ErrorBanner error={rows.error} /> : rows.isPending ? <SkeletonRows /> : releases.length ? (
+        <div className="overflow-x-auto"><table className="w-full border-collapse">
           <thead>
             <tr>
               {["Release", "Note", "Published", ""].map((h) => (
@@ -474,7 +470,7 @@ export function ReleasesView() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : (
         <Note>Nothing published yet. Saved edits wait under Unpublished changes.</Note>
       )}
@@ -489,7 +485,7 @@ export function ReleaseView({ number }: { number: number }) {
   const rel = useQuery(q.release(ws, number));
   // `current` changes on activate, so read it from the release list rather than the cached detail
   const { releases } = useWs();
-  if (rel.isPending) return <Page><p className="text-muted-foreground">Loading…</p></Page>;
+  if (rel.isPending) return <SkeletonPage />;
   if (rel.isError) return <Page><ErrorBanner error={rel.error} /></Page>;
   const r: ReleaseDetail = rel.data;
   const current = releases.find((x) => x.number === number)?.current ?? r.current;
@@ -521,7 +517,7 @@ export function ReleaseView({ number }: { number: number }) {
         </div>
       )}
       <Panel title="Agents">
-        <table className="w-full border-collapse">
+        <div className="overflow-x-auto"><table className="w-full border-collapse">
           <tbody>
             {Object.entries(r.agents).map(([id, a]) => (
               <tr key={id}>
@@ -535,11 +531,11 @@ export function ReleaseView({ number }: { number: number }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </Panel>
       <PushResultsPanel number={number} live={current} />
       <Panel title="Built from">
-        <table className="w-full border-collapse">
+        <div className="overflow-x-auto"><table className="w-full border-collapse">
           <tbody>
             {(
               [
@@ -555,7 +551,7 @@ export function ReleaseView({ number }: { number: number }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </Panel>
     </Page>
   );
@@ -588,7 +584,7 @@ export function ConvertView() {
           : `Your team's files are stored in the format of sop v0.0.8 and earlier (then named sopc), where shared instructions chose their agents. Now each agent lists the blocks it uses, in order. Converting runs sop migrate: every agent's instructions stay the same, except that its own text moves to the top.`}
       </Sub>
       {plan.isPending ? (
-        <p className="text-muted-foreground">Checking what converting changes…</p>
+        <SkeletonRows rows={3} />
       ) : plan.isError ? (
         <ErrorBanner error={plan.error} lead="It can't be converted:" />
       ) : !plan.data.needed ? (

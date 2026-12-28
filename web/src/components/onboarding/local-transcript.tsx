@@ -21,7 +21,7 @@ function transcriptText(raw: string, json: boolean) {
             .join(" ")
         : text;
       return typeof parts === "string" && parts.trim()
-        ? [String(turn.role ?? "Speaker") + " · " + parts.trim()]
+        ? [String(turn.role ?? "Speaker") + ", " + parts.trim()]
         : [];
     })
     .join("\n");
@@ -101,7 +101,7 @@ export function LocalTranscript({ sample }: { sample: () => void }) {
                 {text}
               </pre>
               <div className="flex flex-wrap gap-2">
-                {["Followed", "Missed step", "Doesn’t apply"].map((v) => (
+                {["Followed", "Missed step", "Doesn't apply"].map((v) => (
                   <Button type="button"
                     key={v}
                     size="sm"

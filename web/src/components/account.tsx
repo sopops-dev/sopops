@@ -20,6 +20,7 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { appPath, assignApp } from "@/lib/paths";
+import { SkeletonRows } from "./ui/skeleton";
 
 /** Pages anyone can open: signing in, signing up, the first run, a link that sets a password, and invite and join links. */
 const OPEN_PAGES = ["/sign-in", "/sign-up", "/welcome", "/set-password", "/invite", "/join"];
@@ -35,7 +36,7 @@ const NO_TEAM_PAGES = ["/support"];
 export function AuthGate({ children }: { children: (auth: AuthState) => ReactNode }) {
   const auth = useAuth();
   const { pathname, searchStr } = useLocation();
-  if (auth.isPending) return <main className="text-muted-foreground px-8 py-6">Loading…</main>;
+  if (auth.isPending) return <main className="px-8 py-6"><SkeletonRows /></main>;
   if (auth.isError)
     return (
       <main className="px-8 py-6">
@@ -242,7 +243,7 @@ function NameYourTeam({ email }: { email: string }) {
         <Input id="new-team-name" autoFocus aria-label="Team name" className="h-10" value={name} onChange={(e) => setName(e.target.value)} />
         {error && <Banner tone="err">{error}</Banner>}
         <Button type="submit" className="h-10" disabled={busy || !name.trim()}>
-          Create
+          Create team
         </Button>
       </form>
       <div className="mt-5 text-sm">

@@ -38,7 +38,7 @@ const WHERE: Choice<Where>[] = [
   { value: "sopops", title: "In sopops", text: "You edit and publish them here, and your repository doesn't change." },
   {
     value: "repo",
-    title: "In sopops and your repository — Coming soon",
+    title: "In sopops and your repository (coming soon)",
     text: "They live as a sop project in your GitHub repository, and fixes arrive as pull requests.",
     icon: <GitHubIcon size={14} />,
     disabled: true,
@@ -381,7 +381,7 @@ function PasteSource() {
         </div>
         <StartImport
           label={`Import ${plural(ready.length, "agent", "agents")}`}
-          busyLabel="Starting…"
+          busyLabel="Starting"
           disabled={!ready.length}
           body={() => ({
             author: author(),
@@ -442,7 +442,7 @@ function PlatformSource({ platform }: { platform: "elevenlabs" | "vapi" }) {
               placeholder={platform === "vapi" ? "Private key" : "xi-api-key"}
             />
             <Button variant="outline" disabled={!key.trim() || listing} onClick={list}>
-              {listing ? "Reading…" : "List agents"}
+              {listing ? "Reading" : "List agents"}
             </Button>
           </div>
         </div>
@@ -476,7 +476,7 @@ function PlatformSource({ platform }: { platform: "elevenlabs" | "vapi" }) {
         {agents && (
           <StartImport
             label={`Import ${plural(picked.size, "agent", "agents")}`}
-            busyLabel="Reading instructions…"
+            busyLabel="Reading instructions"
             disabled={!picked.size}
             body={() => ({ author: author(), platform: { platform, api_key: key, agent_ids: [...picked] } })}
           />
@@ -525,7 +525,7 @@ function AgentSource({ mode }: { mode: "hosted" | "repo" }) {
       {agentReady && (
         <div className="grid justify-items-start gap-2">
           <Button disabled={busy} onClick={start}>
-            {busy ? "Creating…" : "Create token and commands"}
+            {busy ? "Creating" : "Create token and commands"}
           </Button>
           <Note>The token works for 2 hours, only for importing into your team. It can't publish anything.</Note>
         </div>

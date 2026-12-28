@@ -9,7 +9,7 @@ export function CheckMetadata({ model, promptVersion, releaseId }: { model: stri
         <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
         Check details
       </summary>
-      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-l pl-3">
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 pl-4">
         {models.length > 0 && <><dt>Models</dt>
         <dd className="min-w-0 space-y-1">{models.map((name) => <div key={name} className="break-words [overflow-wrap:anywhere]">{name}</div>)}</dd></>}
         {promptVersion && <><dt>Prompt</dt><dd className="break-words [overflow-wrap:anywhere]">{promptVersion}</dd></>}

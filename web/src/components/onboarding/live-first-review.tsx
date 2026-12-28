@@ -64,8 +64,8 @@ export function LiveFirstReview({
   if (!introduced)
     return (
       <StepShell
-        title={`Hi${first ? " " + first : ""}, let’s grade one of your agent’s real calls`}
-        sub="A quick look at sopops: we grade one of your real calls against your agent’s instructions."
+        title={`Hi${first ? " " + first : ""}, let's grade one of your agent's real calls`}
+        sub="A quick look at sopops: we grade one of your real calls against your agent's instructions."
         position={1}
         total={3}
         primary={{
@@ -75,16 +75,16 @@ export function LiveFirstReview({
         }}
         wide
       >
-        <ol className="mb-8 grid list-decimal gap-1.5 pl-5 text-[15px] leading-relaxed">
+        <ol className="mb-8 grid list-decimal gap-1.5 pl-5 text-base leading-relaxed">
           <li>
-            Connect your coding agent in your agent’s project
+            Connect your coding agent in your agent's project
             <p className="mt-0.5 text-sm italic text-muted-foreground">
-              Ideally it has access to your agent’s instructions/prompts and
+              Ideally it has access to your agent's instructions/prompts and
               sessions.
             </p>
           </li>
           <li>Pick the agent to review</li>
-          <li>Pick a call you’re OK with us analyzing</li>
+          <li>Pick a call you're OK with us analyzing</li>
           <li>We grade it</li>
           <li>You review the grade</li>
         </ol>
@@ -104,7 +104,7 @@ export function LiveFirstReview({
                 "auto",
                 "YOLO",
                 Zap,
-                "Claude / Codex picks the agent and call (steps 2–4). Come back when the grade is ready.",
+                "Claude / Codex picks the agent and call (steps 2 to 4). Come back when the grade is ready.",
               ],
             ] as const
           ).map(([value, label, Icon, detail]) => (
@@ -201,7 +201,7 @@ function Handoff({
 Authorization: Bearer ${k.token}
 Keep that credential local and out of files and logs.
 
-GET /session to verify the destination. Find the agent’s current instructions and show me the agent, source and destination before transferring them. If there are several agents, ask me which one. After I confirm, POST /extraction with {"prompts":[{"name":"…","platform":"…","platform_id":"…","prompt":"…","tools":[]}]}. Follow its returned guide and proposal schema, preserving the original wording. POST /progress with step and message as you work. PUT /proposal with proposal and originals. Leave my production prompt and repository unchanged.`;
+GET /session to verify the destination. Find the agent's current instructions and show me the agent, source and destination before transferring them. If there are several agents, ask me which one. After I confirm, POST /extraction with {"prompts":[{"name":"…","platform":"…","platform_id":"…","prompt":"…","tools":[]}]}. Follow its returned guide and proposal schema, preserving the original wording. POST /progress with step and message as you work. PUT /proposal with proposal and originals. Leave my production prompt and repository unchanged.`;
   return (
     <StepShell
       title={
@@ -226,7 +226,7 @@ GET /session to verify the destination. Find the agent’s current instructions 
         (prompt ? (
           <>
             <p className="mb-3 text-sm">
-              Paste this in Claude / Codex on this Mac, with your agent’s
+              Paste this in Claude / Codex on this Mac, with your agent's
               repository open. This workspace token expires in two hours.
             </p>
             <CopyBlock
@@ -247,7 +247,7 @@ GET /session to verify the destination. Find the agent’s current instructions 
       <div aria-live="polite" className="mt-4 border-t pt-4 text-sm">
         {imp.data?.error ||
           events.data?.at(-1)?.message ||
-          (waiting ? "Waiting for your instructions…" : imp.data?.status)}
+          (waiting ? "Waiting for your instructions" : imp.data?.status)}
       </div>
     </StepShell>
   );

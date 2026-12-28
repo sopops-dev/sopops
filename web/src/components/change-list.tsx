@@ -34,7 +34,7 @@ export function useFieldChanges() {
   const listChanges = (a: string[], b: string[]): Bit[] => {
     const bits: Bit[] = [
       ...b.filter((x) => !a.includes(x)).map((x): Bit => ({ t: `+ ${name(x)}`, c: "add" })),
-      ...a.filter((x) => !b.includes(x)).map((x): Bit => ({ t: `− ${name(x)}`, c: "del" })),
+      ...a.filter((x) => !b.includes(x)).map((x): Bit => ({ t: `- ${name(x)}`, c: "del" })),
     ];
     const keptA = a.filter((x) => b.includes(x)),
       keptB = b.filter((x) => a.includes(x));
@@ -90,7 +90,7 @@ export function useFieldChanges() {
         const bits: Bit[] = [];
         for (const k of keys) {
           if (!(k in va)) bits.push({ t: `+ ${k}`, c: "add" });
-          else if (!(k in vb)) bits.push({ t: `− ${k}`, c: "del" });
+          else if (!(k in vb)) bits.push({ t: `- ${k}`, c: "del" });
           else if (va[k] !== vb[k]) bits.push({ t: `${k} changed`, c: "mod" });
         }
         out.push({
@@ -105,7 +105,7 @@ export function useFieldChanges() {
                     <tr key={k} className="[&>td]:py-0.5 [&>td]:pr-2 [&>td]:align-top">
                       <td>{k}</td>
                       <td>{k in va ? <span className="was">{va[k]}</span> : <span className="text-muted-foreground text-sm">not set</span>}</td>
-                      <td className="text-muted-foreground">→</td>
+                      <td className="text-muted-foreground">to</td>
                       <td>{k in vb ? <span className="now">{vb[k]}</span> : <span className="text-muted-foreground text-sm">removed</span>}</td>
                     </tr>
                   ))}
@@ -144,7 +144,7 @@ export function ChangeList({ kind, before, after }: { kind: Kind; before: Record
             <div className="mt-1 flex flex-wrap items-baseline gap-2">
               <span className="was">{c.values[0]}</span>
               <span className="text-muted-foreground" aria-label="becomes">
-                →
+               
               </span>
               <span className="now">{c.values[1]}</span>
             </div>

@@ -32,7 +32,7 @@ function ruleSkip(r: Refusal): string {
   return `Kept: ${r.message}`;
 }
 
-const fmt = (x: number | null | undefined) => (x == null ? "—" : x.toFixed(2));
+const fmt = (x: number | null | undefined) => (x == null ? "-" : x.toFixed(2));
 
 type Run = { busy?: "preview" | "apply"; result?: CalibratedProcedure; error?: unknown };
 
@@ -60,7 +60,7 @@ export function CalibrationCard() {
   return (
     <Panel title="Calibration">
       <div className="text-muted-foreground mb-3 space-y-2 text-sm">
-        <p>Use your verdicts and “wrong?” marks to tune how strictly the checker scores each procedure. Calibration needs both of the following:</p>
+        <p>Use your verdicts and "wrong?" marks to tune how strictly the checker scores each procedure. Calibration needs both of the following:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>At least 5 sessions with a reviewed finding</li>
           <li>At least one rule with 3 judged findings</li>
@@ -78,10 +78,10 @@ export function CalibrationCard() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 flex-1 font-medium">{p.name}</span>
                   <Button size="sm" variant="outline" disabled={!!r.busy} onClick={() => void run(p.id, true)} title="Fit the thresholds to your labels without saving">
-                    {r.busy === "preview" && <Loader2 className="animate-spin" />} Preview
+                    {r.busy === "preview" && <Loader2 className="animate-spin" />} Preview thresholds
                   </Button>
                   <ConfirmButton size="sm" disabled={!!r.busy} confirm="Save new thresholds?" onConfirm={() => void run(p.id, false)} title="Fit the thresholds and save them">
-                    {r.busy === "apply" && <Loader2 className="animate-spin" />} Apply
+                    {r.busy === "apply" && <Loader2 className="animate-spin" />} Save thresholds
                   </ConfirmButton>
                 </div>
                 {r.busy && <p className="text-muted-foreground mt-2 text-sm" role="status">Fitting to your labels. This can take a minute.</p>}

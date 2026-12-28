@@ -8,7 +8,7 @@ import { type TokenOut, call, q, sdk } from "@/lib/api";
 import { platformName, when } from "@/lib/kinds";
 import { usePlatforms } from "@/lib/platforms";
 import { useWs } from "@/lib/workspace";
-import { Banner, ConfirmButton, ErrorBanner, Note, Panel, Tag } from "./bits";
+import { Banner, ConfirmButton, ErrorBanner, Note, Panel } from "./bits";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
@@ -112,11 +112,7 @@ export function TokensPanel() {
                   <code>{t.prefix}…</code> {t.name && <span>{t.name}</span>}
                 </td>
                 <td className="border-b py-2 pr-2">
-                  <span className="flex flex-wrap gap-1">
-                    {t.scopes.map((s) => (
-                      <Tag key={s}>{s}</Tag>
-                    ))}
-                  </span>
+                  {t.scopes.join(", ")}
                 </td>
                 <td className="border-b py-2 pr-2">
                   made {when(t.created_at)}
@@ -144,7 +140,7 @@ export function TokensPanel() {
           </Label>
           <Input id="tok-name" className="h-8 w-[200px]" placeholder={`e.g. ${platformName(plats.first)} agents`} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <fieldset className="flex flex-wrap gap-3 pb-2">
+        <fieldset className="flex flex-wrap h-8 items-center gap-3">
           <legend className="sr-only">Scopes</legend>
           {SCOPES.map(({ scope, label, help }) => (
             <span key={scope} className="flex items-center gap-2 text-sm" title={help}>

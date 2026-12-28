@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Eye, Plus } from "lucide-react";
+import { ArrowLeft, Eye, Plus } from "lucide-react";
 import { useWs, wsHref } from "@/lib/workspace";
 import { when } from "@/lib/kinds";
 import { watches, type Watch } from "@/lib/watches";
+import { fmtNum } from "@/lib/format";
+import { SkeletonRows } from "./ui/skeleton";
 import { ErrorBanner, Note, PageTitle, Sub } from "./bits";
 import { HrefLink, useGo } from "./href-link";
 import { Page } from "./item-shell";
@@ -193,7 +195,7 @@ function WatchForm({ close }: { close: () => void }) {
           <Button
             disabled={!title.trim() || !description.trim() || create.isPending}
           >
-            {create.isPending ? "Creating…" : "Create watch"}
+            {create.isPending ? "Creating" : "Create watch"}
           </Button>
         </DialogFooter>
       </form>
@@ -205,7 +207,7 @@ function Scope({ watch }: { watch: Watch }) {
   const { cfg } = useWs();
   return (
     <>
-      {watch.agent_id || "All agents"} ·{" "}
+      {watch.agent_id || "All agents"},{" "}
       {cfg.procedures.find((p) => p.id === watch.procedure_id)?.name ||
         watch.procedure_id ||
         "All procedures"}
@@ -243,9 +245,9 @@ export function WatchesView({ id }: { id?: string }) {
               ? `Matches and calls checked in the last ${list.data.items[0].window_days} days.`
               : "Track behaviors your team wants to measure across calls."}
           </Sub>
-          {list.isPending && <Note>Loading watches…</Note>}
+          {list.isPending && <SkeletonRows />}
           {list.error && (
-            <ErrorBanner error={list.error} lead="Couldn’t load watches." />
+            <ErrorBanner error={list.error} lead="Couldn't load watches." />
           )}
           {list.data?.items.length === 0 && (
             <div className="rounded-lg border border-dashed p-8 text-center">
@@ -288,17 +290,7 @@ export function WatchesView({ id }: { id?: string }) {
                         </div>
                       </td>
                       <td className="px-4">
-                        <span
-                          className={
-                            w.active ? "text-ok" : "text-muted-foreground"
-                          }
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="mr-1.5 inline-block size-1.5 rounded-full bg-current"
-                          />
-                          {w.active ? "Active" : "Paused"}
-                        </span>
+                        {w.active ? "Active" : "Paused"}
                       </td>
                       <td className="px-4 tabular-nums">{w.match_count}</td>
                       <td className="px-4 tabular-nums">{w.checked_count}</td>
@@ -342,9 +334,9 @@ function WatchEvidence({ id }: { id: string }) {
         All watches
       </HrefLink>
       {detail.error && (
-        <ErrorBanner error={detail.error} lead="Couldn’t load watch." />
+        <ErrorBanner error={detail.error} lead="Couldn't load watch." />
       )}
-      {detail.isPending && <Note>Loading watch…</Note>}
+      {detail.isPending && <SkeletonRows />}
       {w && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -361,13 +353,13 @@ function WatchEvidence({ id }: { id: string }) {
           {active.error && <ErrorBanner error={active.error} />}
           <Sub>{w.description}</Sub>
           <Note>
-            <Scope watch={w} /> · {w.active ? "Active" : "Paused"}
+            <Scope watch={w} />, {w.active ? "Active" : "Paused"}
           </Note>
           <div className="bg-muted/40 my-5 rounded-lg border px-5 py-4">
             <span className="text-2xl font-semibold tabular-nums">
-              {w.match_count.toLocaleString()}
+              {fmtNum(w.match_count)}
             </span>{" "}
-            matches in {w.checked_count.toLocaleString()} calls checked
+            matches in {fmtNum(w.checked_count)} calls checked
             <div className="text-muted-foreground mt-1 text-xs">
               Last {w.window_days} days
             </div>
@@ -382,27 +374,26 @@ function WatchEvidence({ id }: { id: string }) {
           )}
           <ul className="divide-y">
             {w.matches.map((m) => (
-              <li className="py-3" key={m.session_id}>
+              <li className="hover:bg-muted relative px-2 py-3" key={m.session_id}>
                 <HrefLink
-                  className="inline-flex items-center gap-1 text-sm font-medium"
+                  className="text-foreground text-sm font-medium after:absolute after:inset-0"
                   href={
                     wsHref(ws, "sessions", m.session_id) +
                     (m.turn_index != null ? "?turn=" + m.turn_index : "")
                   }
                 >
-                  {m.agent_id || "Call"} · {when(m.started_at)}
-                  <ChevronRight className="size-3" />
+                  {m.agent_id || "Call"}, {when(m.started_at)}
                 </HrefLink>
                 {m.evidence.map((e, i) => (
                   <blockquote
                     key={i}
-                    className="text-muted-foreground mt-2 border-l-2 pl-3 text-sm"
+                    className="text-muted-foreground mt-1 text-sm"
                   >
                     <HrefLink
                       href={
                         wsHref(ws, "sessions", m.session_id) + "?turn=" + e.turn
                       }
-                      className="text-foreground"
+                      className="text-foreground relative z-10"
                     >
                       {e.quote}
                     </HrefLink>
@@ -421,7 +412,7 @@ function WatchEvidence({ id }: { id: string }) {
                 Previous
               </Button>
               <Note>
-                {offset + 1}–{offset + w.matches.length} of {w.match_count}
+                {offset + 1} to {offset + w.matches.length} of {w.match_count}
               </Note>
               <Button
                 variant="outline"

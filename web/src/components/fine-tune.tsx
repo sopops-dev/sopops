@@ -38,9 +38,9 @@ function CheckerSpotChecks() {
     <>
       <h2 className="mt-6 flex items-center gap-2 text-base font-semibold">
         Checker spot checks
-        <Hint tip={<TipBody head="Keyboard">j / k move between rules · 1 the checker was right · 2 it was wrong, then pick what actually happened · n add a note</TipBody>}>
+        <Hint tip={<TipBody head="Keyboard">j / k move between rules, 1 the checker was right, 2 it was wrong, then pick what actually happened, n add a note</TipBody>}>
           <span className="text-muted-foreground ml-auto hidden items-center gap-1 text-xs font-normal sm:inline-flex">
-            <Keyboard className="size-3.5" /> j k · 1 2 · n
+            <Keyboard className="size-3.5" /> j k, 1 2, n
           </span>
         </Hint>
       </h2>

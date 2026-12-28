@@ -84,7 +84,7 @@ export function SopSource() {
           {repo.data && (
             <Hint focusable={false} tip={<TipBody head={`${repo.data.owner}/${repo.data.repo}`}>Reads the {repo.data.path || "repository root"} folder on {repo.data.base_branch}, as it is now. Your drafts don't change until you apply.</TipBody>}>
               <Button variant="outline" disabled={!!busy} onClick={() => void start({ from_repo: true })}>
-                <GitBranch /> {busy === "repo" ? "Reading…" : `Read it from ${repo.data.owner}/${repo.data.repo}`}
+                <GitBranch /> {busy === "repo" ? "Reading" : `Read it from ${repo.data.owner}/${repo.data.repo}`}
               </Button>
             </Hint>
           )}
@@ -107,7 +107,7 @@ export function SopSource() {
       {error ? <ErrorBanner error={error} lead="The import can't start:" /> : null}
       <div>
         <Button disabled={!!busy || !files || !hasConfig(files)} onClick={() => files && void start({ files })}>
-          {busy === "files" ? "Checking…" : "Import the project"}
+          {busy === "files" ? "Checking" : "Import the project"}
         </Button>
       </div>
     </div>
@@ -225,7 +225,7 @@ export function SopReview({ imp, proposal }: { imp: ImportOut; proposal: Proposa
       {error ? <ErrorBanner error={error} lead="That didn't work:" /> : null}
       <div className="bg-card sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center gap-2 border-t px-4 py-3 md:-mx-8 md:px-8">
         <Button onClick={apply} disabled={!!busy || errors.length > 0}>
-          {busy === "apply" ? "Applying…" : "Apply as drafts"}
+          {busy === "apply" ? "Applying" : "Apply as drafts"}
         </Button>
         <Note>Writes the project's {plural(files.length, "file", "files")} as drafts. Review them in Unpublished changes, then publish.</Note>
         <span className="flex-1" />
@@ -245,7 +245,7 @@ export function SopReview({ imp, proposal }: { imp: ImportOut; proposal: Proposa
               Cancel
             </Button>
             <Button disabled={!!busy} onClick={() => editing && void saveOriginal(editing, text)}>
-              {busy === "original" ? "Checking…" : "Save and check"}
+              {busy === "original" ? "Checking" : "Save and check"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -261,7 +261,7 @@ function FidelityLine({ agent, f, has, onEdit }: { agent: string; f?: AgentFidel
   const loose = f?.not_verbatim ?? [];
   const rules = f?.rules ?? 0;
   const verbatim = f?.rules_verbatim ?? 0;
-  const dash = <span className="text-muted-foreground">—</span>;
+  const dash = <span className="text-muted-foreground">-</span>;
   return (
     <>
       <tr>
@@ -326,7 +326,7 @@ function FidelityLine({ agent, f, has, onEdit }: { agent: string; f?: AgentFidel
               ))}
               {changed.map((c, i) => (
                 <li key={`c${i}`}>
-                  <Tag tone="warn">changed</Tag> <s className="text-muted-foreground">{c.original}</s> → {c.now}
+                  Changed: <s className="text-muted-foreground">{c.original}</s> to {c.now}
                 </li>
               ))}
               {loose.map((r, i) => (

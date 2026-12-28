@@ -74,7 +74,7 @@ export function Backfill({ platform }: { platform: Platform }) {
       ) : (
         <>
           {latest.data && <Finished run={latest.data} ws={ws} />}
-          {preview.isPending && latest.isSuccess && <Note>Counting the calls on {name}…</Note>}
+          {preview.isPending && latest.isSuccess && <Note>Counting the calls on {name}</Note>}
           {preview.isError && <ErrorBanner error={preview.error} />}
           {preview.data && <Preview p={preview.data} busy={busy} onStart={start} onRecount={recount} counting={preview.isFetching} />}
         </>
@@ -132,7 +132,7 @@ function Progress({ run }: { run: BackfillOut }) {
             {run.failed > 0 && `, ${run.failed} failed`}.
           </>
         ) : (
-          "Listing the calls…"
+          "Listing the calls"
         )}
       </p>
       <div className="bg-muted h-1.5 overflow-hidden rounded-full" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>

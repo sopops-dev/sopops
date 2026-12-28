@@ -34,7 +34,7 @@ const WEBHOOK: Record<Platform, { path: string; steps: ReactNode[] }> = {
     steps: [
       <>In the agent's settings on ElevenLabs, set <b>Conversation initiation webhook</b> to this address.</>,
       <>Add the header <code>X-SopOps-Secret</code> with the webhook secret. Save it as a workspace secret on ElevenLabs first.</>,
-      <>Under <b>Security → Overrides</b>, turn on <b>System prompt</b> (ElevenLabs' name for the agent's instructions) so sopops can set it.</>,
+      <>Under <b>Security, then Overrides</b>, turn on <b>System prompt</b> (ElevenLabs' name for the agent's instructions) so sopops can set it.</>,
     ],
   },
   vapi: {
@@ -204,7 +204,7 @@ function PlatformRow({ creds }: { creds: PlatformCredentials }) {
                 Test
               </Button>
               <ConfirmButton size="sm" variant="ghost" className="text-err" confirm="Click again: pushes stop" onConfirm={() => remove("api-key")}>
-                Remove
+                Remove key
               </ConfirmButton>
             </>
           ) : (
@@ -225,7 +225,7 @@ function PlatformRow({ creds }: { creds: PlatformCredentials }) {
                 onChange={(e) => setKey(e.target.value)}
               />
               <Button size="sm" type="submit" disabled={busy || !key.trim()}>
-                Save
+                Save key
               </Button>
             </form>
           )}
@@ -242,7 +242,7 @@ function PlatformRow({ creds }: { creds: PlatformCredentials }) {
                 Replace
               </ConfirmButton>
               <ConfirmButton size="sm" variant="ghost" className="text-err" confirm="Click again to remove" onConfirm={() => remove("webhook-secret")}>
-                Remove
+                Remove secret
               </ConfirmButton>
             </>
           ) : (

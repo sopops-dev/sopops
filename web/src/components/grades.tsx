@@ -1,9 +1,10 @@
 import type { Grade, GradeSummary } from "@/lib/api";
 import { sessionsHref, type Scope } from "@/lib/insights";
 import { useWs } from "@/lib/workspace";
+import { fmtNum } from "@/lib/format";
 import { HrefLink } from "./href-link";
 
-export const numberGrade = (value?: number | null) => value == null ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+export const numberGrade = (value?: number | null) => value == null ? "-" : fmtNum(value, 2);
 
 export function GradeMark({ grade }: { grade?: Grade | null }) {
   return <span className="whitespace-nowrap font-medium tabular-nums" title={grade?.ungraded_reason ?? undefined}>
@@ -15,11 +16,11 @@ export function GradeMetrics({ data, title, procedure, scope, previous }: {
   data: GradeSummary; title: string; procedure?: string; scope?: Scope; previous?: GradeSummary | null;
 }) {
   const { ws } = useWs();
-  const share = (n: number, total: number) => `${total ? Math.round(100 * n / total) + "%" : "—"} (${n}/${total})`;
+  const share = (n: number, total: number) => `${total ? Math.round(100 * n / total) + "%" : "-"} (${n}/${total})`;
   const metrics = [
     ...(procedure ? [["Procedure grade", numberGrade(data.procedure_average), `${data.procedure_n} graded procedures`]] : []),
     [procedure ? "Call grade when this procedure ran" : title, numberGrade(data.average), `${data.graded} graded calls`],
-    ["Graded coverage", share(data.graded, data.total), `${data.pending} pending · ${data.total - data.pending - data.graded} ungraded`],
+    ["Graded coverage", share(data.graded, data.total), `${data.pending} pending, ${data.total - data.pending - data.graded} ungraded`],
     ["All goals reached", share(data.all_goals, data.graded), "Of graded calls"],
     ["Capped calls", String(data.capped), "Score lowered by a cap"],
   ];
@@ -32,7 +33,7 @@ export function GradeMetrics({ data, title, procedure, scope, previous }: {
       {data.cap_reasons.map(r => <li key={r.procedure_id + "/" + r.rule_id}>
         <HrefLink href={sessionsHref(ws, { procedure: r.procedure_id, rule: r.rule_id, grade: "capped", suppressed: undefined,
           since: scope.start, through: scope.end, until: undefined }, scope)}>
-          {r.reason} · {r.text} ({r.calls} {r.calls === 1 ? "call" : "calls"})
+          {r.reason}, {r.text} ({r.calls} {r.calls === 1 ? "call" : "calls"})
         </HrefLink></li>)}
     </ul></div>}
   </section>;

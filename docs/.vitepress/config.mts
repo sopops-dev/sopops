@@ -1,3 +1,5 @@
+import { closeSync, openSync, readSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { posix } from "node:path";
 import { defineConfig } from "vitepress";
 import { exportAgentContent, pageRoute } from "./agent-content.mjs";
@@ -24,6 +26,15 @@ function siteLink(href: string, page: string): string {
   }
   if (target.startsWith("docs/") && !target.startsWith("docs/.vitepress")) return href;
   return `${REPO}/blob/main/${target}${anchor}`;
+}
+
+// A PNG's pixel size, read from its header, so the page can hold the image's space before it loads.
+function pngSize(src: string, page: string): [number, number] | undefined {
+  if (!/^[^:#]+\.png$/i.test(src) || src.startsWith("/")) return;
+  const header = Buffer.alloc(24);
+  const file = openSync(fileURLToPath(new URL(`../${posix.join(posix.dirname(page), src)}`, import.meta.url)), "r");
+  try { readSync(file, header, 0, 24, 0); } finally { closeSync(file); }
+  return [header.readUInt32BE(16), header.readUInt32BE(20)];
 }
 
 export default defineConfig({
@@ -65,6 +76,10 @@ export default defineConfig({
         const page = (state.env as { relativePath?: string }).relativePath ?? "";
         for (const block of state.tokens) {
           for (const t of block.children ?? []) {
+            if (t.type === "image") {
+              const size = pngSize(t.attrGet("src") ?? "", page);
+              if (size) { t.attrSet("width", String(size[0])); t.attrSet("height", String(size[1])); }
+            }
             if (t.type !== "link_open") continue;
             const href = t.attrGet("href");
             if (href) t.attrSet("href", siteLink(href, page));
@@ -118,6 +133,13 @@ export default defineConfig({
     socialLinks: [{ icon: "github", link: REPO }],
     search: { provider: "local" },
     editLink: { pattern: `${REPO}/edit/main/docs/:path`, text: "Edit this page on GitHub" },
+    lastUpdated: { formatOptions: { dateStyle: "medium", forceLocale: true } },
+    notFound: {
+      title: "Page not found",
+      quote: "This page doesn't exist or has moved.",
+      linkText: "Open docs home",
+      linkLabel: "Open docs home",
+    },
     outline: { level: [2, 3], label: "On this page" },
     footer: { message: "sopops is open source under Apache-2.0." },
   },

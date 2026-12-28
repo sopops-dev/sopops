@@ -186,12 +186,12 @@ function PickStep({ d, initial, onCompare }: { d: VersionsResponse; initial: str
           </tbody>
         </table>
       </div>
-      <div className="bg-card/95 sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 backdrop-blur">
+      <div className="bg-card sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2">
         <span className="text-muted-foreground text-xs">
           {picked.length < 2 ? `Pick ${2 - picked.length} more to compare.` : `${picked.length} versions picked.`}
           {picked.length > 0 && (
             <button type="button" className="hover:text-foreground ml-2 underline underline-offset-2" onClick={() => setPicked([])}>
-              Clear
+              Clear picks
             </button>
           )}
         </span>
@@ -267,7 +267,7 @@ function Lineup({ d, onPick }: { d: VersionsResponse; onPick: (v: string[]) => v
       </table>
       {same.length > 0 && (
         <div className="text-muted-foreground border-t px-3 py-2 text-xs">
-          Same on all: {same.map((k) => `${settingName(k)} ${jsonInline(picked[0]?.config[k])}`).join(" · ")}
+          Same on all: {same.map((k) => `${settingName(k)} ${jsonInline(picked[0]?.config[k])}`).join(", ")}
         </div>
       )}
     </section>
@@ -376,7 +376,7 @@ function ProcCell({ c, minN, points }: { c: VersionProcedureCell; minN: number; 
       </span>
       <OutcomeBar followed={c.followed} partial={c.partial} deviated={c.deviated} className="w-24" />
       <span className="text-muted-foreground text-xs tabular-nums">
-        Goal met {fmtPct(c.goal_rate)} of {c.goal_n} · applied to {fmtPct(c.trigger_rate)}
+        Goal met {fmtPct(c.goal_rate)} of {c.goal_n}, applied to {fmtPct(c.trigger_rate)}
       </span>
     </span>
   );
@@ -553,8 +553,8 @@ export function VersionsView({ filters, onFilters, test, v, onTest, onPick }: { 
             label="Test"
             value={test}
             options={[
-              ...(d?.tests ?? []).map((x) => [x.name, `${x.name} · ${x.versions} versions`] as [string, string]),
-              ...(test && d && !d.tests.some((x) => x.name === test) ? [[test, `${test} · no sessions`] as [string, string]] : []),
+              ...(d?.tests ?? []).map((x) => [x.name, `${x.name}, ${x.versions} versions`] as [string, string]),
+              ...(test && d && !d.tests.some((x) => x.name === test) ? [[test, `${test}, no sessions`] as [string, string]] : []),
             ]}
             onChange={onTest}
             className="max-w-72"

@@ -4,7 +4,7 @@
 // rewritten against the current text, as a new suggestion).
 import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, GitMerge, GitPullRequest, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ExternalLink, GitMerge, GitPullRequest, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ApiError, call, refresh, sdk } from "@/lib/api";
@@ -13,7 +13,7 @@ import { plural, when } from "@/lib/kinds";
 import { type MergeConflict, type PlanAgent, type SinceWritten, type SuggestionDetail, type SuggestionStatus, review, rq, summaryOf } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { useWs, wsHref } from "@/lib/workspace";
-import { Banner, ConfirmButton, Counts, ErrorBanner, Note, PageTitle, RuleText, Sub, Tag } from "./bits";
+import { Banner, ConfirmButton, Counts, ErrorBanner, Note, PageTitle, RuleText, Sub } from "./bits";
 import { GitHubIcon } from "./brand-icon";
 import { DiffView, PatchView } from "./diff-view";
 import { author } from "./form";
@@ -83,10 +83,9 @@ export function SuggestionsView({ status, onStatus }: { status?: Tab; onStatus: 
         </Banner>
       ) : !items.length ? (
         <div role="status" className="bg-card text-muted-foreground rounded-lg border px-4 py-10 text-center text-sm">
-          <Sparkles className="text-muted-foreground mx-auto mb-2 size-5" />
           <div className="text-foreground font-semibold">{tab === "proposed" ? "No suggestions waiting" : `Nothing ${tab === "all" ? "yet" : SUGGESTION_STATUS[tab].label.toLowerCase()}`}</div>
           <p className="mx-auto mt-1">
-            A verdict of “real mistake” or “SOP is wrong” on a pattern gets a suggested fix. <HrefLink href={wsHref(ws, "patterns")}>Review patterns</HrefLink>
+            A verdict of "real mistake" or "SOP is wrong" on a pattern gets a suggested fix. <HrefLink href={wsHref(ws, "patterns")}>Review patterns</HrefLink>
           </p>
         </div>
       ) : (
@@ -94,16 +93,16 @@ export function SuggestionsView({ status, onStatus }: { status?: Tab; onStatus: 
           {items.map((s) => (
             <li key={s.suggestion_id}>
               <HrefLink href={wsHref(ws, "suggestions", s.suggestion_id)} className="text-foreground hover:bg-muted/60 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:no-underline">
-                <span className="flex items-center gap-1.5">
-                  {s.status === "pr_open" && <GitPullRequest className="text-primary size-4" aria-hidden />}
-                  {s.status === "merged" && <GitMerge className="text-primary size-4" aria-hidden />}
+                {tab === "all" && <span className="flex items-center gap-1.5">
+                  {s.status === "pr_open" && <GitPullRequest className="text-muted-foreground size-4" aria-hidden />}
+                  {s.status === "merged" && <GitMerge className="text-muted-foreground size-4" aria-hidden />}
                   <SuggestionStatusTag status={s.status} />
-                </span>
+                </span>}
                 <ConflictTag freshness={s.freshness} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{summaryOf(s) ?? s.pattern_name ?? "Suggested change"}</span>
                   <span className="text-muted-foreground block text-xs">
-                    {[procName(s.procedure_id), s.pattern_name && summaryOf(s) ? `from “${s.pattern_name}”` : null].filter(Boolean).join(" · ")}
+                    {[procName(s.procedure_id), s.pattern_name && summaryOf(s) ? `from "${s.pattern_name}"` : null].filter(Boolean).join(", ")}
                   </span>
                 </span>
                 <span className="text-muted-foreground text-xs whitespace-nowrap">{ago(s.created_at)}</span>
@@ -124,8 +123,7 @@ function AgentChange({ a, open }: { a: PlanAgent; open: boolean }) {
       open={open}
       summary={
         <>
-          <Tag tone="changed">Instructions change</Tag>
-          <b>{a.agent}</b>
+                    <b>{a.agent}</b>
           <Counts add={a.added} del={a.removed} />
           <span className="flex-1" />
           <HrefLink href={href("agent", a.agent, "prompt")} className="text-sm" onClick={(e) => e.stopPropagation()}>
@@ -150,21 +148,20 @@ function SourcePattern({ s }: { s: SuggestionDetail }) {
   if (!name && pat.isError) return <Note>The source pattern is gone (reclustered away).</Note>;
   return (
     <section className="bg-card rounded-lg border px-4 py-4">
-      <div className="text-muted-foreground mb-1 text-xs">Source pattern</div>
-      <h2 className="text-lg font-semibold">
+            <h2 className="text-lg font-semibold">
         <HrefLink href={wsHref(ws, "patterns", s.pattern_id)} className="text-foreground">
           {name ?? "…"}
         </HrefLink>
       </h2>
       {d && (
         <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
-          {plural(d.session_ids.length, "session", "sessions")} · {plural(d.findings + d.suppressed, "finding", "findings")} in the last year
+          {plural(d.session_ids.length, "session", "sessions")}, {plural(d.findings + d.suppressed, "finding", "findings")} in the last year
           {d.suppressed > 0 && ` (${d.suppressed} hidden from Insights by the verdict)`}
         </p>
       )}
       {(s.pattern?.kind ?? d?.kind) !== "rule" && (s.pattern?.description ?? d?.description) && <p className="text-muted-foreground mt-1 text-sm">{s.pattern?.description ?? d?.description}</p>}
       {d?.rule.text && (
-        <blockquote className="border-k-procedure/50 mt-2 border-l-2 pl-2 text-sm">
+        <blockquote className="mt-2 text-sm">
           <span className="text-muted-foreground">{ruleName(d.rule.kind, d.rule.index)}:</span> <RuleText text={d.rule.text} />
         </blockquote>
       )}
@@ -173,16 +170,16 @@ function SourcePattern({ s }: { s: SuggestionDetail }) {
         {d && <ReviewStateChip state={d.review_state} note={d.review_note} />}
         {verdict?.reviewer && <span className="text-muted-foreground text-xs">by {verdict.reviewer}</span>}
       </div>
-      {verdict?.note && <p className="text-muted-foreground mt-1 text-sm">“{verdict.note}”</p>}
+      {verdict?.note && <p className="text-muted-foreground mt-1 text-sm">"{verdict.note}"</p>}
       {d && d.review_state && ["fixing", "fixed", "regressed"].includes(d.review_state) && d.review_note && <p className="mt-1 text-sm">{d.review_note}</p>}
       {d && d.examples.length > 0 && (
         <>
           <h3 className="text-muted-foreground mt-3 mb-1 text-xs font-semibold">Examples</h3>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <ul className="divide-y border-t">
             {d.examples.slice(0, 3).map((e, i) => (
               <li key={i} className="text-sm">
-                <HrefLink href={sessionAt(ws, { session_id: e.session_id, turn: e.turn }, procedureId, ruleId)} className="text-foreground hover:bg-muted block rounded-md border px-2 py-1 hover:no-underline">
-                  “{e.quote}”
+                <HrefLink href={sessionAt(ws, { session_id: e.session_id, turn: e.turn }, procedureId, ruleId)} className="text-foreground hover:bg-muted block px-2 py-2 hover:no-underline">
+                  "{e.quote}"
                 </HrefLink>
               </li>
             ))}
@@ -334,7 +331,7 @@ export function SuggestionView({ id }: { id: string }) {
       <div className="text-muted-foreground mb-2 text-sm">
         <HrefLink href={wsHref(ws, "suggestions")}>Fixes</HrefLink> /
       </div>
-      <PageTitle aside={<SuggestionStatusTag status={s.status} big />}>{patternName ? `Fix for “${patternName}”` : "Suggested change"}</PageTitle>
+      <PageTitle aside={s.status === "proposed" ? undefined : <SuggestionStatusTag status={s.status} big />}>{patternName ? `Fix for "${patternName}"` : "Suggested change"}</PageTitle>
       <Sub>
         An edit to procedure <HrefLink href={href("procedure", s.block_id ?? s.procedure_id ?? undefined)}>{procName}</HrefLink>, written {when(s.created_at)}
         {agents.length > 0 && `, changing ${plural(agents.length, "agent's instructions", "agents' instructions")}`}
@@ -378,7 +375,7 @@ export function SuggestionView({ id }: { id: string }) {
         ) : (
           <Banner>
             Dismissed{s.reviewer ? ` by ${s.reviewer}` : ""}. Regenerate to get a new one.
-            {s.note && <span className="mt-1 block break-words whitespace-pre-line">“{s.note}”</span>}
+            {s.note && <span className="mt-1 block break-words whitespace-pre-line">"{s.note}"</span>}
           </Banner>
         ))}
       {since && conflict && <ConflictCallout since={since} busy={!!busy || !!asking} onRewrite={() => setAsking("rewrite")} />}
@@ -423,12 +420,12 @@ export function SuggestionView({ id }: { id: string }) {
               </span>
             ) : (
               <Button variant="outline" disabled={!!busy} onClick={() => setDismissing(true)}>
-                Dismiss…
+                Dismiss fix
               </Button>
             ))}
           {!conflict && (
             <Button variant="ghost" disabled={!!busy || !!asking} onClick={() => setAsking("regenerate")}>
-              {busy === "regenerate" ? <Loader2 className="animate-spin" /> : <Sparkles />} Regenerate
+              {busy === "regenerate" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Regenerate
             </Button>
           )}
           {open && !conflict && <Note className="basis-full sm:ml-auto sm:basis-auto">{pr ? `Opens a pull request on ${repo.data!.owner}/${repo.data!.repo}.` : "No repository connected: it lands as an unpublished draft."}</Note>}
@@ -448,7 +445,7 @@ export function SuggestionView({ id }: { id: string }) {
               <h2 className="mb-2 text-sm font-semibold">Why</h2>
               {s.guidance && (
                 <p className="text-muted-foreground mb-2 text-sm whitespace-pre-wrap">
-                  <span className="text-foreground font-medium">Asked for:</span> “{s.guidance}”
+                  <span className="text-foreground font-medium">Asked for:</span> "{s.guidance}"
                 </p>
               )}
               {s.rationale && <p className="text-sm whitespace-pre-wrap">{s.rationale}</p>}

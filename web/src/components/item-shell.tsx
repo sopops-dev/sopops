@@ -4,7 +4,7 @@ import { KIND, type Kind, plural } from "@/lib/kinds";
 import type { Use } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
-import { Banner, KindBadge, PageTitle, Tag } from "./bits";
+import { Banner, PageTitle, Tag } from "./bits";
 import { HrefLink } from "./href-link";
 
 export function ItemHeader({ kind, id, title, tab }: { kind: Kind; id: string; title: ReactNode; tab: "" | "prompt" | "history" }) {
@@ -31,11 +31,6 @@ export function ItemHeader({ kind, id, title, tab }: { kind: Kind; id: string; t
         </div>
       )}
       <PageTitle aside={c && <Tag tone={c.change}>{c.change}, not published</Tag>}>
-        {KIND[kind].badge && (
-          <span className="mr-2 align-middle">
-            <KindBadge kind={kind as never} />
-          </span>
-        )}
         {title}
       </PageTitle>
       <nav className="mt-3 mb-[22px] flex gap-0.5 border-b">
@@ -81,7 +76,7 @@ export function UsedBy({ kind, uses }: { kind: Kind; uses: Use[] }) {
       <b>Used by: </b>
       {agents.length ? (
         <>
-          {plural(agents.length, "agent", "agents")} —{" "}
+          {plural(agents.length, "agent", "agents")}:{" "}
           {visibleAgents.map((a, i) => {
             const via = uses.filter((u) => u.agent === a && u.via).map((u) => u.via);
             return (

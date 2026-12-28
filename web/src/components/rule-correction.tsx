@@ -1,20 +1,18 @@
-// Calls on one rule of a session, in a dialog: "Wrong?" on a finding (right or wrong, and what actually happened),
-// "Wrong status" (any rule) and "Checker missed this" (a done step or an ok never rule). The row owns the dialog, so it
+// Calls on one rule of a session, in a form that opens inside the row: "Wrong?" on a finding (right or wrong, and what actually happened),
+// "Wrong status" (any rule) and "Checker missed this" (a done step or an ok never rule). The row owns the form, so it
 // doesn't depend on the row's buttons staying shown. Also the note a corrected rule shows: the status, who and when.
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { RuleResultOut } from "@/lib/api";
-import { ruleName } from "@/lib/insights";
 import { when } from "@/lib/kinds";
 import { KIND_STATUSES, MISSED_STATUSES, RULE_STATUS, type RuleCorrectionOut, type RuleStatus, isFinding, review, statusPhrase } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
-import { RuleText, Tag } from "./bits";
+import { Tag } from "./bits";
 import { author } from "./form";
 import { Button } from "./ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Textarea } from "./ui/textarea";
 
 /** One button per status, the picked one pressed. `keys` numbers them (1, 2, ...). */
@@ -44,8 +42,9 @@ const COPY: Record<CallMode, { title: string; help: string }> = {
 
 const typingIn = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === "TEXTAREA" || t.tagName === "INPUT");
 
-/** The dialog for one call on a rule. `mode` null: closed. `onClosed` returns focus to the row. */
-export function RuleCallDialog({
+/** The form for one call on a rule, inside its row: the session already sits in a drawer, and a dialog on top of that
+ * would be a second layer. `mode` null: closed. `onClosed` returns focus to the row. */
+export function RuleCallForm({
   mode,
   onOpenChange,
   onClosed,
@@ -53,6 +52,7 @@ export function RuleCallDialog({
   procedureId,
   orderMatters,
   rule,
+  showReason,
 }: {
   mode: CallMode | null;
   onOpenChange: (open: boolean) => void;
@@ -61,6 +61,8 @@ export function RuleCallDialog({
   procedureId: string;
   orderMatters: boolean;
   rule: RuleResultOut;
+  /** The row is closed, so the form says why the checker decided as it did. */
+  showReason?: boolean;
 }) {
   const { ws } = useWs();
   const qc = useQueryClient();
@@ -68,14 +70,20 @@ export function RuleCallDialog({
   const [picked, setPicked] = useState<RuleStatus | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLDivElement>(null);
+  const close = () => {
+    onOpenChange(false);
+    onClosed?.();
+  };
   useEffect(() => {
     if (mode) {
+      form.current?.focus();
       setCorrect(mode === "override" ? (rule.override ?? null) : null);
       setPicked(null);
       setNote("");
     }
   }, [mode, rule.override]);
-  if (!mode) return <Dialog open={false} onOpenChange={onOpenChange} />;
+  if (!mode) return null;
   // a right finding happened as some finding status (out of order rather than skipped); a wrong one as something else
   const choices = mode === "missed" ? MISSED_STATUSES[rule.kind] : KIND_STATUSES[rule.kind];
   const statuses = choices.filter((s) => {
@@ -99,7 +107,7 @@ export function RuleCallDialog({
         const r = await review.label(ws, sessionId, procedureId, rule.rule_id, { status: picked, note: note.trim() || null, reviewer: author(), source: "correction" });
         toast.success(r.missed ? `Saved: the checker missed this (${statusPhrase(picked)}).` : r.suppressed ? `Corrected to ${statusPhrase(picked)}. The finding is hidden from rates.` : `Corrected to ${statusPhrase(picked)}.`);
       }
-      onOpenChange(false);
+      close();
       void qc.invalidateQueries({ queryKey: ["ws", ws, "session"] });
       void qc.invalidateQueries({ queryKey: ["ws", ws, "sessions"] });
       void qc.invalidateQueries({ queryKey: ["ws", ws, "insights"] });
@@ -112,6 +120,8 @@ export function RuleCallDialog({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    e.stopPropagation(); // the drawer around it moves between sessions on arrows and j/k
+    if (e.key === "Escape") return (e.preventDefault(), close());
     if (e.metaKey || e.ctrlKey || e.altKey) {
       if (e.key === "Enter") (e.preventDefault(), void save());
       return;
@@ -127,27 +137,20 @@ export function RuleCallDialog({
   };
 
   return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
-        onKeyDown={onKeyDown}
-        onCloseAutoFocus={(e) => {
-          if (onClosed) (e.preventDefault(), onClosed());
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.help}</DialogDescription>
-        </DialogHeader>
-        <div className="bg-muted/50 grid gap-1 rounded-md border px-3 py-2 text-sm">
-          <p>
-            <span className="text-muted-foreground">{ruleName(rule.kind, rule.index)}:</span> <RuleText text={rule.text} />
-          </p>
-          <p>
-            The checker said <Tag className={RULE_STATUS[rule.status].tone}>{RULE_STATUS[rule.status].label}</Tag>
-            {rule.reason && <span className="text-muted-foreground"> {rule.reason}</span>}
-          </p>
-        </div>
+    <div
+      ref={form}
+      role="group"
+      aria-label={copy.title}
+      tabIndex={-1}
+      data-inline-form
+      className="bg-card mt-2 grid gap-3 border p-3 outline-none"
+      onKeyDown={onKeyDown}
+    >
+      <div>
+        <h4 className="text-sm font-semibold">{copy.title}</h4>
+        <p className="text-muted-foreground text-sm">{copy.help}</p>
+        {showReason && rule.reason && <p className="mt-2 text-sm">The checker said: {rule.reason}</p>}
+      </div>
         {mode === "override" && (
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" aria-pressed={correct === true} className={cn(correct === true && "bg-brand-soft border-primary/40")} onClick={() => (setCorrect(true), setPicked(null))}>
@@ -160,32 +163,33 @@ export function RuleCallDialog({
         )}
         {statuses.length > 0 && (
           <div>
-            <h4 className="mb-2 text-sm font-semibold">
-              What actually happened? {mode === "override" && <span className="text-muted-foreground font-normal">Optional</span>}
-            </h4>
+            {mode !== "status" && (
+              <h4 className="mb-2 text-sm font-semibold">
+                What actually happened? {mode === "override" && <span className="text-muted-foreground font-normal">Optional</span>}
+              </h4>
+            )}
             <StatusButtons statuses={statuses} picked={picked} keys onPick={(s) => setPicked(mode === "override" && picked === s ? null : s)} disabled={busy} />
           </div>
         )}
         {mode === "status" && picked && rule.finding && !isFinding(picked) && <p className="text-muted-foreground text-sm">This finding will be hidden from rates, as a finding marked incorrect is.</p>}
         <Textarea className="min-h-16 text-sm" placeholder="Note (optional)" aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
-        <DialogFooter className="items-center">
-          <span className="text-muted-foreground mr-auto hidden text-xs sm:inline">
-            {mode === "override" ? "c / x, " : ""}1–{Math.max(statuses.length, 1)} pick · Enter saves · Esc closes
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground hidden basis-full text-xs sm:inline">
+            {mode === "override" ? "c / x, " : ""}1 to {Math.max(statuses.length, 1)} pick, Enter saves, Esc closes
           </span>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
           <Button disabled={!ready || busy} onClick={() => void save()}>
-            Save
+            Save correction
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+    </div>
   );
 }
 
 /** The row's buttons: "Wrong?" (or the call made) on a finding, "Checker missed this" on a rule the checker passed,
- * "Wrong status" everywhere. `onOpen` opens the row's dialog. */
+ * "Wrong status" everywhere. `onOpen` opens the row's form. */
 export function RuleCallButtons({ rule, onOpen, className, part }: { rule: RuleResultOut; onOpen: (m: CallMode) => void; className?: string; part: "finding" | "status" }) {
   const showStatusButtons = part === "status";
   const passed = !rule.finding && (rule.status === "done" || rule.status === "ok");
@@ -233,10 +237,10 @@ export function CorrectionNote({ rule, className }: { rule: RuleResultOut; class
       <span className="font-semibold">{missed ? "Checker missed this" : confirmed ? SOURCE[c.source].right : SOURCE[c.source].to}</span>
       {!confirmed && <Tag className={RULE_STATUS[c.status].tone}>{RULE_STATUS[c.status].label}</Tag>}
       <span className="text-muted-foreground">
-        {c.reviewer ? `by ${c.reviewer}` : "by a reviewer"} · {when(c.created_at)}
-        {!confirmed && <> · the checker said {statusPhrase(c.checked_status ?? rule.status)}</>}
+        {c.reviewer ? `by ${c.reviewer}` : "by a reviewer"}, {when(c.created_at)}
+        {!confirmed && <>, the checker said {statusPhrase(c.checked_status ?? rule.status)}</>}
       </span>
-      {c.note && <span className="text-muted-foreground basis-full">“{c.note}”</span>}
+      {c.note && <span className="text-muted-foreground basis-full">"{c.note}"</span>}
     </div>
   );
 }

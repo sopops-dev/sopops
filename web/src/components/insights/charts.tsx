@@ -5,10 +5,11 @@ import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ErrorBar, LabelList, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Problem, ReleasePoint, Trend } from "@/lib/api";
 import { OUTCOMES, fmtPct } from "@/lib/insights";
+import { fmtDay } from "@/lib/format";
 import { useGo } from "../href-link";
 import { AXIS, ChartTip, Legend } from "./kit";
 
-const label = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+const label = (iso: string) => fmtDay(iso, true);
 
 /** Which bucket a release's first session falls in, by label, for its marker. */
 function markers(trend: Trend) {
@@ -73,7 +74,7 @@ export function TrendCharts({ trend, bucketHref }: { trend: Trend; bucketHref: (
               <Bar key={o.key} dataKey={o.key} name={o.label} stackId="o" fill={o.color} maxBarSize={36} radius={0} stroke="var(--card)" strokeWidth={1} isAnimationActive={false} />
             ))}
             {marks.map((m) => (
-              <ReferenceLine key={m.release} x={m.x} stroke="var(--k-procedure)" strokeDasharray="4 3" label={{ value: `#${m.release}`, position: "top", fontSize: 11, fill: "var(--k-procedure)" }} />
+              <ReferenceLine key={m.release} x={m.x} stroke="var(--k-procedure)" strokeDasharray="4 3" label={{ value: `#${m.release}`, position: "top", fontSize: 13, fill: "var(--k-procedure)" }} />
             ))}
           </BarChart>
         </ResponsiveContainer>
@@ -104,9 +105,9 @@ export function ProblemsChart({ problems, problemHref }: { problems: Problem[]; 
   return (
     <div className="h-52 pl-2" data-ui>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={problems.map((p) => ({ ...p, lbl: `${p.checks} · ${fmtPct(p.pct)}` }))} layout="vertical" margin={{ top: 0, right: 64, bottom: 0, left: 0 }}>
+        <BarChart data={problems.map((p) => ({ ...p, lbl: `${p.checks}, ${fmtPct(p.pct)}` }))} layout="vertical" margin={{ top: 0, right: 64, bottom: 0, left: 0 }}>
           <XAxis type="number" hide domain={[0, "dataMax"]} />
-          <YAxis type="category" dataKey="label" width={200} {...AXIS} tick={{ fontSize: 12, fill: "var(--foreground)" }} />
+          <YAxis type="category" dataKey="label" width={200} {...AXIS} tick={{ fontSize: 13, fill: "var(--foreground)" }} />
           <Tooltip
             cursor={{ fill: "var(--muted)" }}
             content={(p) => (
@@ -124,7 +125,7 @@ export function ProblemsChart({ problems, problemHref }: { problems: Problem[]; 
             {problems.map((p) => (
               <Cell key={p.type} fill={color(p)} />
             ))}
-            <LabelList dataKey="lbl" position="right" fontSize={12} fill="var(--foreground)" />
+            <LabelList dataKey="lbl" position="right" fontSize={13} fill="var(--foreground)" />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -147,7 +148,7 @@ export function ReleaseTimeline({
   /** A color per release (the A and B colors on release compare); others fall back to the highlight color. */
   colorOf?: (release: number) => string | undefined;
 }) {
-  const rows = points.map((p) => ({ ...p, x: `#${p.release} · ${p.n} checks`, err: p.interval && p.pass_rate != null ? [p.pass_rate - p.interval[0], p.interval[1] - p.pass_rate] : [0, 0] }));
+  const rows = points.map((p) => ({ ...p, x: `#${p.release}, ${p.n} checks`, err: p.interval && p.pass_rate != null ? [p.pass_rate - p.interval[0], p.interval[1] - p.pass_rate] : [0, 0] }));
   return (
     <div className="h-56">
       <ResponsiveContainer width="100%" height="100%">
@@ -196,20 +197,20 @@ export function RateByGroup({ rows }: { rows: { name: string; n: number; passes:
     : kept;
   const data = all.map((r) => {
     const rate = r.n ? Math.round((100 * r.passes) / r.n) : null;
-    return { ...r, rate, lbl: `${rate == null ? "—" : `${rate}%`} of ${r.n}` };
+    return { ...r, rate, lbl: `${rate == null ? "-" : `${rate}%`} of ${r.n}` };
   });
   return (
     <div style={{ height: Math.max(80, data.length * 30 + 10) }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 84, bottom: 0, left: 0 }}>
           <XAxis type="number" hide domain={[0, 100]} />
-          <YAxis type="category" dataKey="name" width={150} {...AXIS} tick={{ fontSize: 12, fill: "var(--foreground)" }} />
+          <YAxis type="category" dataKey="name" width={180} {...AXIS} tick={{ fontSize: 13, fill: "var(--foreground)" }} />
           <Tooltip cursor={{ fill: "var(--muted)" }} content={(p) => <ChartTip {...p} format={(v, e) => `${fmtPct(v as number | null)} (${(e.payload as { passes: number }).passes} of ${(e.payload as { n: number }).n})`} />} />
           <Bar dataKey="rate" name="Pass rate" barSize={14} radius={0} isAnimationActive={false}>
             {data.map((r) => (
               <Cell key={r.name} fill="var(--primary)" fillOpacity={r.thin ? 0.4 : 1} />
             ))}
-            <LabelList dataKey="lbl" position="right" fontSize={12} fill="var(--foreground)" />
+            <LabelList dataKey="lbl" position="right" fontSize={13} fill="var(--foreground)" />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

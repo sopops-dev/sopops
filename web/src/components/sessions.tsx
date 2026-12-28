@@ -15,6 +15,7 @@ import { ChecksPanel, Highlighted, RESULT, type Result, ResultTag, type TurnMark
 import { Banner, ErrorBanner, Note, PageTitle, Panel, Segmented, Sub, Tag } from "./bits";
 import { JsonBlock, JsonDialog, JsonInline } from "./json-view";
 import { usePlatforms } from "@/lib/platforms";
+import { SkeletonPage, SkeletonRows } from "./ui/skeleton";
 import { PlatformLabel } from "./brand-icon";
 import { HrefLink, useGo } from "./href-link";
 import { Page } from "./item-shell";
@@ -30,8 +31,8 @@ type Status = SessionSummary["status"];
 const STATUS: Record<Status, { label: string; tone: string; help: string }> = {
   open: { label: "open", tone: "", help: "Streaming in; checked when it closes." },
   received: { label: "received", tone: "", help: "Stored and normalized, not checked yet." },
-  routed: { label: "routed", tone: "bg-brand-soft text-primary border-transparent", help: "Matched to the procedures that applied." },
-  checked: { label: "checked", tone: "bg-brand-soft text-primary border-transparent", help: "Checked against its procedures." },
+  routed: { label: "routed", tone: "", help: "Matched to the procedures that applied." },
+  checked: { label: "checked", tone: "", help: "Checked against its procedures." },
   excluded: { label: "excluded", tone: "", help: "Ended before a procedure started or finished." },
   incomplete: { label: "incomplete", tone: "bg-warn-soft text-warn border-transparent", help: "Turns are missing: the sender said the transcript is incomplete, it had no turns, or it stopped streaming. Still checked on what came in." },
   failed: { label: "failed", tone: "bg-err-soft text-err border-transparent", help: "Processing failed." },
@@ -121,10 +122,10 @@ function DrillChips({ filters, onFilters }: { filters: SessionFilters; onFilters
       case "rule_status":
         return `Rule status: ${filters.rule_status!.map((x) => x.replace("_", " ")).join(" or ")}`;
       case "pattern":
-        return `Pattern: ${pattern.data?.name ?? "…"}`;
+        return `Pattern: ${pattern.data?.name ?? "loading"}`;
       case "theme": {
         const named = rules.data?.items.flatMap((p) => [p, ...p.sub_patterns]).find((p) => p.theme_id === filters.theme && p.theme_name);
-        return `Theme: ${named?.theme_name ?? "…"}`;
+        return `Theme: ${named?.theme_name ?? "loading"}`;
       }
       case "eligible":
         return filters.eligible ? "Checked (rated by Insights)" : "Not rated by Insights";
@@ -137,15 +138,15 @@ function DrillChips({ filters, onFilters }: { filters: SessionFilters; onFilters
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Drill-down filters">
       {active.map((k) => (
-        <span key={k} className="bg-brand-soft inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2 text-sm">
+        <span key={k} className="bg-brand-soft inline-flex items-center gap-1 py-0.5 pr-1 pl-2 text-sm">
           {label(k)}
           <button
             type="button"
             aria-label={`Remove ${label(k)}`}
-            className="hover:bg-card text-muted-foreground cursor-pointer rounded-full px-2"
+            className="hover:bg-card text-muted-foreground cursor-pointer px-1 py-0.5"
             onClick={() => onFilters({ ...filters, [k]: undefined, ...(k === "rule" ? { rule_status: undefined } : {}) })}
           >
-            ×
+            <X className="size-3" />
           </button>
         </span>
       ))}
@@ -175,7 +176,7 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
     <Page wide>
       <PageTitle
         aside={
-          <span className={cn("ml-1 flex items-center gap-2 text-sm", connected ? "text-ok" : "text-muted-foreground")} title={connected ? "New sessions appear as they arrive." : "Reconnecting…"}>
+          <span className={cn("ml-1 flex items-center gap-2 text-sm", connected ? "text-ok" : "text-muted-foreground")} title={connected ? "New sessions appear as they arrive." : "Reconnecting"}>
             <Radio className="size-3.5" /> {connected ? "Live" : "Offline"}
           </span>
         }
@@ -212,7 +213,7 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
         </div>
         {filtered && (
           <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => onFilters({})}>
-            Clear
+            Clear filters
           </Button>
         )}
       </div>
@@ -226,11 +227,11 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
           options={[["all", "All"], ["followed", "Followed"], ["partial", "Partial"], ["deviated", "Deviated"], ["not_measurable", "Not measurable"]]}
           onChange={(v) => set({ [outcomeKey]: v === "all" ? undefined : v })}
         />
-        <span className="text-muted-foreground text-xs">{focus ? "This procedure's result on each session." : "Each session's worst procedure result."} Select a row to preview it.</span>
+        <span className="text-muted-foreground text-xs">{focus ? "This procedure's result on each session." : "Each session's worst procedure result."}</span>
       </div>
       {list.isError && <ErrorBanner error={list.error} />}
       {list.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <SkeletonRows />
       ) : rows.length === 0 ? (
         <Note>{filtered ? "No sessions match these filters." : "No sessions yet. They show up here as soon as they're sent."}</Note>
       ) : (
@@ -265,9 +266,9 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
                     <div className="text-muted-foreground text-xs"><PlatformLabel platform={s.platform} size={12} /></div>
                   </td>
                   <td className="border-b px-2 py-2 capitalize">{s.channel}</td>
-                  <td className="border-b px-2 py-2 text-right tabular-nums">{clock(s.duration_s) || <span className="text-muted-foreground">—</span>}</td>
+                  <td className="border-b px-2 py-2 text-right tabular-nums">{clock(s.duration_s) || <span className="text-muted-foreground">-</span>}</td>
                   <td className="border-b px-2 py-2 text-right tabular-nums">{s.turn_count}</td>
-                  <td className="border-b px-2 py-2 text-right tabular-nums">{s.release_id != null ? `#${s.release_id}` : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="border-b px-2 py-2 text-right tabular-nums">{s.release_id != null ? `#${s.release_id}` : <span className="text-muted-foreground">-</span>}</td>
                   {showStatus && (
                     <td className="border-b px-2 py-2">
                       {/* Checked is the normal end state, so only the others are marked. */}
@@ -299,7 +300,7 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
 
 /** One dot per rule of the filtered procedure, colored by what happened on this session. */
 function RuleDots({ rules }: { rules: { rule_id: string; kind: string; index: number; status: string }[] }) {
-  if (!rules.length) return <span className="text-muted-foreground">—</span>;
+  if (!rules.length) return <span className="text-muted-foreground">-</span>;
   return (
     <Hint
       focusable={false}
@@ -340,6 +341,7 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onOpen(null)}>
       <SheetContent
+        onEscapeKeyDown={(e) => (e.target as HTMLElement | null)?.closest?.("[data-inline-form]") && e.preventDefault()}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "j") at >= 0 && at < ids.length - 1 && onOpen(ids[at + 1]);
           if (e.key === "ArrowUp" || e.key === "k") at > 0 && onOpen(ids[at - 1]);
@@ -367,7 +369,7 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {res.isPending ? (
-            <p className="text-muted-foreground">Loading…</p>
+            <SkeletonRows />
           ) : res.isError ? (
             <ErrorBanner error={res.error} />
           ) : s ? (
@@ -376,8 +378,8 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
                 {agentName(s)}, {when(s.started_at)}
               </SheetTitle>
               <SheetDescription className="text-muted-foreground mt-0.5 mb-3 flex flex-wrap items-center gap-2 text-sm">
-                <StatusTag status={s.status} reason={s.status_reason} />
-                <GradeMark grade={s.grade} />
+                {s.status !== "checked" && <StatusTag status={s.status} reason={s.status_reason} />}
+                <span>Grade <GradeMark grade={s.grade} /></span>
                 {s.result && <ResultTag result={s.result} />}
                 <span>
                   {plural(s.turn_count, "turn", "turns")}
@@ -404,7 +406,7 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
 // --- one session ----------------------------------------------------------------
 
 const ROLE: Record<SessionTurn["role"], { label: string; className: string }> = {
-  agent: { label: "Agent", className: "text-primary font-semibold" },
+  agent: { label: "Agent", className: "text-foreground font-semibold" },
   user: { label: "User", className: "text-foreground font-semibold" },
   tool: { label: "Tool", className: "text-muted-foreground" },
   system: { label: "System", className: "text-muted-foreground" },
@@ -421,11 +423,11 @@ function Turn({ turn, index, marks, activeKey, onSelect, focused }: { focused?: 
     <li
       id={`turn-${index}`}
       className={cn(
-        "grid scroll-mt-24 grid-cols-[52px_64px_minmax(0,1fr)] gap-3 border-b border-l-2 border-l-transparent py-2 pl-2 last:border-b-0",
+        "grid scroll-mt-24 grid-cols-[52px_64px_minmax(0,1fr)] gap-3 border-b px-2 py-2 last:border-b-0",
         quiet && "text-sm",
-        finding && "border-l-err",
+        finding && "bg-err-soft/50",
         active && "bg-muted",
-        focused && "bg-brand-soft border-l-primary",
+        focused && "bg-brand-soft",
       )}
     >
       <span className="text-muted-foreground pt-px font-mono text-xs" title={`Turn ${index}`}>
@@ -440,7 +442,7 @@ function Turn({ turn, index, marks, activeKey, onSelect, focused }: { focused?: 
             {marks.map((m) => (
               <button key={m.key} type="button" className="min-w-0 max-w-full" onClick={() => onSelect(m.key === activeKey ? null : m.key)} title="Show this rule">
                 <Tag className={cn("cursor-pointer", m.finding ? "bg-err-soft text-err border-transparent" : "", m.key === activeKey && "ring-ring ring-1")}>
-                  {m.label} · {RULE_STATUS[m.status].label}
+                  {m.label}, {RULE_STATUS[m.status].label}
                 </Tag>
               </button>
             ))}
@@ -480,23 +482,23 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
     setActiveKey(key);
     if (key && turn != null) setScrollTo(turn);
   };
-  if (res.isPending) return <Page><p className="text-muted-foreground">Loading…</p></Page>;
+  if (res.isPending) return <SkeletonPage />;
   if (res.isError) return <Page><ErrorBanner error={res.error} /><HrefLink href={wsHref(ws, "sessions")}>All sessions</HrefLink></Page>;
   const s: SessionDetail = res.data;
   const release = s.release_id != null ? releases.find((r) => r.number === s.release_id) : undefined;
   const config = Object.entries(s.config ?? {}); // what it ran with: scalars inline, objects and arrays as JSON
   const facts: [string, React.ReactNode][] = [
-    ["Agent", s.agent_id ? <HrefLink href={wsHref(ws, "agents", s.agent_id)}>{s.agent_id}</HrefLink> : (s.agent_ref ?? "—")],
+    ["Agent", s.agent_id ? <HrefLink href={wsHref(ws, "agents", s.agent_id)}>{s.agent_id}</HrefLink> : (s.agent_ref ?? "-")],
     ["Release", s.release_id != null ? <>
           <HrefLink href={wsHref(ws, "releases", s.release_id)}>#{s.release_id}</HrefLink>
           {release?.note && <span className="text-muted-foreground block text-sm break-words">{release.note}</span>}
-        </> : "—"],
-    ["Call grade", s.grade?.ungraded_reason ?? (s.grade?.score != null ? <>{numberGrade(s.grade.before_cap)} across {plural(s.grade.procedures ?? 0, "applicable procedure", "applicable procedures")} before the call ceiling · Final <GradeMark grade={s.grade} /></> : "Pending")],
-    ["Platform version", s.version_ref ?? "—"],
+        </> : "-"],
+    ["Call grade", s.grade?.ungraded_reason ?? (s.grade?.score != null ? <>{numberGrade(s.grade.before_cap)} across {plural(s.grade.procedures ?? 0, "applicable procedure", "applicable procedures")} before the call ceiling, Final <GradeMark grade={s.grade} /></> : "Pending")],
+    ["Platform version", s.version_ref ?? "-"],
     ["Platform", `${s.platform} (${s.channel})`],
     ["Platform id", <code className="text-sm break-all">{s.external_id}</code>],
     ["Started", when(s.started_at)],
-    ["Ended", s.ended_at ? `${when(s.ended_at)} (${clock(s.duration_s)})` : "—"],
+    ["Ended", s.ended_at ? `${when(s.ended_at)} (${clock(s.duration_s)})` : "-"],
     ["Processed", s.processed_at ? when(s.processed_at) : "Not yet"],
     ["Model cost", s.model_calls ? <SessionCost calls={s.model_calls} cost={s.cost_usd} /> : "No model calls yet"],
   ];
@@ -508,9 +510,9 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
       </div>
       <PageTitle
         aside={
-          <span className="flex items-center gap-2">
-            <StatusTag status={s.status} big />
-            <GradeMark grade={s.grade} />
+          <span className="flex items-center gap-4">
+            {s.status !== "checked" && <StatusTag status={s.status} big />}
+            <span className="text-muted-foreground text-sm">Grade <GradeMark grade={s.grade} /></span>
             {s.result && <ResultTag result={s.result} big />}
           </span>
         }
@@ -565,7 +567,7 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
                       {t.is_error ? <Tag className="bg-err-soft text-err ml-2 border-transparent">error</Tag> : null}
                     </div>
                     {t.arguments != null && <JsonBlock value={t.arguments} className="mt-1" />}
-                    {t.result != null && <JsonBlock value={t.result} prefix="→ " tone={t.is_error ? "err" : undefined} className="mt-1" />}
+                    {t.result != null && <JsonBlock value={t.result} prefix="Result: " tone={t.is_error ? "err" : undefined} className="mt-1" />}
                   </li>
                 ))}
               </ul>

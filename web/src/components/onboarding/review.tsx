@@ -13,6 +13,8 @@ import { useRepoStream } from "@/lib/live";
 import { TERMINAL, iq, kickoffFor } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
+import { fmtTime } from "@/lib/format";
+import { SkeletonRows } from "../ui/skeleton";
 import { Banner, ConfirmButton, CopyBlock, ErrorBanner, Note, PageTitle, Panel, Segmented, Sub, Tag } from "../bits";
 import { GitHubIcon } from "../brand-icon";
 import { ConnectGuide } from "../connect-guide";
@@ -36,7 +38,7 @@ export function ImportView({ id }: { id: string }) {
   const { ws } = useWs();
   const imp = useQuery(iq.one(ws, id));
   const [place, setPlace] = useState<ReviewPlace>({ step: "found", reached: "found", focus: false });
-  if (imp.isPending) return <Page>Loading…</Page>;
+  if (imp.isPending) return <Page><SkeletonRows /></Page>;
   if (imp.isError)
     return (
       <Page>
@@ -152,10 +154,10 @@ function Folded({ imp, live, folded, children }: { imp: ImportOut; live: boolean
     <>
       <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <span className="text-muted-foreground">
-          {capital(madeBy(imp))} finished at {new Date(last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+          {capital(madeBy(imp))} finished at {fmtTime(last)}
         </span>
         <span className="text-muted-foreground" aria-hidden>
-          ·
+          ,
         </span>
         <button type="button" aria-expanded={open} className="text-primary cursor-pointer font-semibold hover:underline" onClick={() => setOpen(!open)}>
           {open ? "Hide progress" : "Show progress"}
@@ -176,7 +178,7 @@ function ProgressLog({ id, live }: { id: string; live: boolean }) {
         <ol className="grid max-h-64 gap-1 overflow-auto text-sm" aria-live="polite">
           {rows.map((e) => (
             <li key={e.id} className="grid grid-cols-[72px_96px_1fr] gap-2">
-              <span className="text-muted-foreground tabular-nums">{new Date(e.at).toLocaleTimeString()}</span>
+              <span className="text-muted-foreground tabular-nums">{fmtTime(e.at)}</span>
               <span className={cn("font-semibold", e.by === "agent" ? "text-k-procedure" : "text-muted-foreground")}>
                 {e.by === "agent" ? (e.client ?? "your agent") : "sopops"}
               </span>

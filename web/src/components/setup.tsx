@@ -14,6 +14,7 @@ import { FLOWS, type Flow, STEP_TITLE, type StepKey, checklist, nextStep, prevSt
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
+import { fmtDay } from "@/lib/format";
 import { AIModelsForm, useAISettings } from "./ai-models";
 import { Banner } from "./bits";
 import { PlatformIcon } from "./brand-icon";
@@ -224,7 +225,7 @@ export function PlatformsYouUse() {
           <PlatformPicker value={value} onChange={setValue} compact />
           <div className="mt-3 flex items-center gap-2">
             <Button size="sm" disabled={busy || !changed || value.length === 0} onClick={() => void submit()}>
-              Save
+              Save platforms
             </Button>
             {value.length === 0 && <span className="text-muted-foreground text-sm">Pick at least one.</span>}
           </div>
@@ -387,7 +388,7 @@ function PeopleStep({ flow }: { flow: Flow }) {
         <div className="grid gap-2">
           <CopyLink link={made.link} label="Copy the join link" />
           <p className="text-muted-foreground text-sm leading-relaxed">
-            It works until {new Date(made.expires_at).toLocaleDateString(undefined, { month: "long", day: "numeric" })}. Turn it off or make a new one in Settings,
+            It works until {fmtDay(made.expires_at)}. Turn it off or make a new one in Settings,
             under Members.
           </p>
         </div>

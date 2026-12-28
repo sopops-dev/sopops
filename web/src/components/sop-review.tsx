@@ -87,13 +87,13 @@ function Behavior({
       try {
         await call(sdk.saveSopVerdict({ path: { workspace: ws, procedure, card: item.id }, body, keepalive: true }));
         await refresh();
-        toast.success(VERDICT[verdict].label + " · " + plural(item.sources.length, "source pattern", "source patterns"));
+        toast.success(VERDICT[verdict].label + ", " + plural(item.sources.length, "source pattern", "source patterns"));
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
           await refresh();
           toast.error("This group changed. Review its updated sources before deciding.");
         } else
-          toast.error("Couldn’t confirm the verdict.", {
+          toast.error("Couldn't confirm the verdict.", {
             action: {
               label: "Retry",
               onClick: () => {
@@ -127,20 +127,14 @@ function Behavior({
         data-sop-nav
         aria-expanded={expanded}
         onClick={toggle}
-        className="flex w-full items-center gap-3 py-3 text-left text-sm"
+        className="hover:bg-muted flex w-full items-center gap-3 px-2 py-3 text-left text-sm"
       >
-        <span
-          className={
-            "size-2 shrink-0 rounded-full " +
-            (item.state === "regressed" ? "bg-err" : item.state === "needs_review" ? "bg-warn" : "bg-muted-foreground")
-          }
-        />
         <span className="min-w-0 flex-1 font-medium">{item.name}</span>
         <Note>{plural(item.calls, "call", "calls")}</Note>
         <ChevronRight className={"size-4 shrink-0 " + (expanded ? "rotate-90" : "")} />
       </button>
       {expanded && (
-        <div className="grid gap-3 pb-4 text-sm">
+        <div className="grid gap-3 px-2 pb-4 text-sm">
           <div>
             <Tag>{statusNames[item.state] ?? item.state}</Tag>
           </div>
@@ -148,7 +142,7 @@ function Behavior({
           {item.rule_text && (
             <div>
               <Note>SOP says</Note>
-              <p className="border-k-procedure/50 border-l-2 pl-2">{item.rule_text}</p>
+              <p>{item.rule_text}</p>
             </div>
           )}
           <details>
@@ -211,7 +205,7 @@ export function SopReviewList({ items, pending }: { items: SopReviewRow[]; pendi
     <div ref={container} className="grid gap-3">
       {pending > 0 && (
         <p className="text-muted-foreground text-sm">
-          Grouping in progress · {plural(pending, "source pattern", "source patterns")} pending.{" "}
+          Grouping in progress, {plural(pending, "source pattern", "source patterns")} pending.{" "}
           <HrefLink href={wsHref(ws, "patterns") + "?view=individual"}>View individual patterns</HrefLink>
         </p>
       )}
@@ -235,7 +229,7 @@ export function SopReviewList({ items, pending }: { items: SopReviewRow[]; pendi
               <span className="block text-sm font-semibold normal-case">{r.name}</span>
               <span className="text-muted-foreground block text-xs font-normal normal-case">
                 {plural(r.behaviors.length, "flagged behavior", "flagged behaviors")}
-                {r.last_seen && " · Last seen " + when(r.last_seen)}
+                {r.last_seen && ", Last seen " + when(r.last_seen)}
               </span>
             </span>
             <span className="text-xs tabular-nums">{plural(r.calls, "call", "calls")}</span>

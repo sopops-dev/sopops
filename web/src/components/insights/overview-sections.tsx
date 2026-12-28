@@ -1,18 +1,19 @@
 // The Results overview's parts: the three headline cells, the procedures table and the collapsible sections under it
 // (what stands out, sessions over time, what went wrong, agents, where the grade comes from, additional stats).
-import { ArrowDownToLine, Award, Ban, ChevronRight, CircleCheck, Flag, Gauge, Goal, ListChecks, ListTodo, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, Award, Ban, ChevronLeft, ChevronRight, CircleCheck, Flag, Gauge, Goal, ListChecks, ListTodo, TriangleAlert, type LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentRow, Callout, GradeSummary, InsightFilters, OverviewResponse, Problem, ScoreboardRow, SessionFilters, Trend } from "@/lib/api";
 import { type Scope, drillHref, insightsHref, ruleName, sessionsHref } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
+import { fmtDay, fmtNum } from "@/lib/format";
 import { RuleText } from "../bits";
 import { HrefLink, useGo } from "../href-link";
 import { Help, Skel } from "./kit";
 
 // --- numbers and words -----------------------------------------------------------------------------------------------
 
-const n = (x: number) => x.toLocaleString("en-US");
+const n = (x: number) => fmtNum(x);
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);
 /** A share with one decimal under 10%, so a small one doesn't read as 0. */
 const pct1 = (a: number, b: number) => {
@@ -22,7 +23,7 @@ const pct1 = (a: number, b: number) => {
 };
 
 /** The grading scale (sopops_server.grading.SCALE). */
-const SCALE: [number, string][] = [[100, "A+"], [93, "A"], [90, "A−"], [87, "B+"], [83, "B"], [80, "B−"], [77, "C+"], [73, "C"], [70, "C−"], [67, "D+"], [63, "D"], [60, "D−"], [0, "F"]];
+const SCALE: [number, string][] = [[100, "A+"], [93, "A"], [90, "A-"], [87, "B+"], [83, "B"], [80, "B-"], [77, "C+"], [73, "C"], [70, "C-"], [67, "D+"], [63, "D"], [60, "D-"], [0, "F"]];
 export const gradeLetter = (s: number) => SCALE.find(([floor]) => s >= floor)?.[1] ?? "F";
 /** Red (F, hue 28) through amber to green (A, hue 150), placed by score between 55 and 95. */
 const gradeHue = (s: number) => 28 + 122 * Math.min(1, Math.max(0, (s - 55) / 40));
@@ -39,7 +40,7 @@ export function periodWords(f: InsightFilters): Period {
   return { before: "the period before", now: "This period", was: "Period before", fresh: "new this period" };
 }
 
-/** "▲ 7 pts vs the week before", green when that direction is good. */
+/** "Up 7 pts vs the week before", green when that direction is good. */
 function Change({ now, was, unit = " pts", goodUp = true, before }: { now: number | null | undefined; was: number | null | undefined; unit?: string; goodUp?: boolean; before: string }) {
   if (now == null || was == null) return <span className="text-muted-foreground">No earlier data</span>;
   const d = Math.round((now - was) * 10) / 10;
@@ -48,7 +49,7 @@ function Change({ now, was, unit = " pts", goodUp = true, before }: { now: numbe
   return (
     <>
       <span className={good ? "text-ok" : "text-err"}>
-        {d > 0 ? "▲" : "▼"} {Math.abs(d)}
+        {d > 0 ? "Up" : "Down"} {Math.abs(d)}
         {unit}
       </span>{" "}
       <span className="text-muted-foreground">vs {before}</span>
@@ -75,8 +76,8 @@ function H({ label, tip }: { label: string; tip: ReactNode }) {
 
 const th = "text-muted-foreground border-b px-3.5 py-2.5 text-left text-xs font-normal whitespace-nowrap";
 const td = "border-b px-3.5 py-3 align-middle";
-const rate = "font-grotesk text-[18px] leading-5 font-semibold tracking-[-0.01em] tabular-nums";
-const sub = "block text-xs leading-4";
+const rate = "font-grotesk text-[16px] leading-5 font-semibold tracking-[-0.01em] tabular-nums";
+const sub = "block text-xs leading-4 whitespace-nowrap";
 
 // --- headline cells --------------------------------------------------------------------------------------------------
 
@@ -84,7 +85,7 @@ export function Headline({ d, scope, period }: { d?: OverviewResponse; scope?: S
   const { ws } = useWs();
   const cell = "flex min-w-0 flex-col px-6 pt-5 pb-[22px]";
   const lab = "text-muted-foreground flex items-center gap-1.5";
-  const val = "font-grotesk mt-4 text-[40px] leading-[48px] font-semibold tracking-[-0.03em] tabular-nums";
+  const val = "font-grotesk mt-4 text-[32px] leading-10 font-semibold tracking-[-0.03em] tabular-nums";
   const foot = "text-muted-foreground mt-auto pt-3";
   const grid = "bg-card mb-6 grid grid-cols-1 border md:grid-cols-[1fr_1.25fr_1fr] [&>*+*]:border-t md:[&>*+*]:border-t-0 md:[&>*+*]:border-l";
   if (!d || !scope)
@@ -119,7 +120,7 @@ export function Headline({ d, scope, period }: { d?: OverviewResponse; scope?: S
         </span>
         <span className={val}>{n(c.sessions_checked)}</span>
         <span className="text-muted-foreground mt-1">
-          {n(c.followed)} fully followed · {n(c.need_attention)} with a deviation
+          {n(c.followed)} fully followed, {n(c.need_attention)} with a deviation
         </span>
         <span className={foot}>
           {!hasPrior ? "No earlier data" : moved === 0 ? `Same as ${period.before}` : `${moved > 0 ? "Up" : "Down"} from ${n(p.sessions_checked)} ${period.before}`}
@@ -127,13 +128,13 @@ export function Headline({ d, scope, period }: { d?: OverviewResponse; scope?: S
       </HrefLink>
       <div className={cell}>
         <span className={lab}>
-          <Award className="size-4" strokeWidth={1.75} style={avg != null ? { color: gradeColor(avg) } : undefined} /> Average grade{" "}
+          <Award className="size-4" strokeWidth={1.75} /> Average grade{" "}
           <Help
             text={
               <>
                 <b>How it's scored.</b> Every procedure that runs in a session is scored out of 100: <b>60</b> for reaching its goal and <b>40</b> for following its steps. Breaking a
                 forbidden rule or skipping a required step caps that score at <b>C+</b>. A session's grade is the average of its procedures; this is the average across{" "}
-                {n(g?.graded ?? 0)} graded sessions. Full breakdown under “Where the grade comes from”.
+                {n(g?.graded ?? 0)} graded sessions. Full breakdown under "Where the grade comes from".
               </>
             }
           />
@@ -141,12 +142,12 @@ export function Headline({ d, scope, period }: { d?: OverviewResponse; scope?: S
         {avg != null && letter ? (
           <>
             <div className="mt-1 flex items-baseline gap-3.5">
-              <span className="font-grotesk text-[64px] leading-[64px] font-medium tracking-[-0.04em] max-[520px]:text-[60px] max-[520px]:leading-[60px]" style={{ color: gradeColor(avg) }}>
+              <span className="font-grotesk text-[32px] leading-10 font-semibold tracking-[-0.03em]" style={{ color: gradeColor(avg) }}>
                 {letter}
               </span>
-              <span className="font-grotesk text-[36px] leading-10 font-light tracking-[-0.02em] tabular-nums">
+              <span className="font-grotesk text-[20px] leading-6 tabular-nums">
                 {avg.toFixed(1)}
-                <span className="text-muted-foreground text-[18px]">/100</span>
+                <span className="text-muted-foreground">/100</span>
               </span>
             </div>
             <div className="relative mt-3.5 grid max-w-[280px] grid-cols-5 gap-0.5" aria-hidden>
@@ -155,7 +156,7 @@ export function Headline({ d, scope, period }: { d?: OverviewResponse; scope?: S
               ))}
               <span className="bg-foreground absolute -top-1 h-3.5 w-0.5" style={{ left: `calc(${pin}% - 1px)` }} />
             </div>
-            <div className="text-muted-foreground mt-1 grid max-w-[280px] grid-cols-5 text-[11px] leading-3" aria-hidden>
+            <div className="text-muted-foreground mt-1 grid max-w-[280px] grid-cols-5 text-xs" aria-hidden>
               {BANDS.map((l, i) => (
                 <b key={l} className={i === band ? "text-foreground font-semibold" : "font-normal"}>
                   {l}
@@ -166,19 +167,19 @@ export function Headline({ d, scope, period }: { d?: OverviewResponse; scope?: S
           </>
         ) : (
           <>
-            <span className={cn(val, "text-muted-foreground")}>—</span>
+            <span className={cn(val, "text-muted-foreground")}>-</span>
             <span className={foot}>No graded sessions in this period</span>
           </>
         )}
       </div>
       <div className={cell}>
         <span className={lab}>
-          <Goal className="text-ok size-4" strokeWidth={1.75} /> Goal reached{" "}
+          <Goal className="size-4" strokeWidth={1.75} /> Goal reached{" "}
           <Help text="How often the procedure's goal was reached (the order placed, the table booked, the party added to the waitlist), out of every time a procedure ran with a known outcome." />
         </span>
         <span className={val}>
-          {c.goal_rate ?? "—"}
-          {c.goal_rate != null && <small className="font-grotesk text-muted-foreground ml-1 text-[24px] leading-none font-light tracking-[-0.01em]">%</small>}
+          {c.goal_rate ?? "-"}
+          {c.goal_rate != null && <small className="font-grotesk text-muted-foreground ml-1 text-[20px] leading-none tracking-[-0.01em]">%</small>}
         </span>
         <span className="text-muted-foreground mt-1">of {n(c.goal_n)} procedure runs</span>
         <span className={foot}>{hasPrior ? <Change now={c.goal_rate} was={p.goal_rate} before={period.before} /> : "No earlier data"}</span>
@@ -199,7 +200,7 @@ function TooFew({ judged }: { judged?: number }) {
 }
 
 function GoalBar({ rate: r, of, unit }: { rate: number | null; of: number; unit: string }) {
-  if (r == null) return <span className="text-muted-foreground">—</span>;
+  if (r == null) return <span className="text-muted-foreground">-</span>;
   return (
     <div className="flex items-center gap-2.5 whitespace-nowrap">
       <div className="flex h-2.5 w-[120px] shrink-0" title={`Reached in ${r}% of ${n(of)} ${unit}`} role="img" aria-label={`Goal reached in ${r}% of ${n(of)} ${unit}`}>
@@ -216,12 +217,12 @@ function Deviated({ now, was, priorSessions, minN, period }: { now: number | nul
   const dd = compare ? now - was : null;
   return (
     <>
-      <span className={rate}>{now == null ? "—" : `${now}%`}</span>
+      <span className={rate}>{now == null ? "-" : `${now}%`}</span>
       {dd == null ? (
         <span className={cn(sub, "text-muted-foreground")}>{priorSessions >= minN ? "" : period.fresh}</span>
       ) : (
         <span className={cn(sub, dd <= 0 ? "text-ok" : "text-err")}>
-          {dd > 0 ? "▲ " : dd < 0 ? "▼ " : ""}
+          {dd > 0 ? "up " : dd < 0 ? "down " : ""}
           {dd === 0 ? "no change" : `${Math.abs(dd)} pts`}
         </span>
       )}
@@ -248,7 +249,7 @@ function MissedRule({ kind, index, text, fails, of, href }: { kind: string | nul
         <RuleText text={text} />
       </span>
       <span className="text-muted-foreground block text-xs">
-        {ruleName(kind, index)} · missed {pct(fails, of)}% ({n(fails)} of {n(of)})
+        {ruleName(kind, index)}, missed {pct(fails, of)}% ({n(fails)} of {n(of)})
       </span>
     </HrefLink>
   );
@@ -263,7 +264,7 @@ export function ProceduresTable({ rows, filters, minN, period }: { rows: Scorebo
   const page = (pid: string) => insightsHref(ws, ["results", "procedures", pid], { ...filters, procedure: undefined });
   return (
     <section className="bg-card mb-6 border" aria-labelledby="procedures-h">
-      <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+      <div className="flex items-center justify-between gap-3 border-b px-3.5 py-3.5">
         <h2 id="procedures-h" className="font-grotesk text-[20px] leading-6 font-medium tracking-[-0.01em]">
           Procedures
         </h2>
@@ -309,7 +310,7 @@ export function ProceduresTable({ rows, filters, minN, period }: { rows: Scorebo
                         <MissedRule kind={top.kind} index={top.index} text={top.text} fails={top.fails} of={top.n}
                           href={insightsHref(ws, ["results", "procedures", r.procedure_id, "rules", top.rule_id], { ...filters, procedure: undefined })} />
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground">-</span>
                       )}
                     </td>
                     <td className={cn(td, "text-right tabular-nums")}>
@@ -334,7 +335,7 @@ export function Section({ title, peek, badge, open, onToggle, flush, children }:
       <summary className="grid cursor-pointer list-none grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-4 hover:bg-[var(--band)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand)] group-open:border-b [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-4 justify-self-center transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
         <span className="min-w-0">
-          <span className="font-grotesk block text-[17px] leading-6 font-medium tracking-[-0.01em]">{title}</span>
+          <span className="font-grotesk block text-[16px] leading-6 font-medium tracking-[-0.01em]">{title}</span>
           <span className="text-muted-foreground block truncate text-xs leading-4 max-[520px]:whitespace-normal">{peek}</span>
         </span>
         <span className="text-muted-foreground whitespace-nowrap">{badge}</span>
@@ -357,7 +358,7 @@ export function CalloutsTable({ callouts, scope, period }: { callouts: Callout[]
   const shown = callouts.slice(cur * PAGE, cur * PAGE + PAGE);
   if (!callouts.length) return <p className="text-muted-foreground px-5 py-6">Nothing big enough to flag in this period.</p>;
   const count = (v: number | null | undefined, of: number | null | undefined, unit: string | null | undefined) =>
-    v == null ? <span className="text-muted-foreground">—</span> : of != null ? `${n(v)} of ${n(of)} ${unit ?? ""}`.trim() : `${n(v)} ${unit ?? ""}`.trim();
+    v == null ? <span className="text-muted-foreground">-</span> : of != null ? `${n(v)} of ${n(of)} ${unit ?? ""}`.trim() : `${n(v)} ${unit ?? ""}`.trim();
   return (
     <>
       <div className="relative overflow-x-auto">
@@ -379,26 +380,26 @@ export function CalloutsTable({ callouts, scope, period }: { callouts: Callout[]
               return (
                 <tr key={c.id} className="cursor-pointer align-top hover:bg-[var(--band)] [&:last-child>td]:border-b-0" onClick={() => go(href)}>
                   <td className={cn(td, "w-9 pr-0 align-top")}>
-                    <Sparkles className={cn("mt-0.5 size-4", c.tone === "good" ? "text-ok" : "text-warn")} strokeWidth={1.75} aria-label={c.tone === "good" ? "Good news" : "Needs a look"} />
+                    {c.tone === "good" ? <CircleCheck className="text-ok mt-0.5 size-4" strokeWidth={1.75} aria-label="Better" /> : <TriangleAlert className="text-warn mt-0.5 size-4" strokeWidth={1.75} aria-label="Needs a look" />}
                   </td>
                   <td className={cn(td, "align-top")}>
                     <div className="font-medium">{c.headline ?? c.title}</div>
                     <div className="text-muted-foreground text-xs leading-[18px]">
                       {c.kind === "hot_rule" && c.detail ? (
                         <>
-                          “<RuleText text={c.detail} />”
+                          "<RuleText text={c.detail} />"
                         </>
                       ) : (
                         (c.detail ?? c.body)
                       )}
                     </div>
                   </td>
-                  <td className={cn(td, "text-muted-foreground align-top whitespace-nowrap")}>{variant ? `${name} · ${variant}` : name}</td>
+                  <td className={cn(td, "text-muted-foreground align-top whitespace-nowrap")}>{variant ? `${name}, ${variant}` : name}</td>
                   <td className={cn(td, "text-right align-top whitespace-nowrap tabular-nums")}>{count(c.now, c.now_of, c.unit)}</td>
                   <td className={cn(td, "text-right align-top whitespace-nowrap tabular-nums")}>{c.kind === "hot_rule" ? count(null, null, null) : count(c.before, c.before_of, c.unit)}</td>
-                  <td className={cn(td, "text-right align-top")}>
-                    <HrefLink href={href} className="whitespace-nowrap underline underline-offset-[3px]" onClick={(e) => e.stopPropagation()}>
-                      Open sessions
+                  <td className={cn(td, "w-9 pl-0 text-right")}>
+                    <HrefLink href={href} aria-label="Open sessions" onClick={(e) => e.stopPropagation()}>
+                      <ChevronRight className="text-muted-foreground size-4" />
                     </HrefLink>
                   </td>
                 </tr>
@@ -410,14 +411,14 @@ export function CalloutsTable({ callouts, scope, period }: { callouts: Callout[]
       {pages > 1 && (
         <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-3 border-t px-5 py-2.5">
           <span>
-            {cur * PAGE + 1}–{Math.min(callouts.length, cur * PAGE + PAGE)} of {callouts.length}
+            {cur * PAGE + 1} to {Math.min(callouts.length, cur * PAGE + PAGE)} of {callouts.length}
           </span>
           <span className="flex flex-wrap gap-1">
-            <PageBtn label="‹" aria="Previous page" disabled={cur === 0} onClick={() => setPage(cur - 1)} />
+            <PageBtn label={<ChevronLeft className="size-4" />} aria="Previous page" disabled={cur === 0} onClick={() => setPage(cur - 1)} />
             {Array.from({ length: pages }, (_, i) => (
               <PageBtn key={i} label={String(i + 1)} current={i === cur} onClick={() => setPage(i)} />
             ))}
-            <PageBtn label="›" aria="Next page" disabled={cur === pages - 1} onClick={() => setPage(cur + 1)} />
+            <PageBtn label={<ChevronRight className="size-4" />} aria="Next page" disabled={cur === pages - 1} onClick={() => setPage(cur + 1)} />
           </span>
         </div>
       )}
@@ -425,7 +426,7 @@ export function CalloutsTable({ callouts, scope, period }: { callouts: Callout[]
   );
 }
 
-function PageBtn({ label, aria, current, disabled, onClick }: { label: string; aria?: string; current?: boolean; disabled?: boolean; onClick: () => void }) {
+function PageBtn({ label, aria, current, disabled, onClick }: { label: ReactNode; aria?: string; current?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -433,7 +434,7 @@ function PageBtn({ label, aria, current, disabled, onClick }: { label: string; a
       aria-current={current ? "page" : undefined}
       disabled={disabled}
       onClick={onClick}
-      className={cn("border-input bg-card text-foreground h-7 min-w-7 cursor-pointer border px-2 disabled:cursor-default disabled:opacity-40", current && "bg-brand-soft font-semibold")}
+      className={cn("border-input bg-card text-foreground h-7 min-w-7 cursor-pointer inline-flex items-center justify-center border px-2 disabled:cursor-default disabled:opacity-40", current && "bg-brand-soft font-semibold")}
     >
       {label}
     </button>
@@ -442,7 +443,7 @@ function PageBtn({ label, aria, current, disabled, onClick }: { label: string; a
 
 // sessions over time
 
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const dayLabel = (iso: string) => fmtDay(iso, true);
 
 /** The trend's last bucket when the window ends partway through it. */
 function partialBucket(trend: Trend) {
@@ -522,7 +523,7 @@ export function TrendSection({ trend, bucketHref }: { trend: Trend; bucketHref: 
       </div>
       <p className="text-muted-foreground mb-2">Sessions per {trend.bucket}, by their worst result. Below: average grade per {trend.bucket}. Select a bar to open its sessions.</p>
       <div ref={ref} className="w-full">
-        <svg width={W} height={H + gap + gH + 20} viewBox={`0 0 ${W} ${H + gap + gH + 20}`} role="img" aria-label={`Sessions per ${trend.bucket} by result, and average grade per ${trend.bucket}`} className="block overflow-visible font-mono text-[11px]">
+        <svg width={W} height={H + gap + gH + 20} viewBox={`0 0 ${W} ${H + gap + gH + 20}`} role="img" aria-label={`Sessions per ${trend.bucket} by result, and average grade per ${trend.bucket}`} className="block overflow-visible font-mono text-xs">
           {ticks.map((v) => (
             <g key={v}>
               <line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke="var(--line)" />
@@ -612,7 +613,7 @@ export function ProblemsSection({ problems, problemHref }: { problems: Problem[]
             <span className="text-right tabular-nums md:row-start-auto">
               {p.checks ? (
                 <>
-                  {n(p.checks)} <span className="text-muted-foreground">· {p.pct ?? 0}%</span>
+                  {n(p.checks)} <span className="text-muted-foreground">({p.pct ?? 0}%)</span>
                 </>
               ) : (
                 <span className="text-muted-foreground">0</span>
@@ -667,7 +668,7 @@ export function AgentsSection({ agents, scope, procedure, minN, period }: { agen
                       <MissedRule kind={gap.kind} index={gap.index} text={gap.text} fails={gap.fails} of={gap.n}
                         href={sessions(a, { procedure: gap.procedure_id, rule: gap.rule_id, rule_status: gap.kind === "never" ? ["violated"] : ["skipped", "out_of_order"] })} />
                     ) : (
-                      <span className="text-muted-foreground">—</span>
+                      <span className="text-muted-foreground">-</span>
                     )}
                   </td>
                   <td className={cn(td, "text-right tabular-nums")}>
@@ -692,16 +693,16 @@ export function AgentsSection({ agents, scope, procedure, minN, period }: { agen
 
 // stat cells
 
-function Stat({ icon: Icon, tone, color, label, tip, value, unit, className, children }: { icon: LucideIcon; tone?: "ok" | "err"; color?: string; label: string; tip: ReactNode; value: ReactNode; unit?: ReactNode; className?: string; children: ReactNode }) {
+function Stat({ icon: Icon, label, tip, value, unit, className, children }: { icon: LucideIcon; label: string; tip: ReactNode; value: ReactNode; unit?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <div className={cn("bg-card min-w-0 px-4 py-3.5", className)}>
       <span className="text-muted-foreground flex items-center gap-1.5">
-        <Icon className={cn("size-4 shrink-0", tone === "ok" && "text-ok", tone === "err" && "text-err")} style={color ? { color } : undefined} strokeWidth={1.75} />
+        <Icon className="size-4 shrink-0" strokeWidth={1.75} />
         <span className="min-w-0">{label}</span> <Help text={tip} />
       </span>
-      <div className="font-grotesk mt-2 text-[26px] leading-8 font-semibold tracking-[-0.02em] tabular-nums">
+      <div className="font-grotesk mt-2 text-[20px] leading-6 font-semibold tracking-[-0.02em] tabular-nums">
         {value}
-        {unit && <small className="font-grotesk text-muted-foreground ml-1 text-[15px] leading-none font-light tracking-normal">{unit}</small>}
+        {unit && <small className="font-grotesk text-muted-foreground ml-1 text-[16px] leading-none font-light tracking-normal">{unit}</small>}
       </div>
       <div className="text-muted-foreground mt-1 text-xs leading-4">{children}</div>
     </div>
@@ -715,7 +716,7 @@ export function GradeSection({ g, prior, scope, period }: { g: GradeSummary; pri
   return (
     <>
       <div className="bg-border grid grid-cols-1 gap-px border sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={Award} color={avg != null ? gradeColor(avg) : undefined} label="Average grade" tip="The average score across every graded session, out of 100." value={avg != null ? avg.toFixed(1) : "—"} unit={avg != null ? gradeLetter(avg) : undefined}>
+        <Stat icon={Award} label="Average grade" tip="The average score across every graded session, out of 100." value={avg != null ? avg.toFixed(1) : "-"} unit={avg != null ? gradeLetter(avg) : undefined}>
           {n(g.graded)} graded sessions
           <br />
           {prior?.average != null ? `${period.was}: ${prior.average.toFixed(1)} (${n(prior.graded)} sessions)` : "No earlier data"}
@@ -723,14 +724,14 @@ export function GradeSection({ g, prior, scope, period }: { g: GradeSummary; pri
         <Stat icon={Gauge} label="Graded" tip="Share of sessions in this period that have a grade. A session goes ungraded when no procedure applied, or a judgment is missing; pending ones are still being graded." value={pct(g.graded, g.total)} unit="%">
           {n(g.graded)} of {n(g.total)} sessions
           <br />
-          {n(Math.max(0, ungraded))} ungraded · {n(g.pending)} pending
+          {n(Math.max(0, ungraded))} ungraded, {n(g.pending)} pending
         </Stat>
-        <Stat icon={Goal} tone="ok" label="Every goal reached" tip="Graded sessions where every procedure reached its goal, so each earned its full 60 goal points." value={pct(g.all_goals, g.graded)} unit="%">
+        <Stat icon={Goal} label="Every goal reached" tip="Graded sessions where every procedure reached its goal, so each earned its full 60 goal points." value={pct(g.all_goals, g.graded)} unit="%">
           {n(g.all_goals)} of {n(g.graded)} graded sessions
           <br />
           {prior?.graded ? `${period.was}: ${pct(prior.all_goals, prior.graded)}%` : "No earlier data"}
         </Stat>
-        <Stat icon={ArrowDownToLine} tone="err" label="Capped at C+" tip="Sessions that would have scored higher but broke a forbidden rule or skipped a required step, so their grade was held at C+." value={pct1(g.capped, g.graded).replace("%", "")} unit="%">
+        <Stat icon={ArrowDownToLine} label="Capped at C+" tip="Sessions that would have scored higher but broke a forbidden rule or skipped a required step, so their grade was held at C+." value={pct1(g.capped, g.graded).replace("%", "")} unit="%">
           {n(g.capped)} of {n(g.graded)} graded sessions
           <br />
           {prior?.graded ? `${period.was}: ${pct1(prior.capped, prior.graded)}` : "No earlier data"}
@@ -744,7 +745,7 @@ export function GradeSection({ g, prior, scope, period }: { g: GradeSummary; pri
         <b className="font-semibold whitespace-nowrap">Cap C+</b>
         <span>Any forbidden rule broken or required step skipped holds the procedure at C+, whatever it earned.</span>
         <b className="font-semibold whitespace-nowrap">Session</b>
-        <span>The average of its procedures' scores. Letters: A 93+, A− 90, B+ 87, B 83, B− 80, C+ 77, C 73, C− 70, D 60–69, F under 60.</span>
+        <span>The average of its procedures' scores. Letters: A 93+, A- 90, B+ 87, B 83, B- 80, C+ 77, C 73, C- 70, D 60 to 69, F under 60.</span>
       </div>
       {g.cap_reasons.length > 0 && (
         <>
@@ -780,12 +781,12 @@ export function StatsSection({ d, period }: { d: OverviewResponse; period: Perio
   const share1 = (a: number, b: number) => (b ? Math.round((1000 * a) / b) / 10 : null);
   return (
     <div className="bg-border grid grid-cols-1 gap-px border sm:grid-cols-2 xl:grid-cols-5">
-      <Stat icon={CircleCheck} tone="ok" label="Sessions fully followed" tip="Sessions where every procedure that applied was followed: every step done, in order, no forbidden rule broken." value={c.followed_pct ?? "—"} unit="%">
+      <Stat icon={CircleCheck} label="Sessions fully followed" tip="Sessions where every procedure that applied was followed: every step done, in order, no forbidden rule broken." value={c.followed_pct ?? "-"} unit="%">
         {n(c.followed)} of {n(c.sessions_checked)} sessions
         <br />
         <Change now={c.followed_pct} was={was(p.followed_pct)} before={period.before} />
       </Stat>
-      <Stat icon={TriangleAlert} tone="err" label="Sessions with a deviation" tip="Sessions where at least one step was skipped or a forbidden rule was broken. Read these first." value={c.need_attention_pct ?? "—"} unit="%">
+      <Stat icon={TriangleAlert} label="Sessions with a deviation" tip="Sessions where at least one step was skipped or a forbidden rule was broken. Read these first." value={c.need_attention_pct ?? "-"} unit="%">
         {n(c.need_attention)} of {n(c.sessions_checked)} sessions
         <br />
         <Change now={c.need_attention_pct} was={was(p.need_attention_pct)} goodUp={false} before={period.before} />
@@ -793,8 +794,8 @@ export function StatsSection({ d, period }: { d: OverviewResponse; period: Perio
       <Stat
         icon={Flag}
         label="Procedure runs fully followed"
-        tip="Each time a procedure applies to a session counts as one run, so a session with two procedures counts twice. This is the share of runs where the agent did every step, in order, and broke no forbidden rule. (Was “Pass rate”.)"
-        value={c.pass_rate ?? "—"}
+        tip="Each time a procedure applies to a session counts as one run, so a session with two procedures counts twice. This is the share of runs where the agent did every step, in order, and broke no forbidden rule."
+        value={c.pass_rate ?? "-"}
         unit="%"
       >
         {n(runsFollowed)} of {n(c.measurable_checks)} runs
@@ -803,17 +804,16 @@ export function StatsSection({ d, period }: { d: OverviewResponse; period: Perio
       </Stat>
       <Stat
         icon={ListTodo}
-        tone="ok"
         label="Rules kept"
         tip="Every step and forbidden rule is judged separately in each session. This is the share of those individual judgements that passed, so it stays high even when most sessions miss one thing."
-        value={c.rule_pass_rate ?? "—"}
+        value={c.rule_pass_rate ?? "-"}
         unit="%"
       >
         {n(c.rule_passes)} of {n(c.rule_n)} rule checks
         <br />
         <Change now={c.rule_pass_rate} was={was(p.rule_pass_rate)} before={period.before} />
       </Stat>
-      <Stat className="sm:col-span-2 xl:col-span-1" icon={Ban} tone="err" label="Forbidden rule broken" tip="Share of sessions where the agent did something a procedure forbids at least once, like quoting a wait time it can't see." value={pct1(c.never_sessions, c.sessions_checked).replace("%", "")} unit="%">
+      <Stat className="sm:col-span-2 xl:col-span-1" icon={Ban} label="Forbidden rule broken" tip="Share of sessions where the agent did something a procedure forbids at least once, like quoting a wait time it can't see." value={pct1(c.never_sessions, c.sessions_checked).replace("%", "")} unit="%">
           {n(c.never_sessions)} of {n(c.sessions_checked)} sessions ({n(c.never_violations)} times)
           <br />
           <Change now={share1(c.never_sessions, c.sessions_checked)} was={was(share1(p.never_sessions, p.sessions_checked))} goodUp={false} before={period.before} />

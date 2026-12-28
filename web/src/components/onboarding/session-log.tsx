@@ -1,3 +1,4 @@
+import { fmtTime } from "@/lib/format";
 export type SessionEvent = {
   at: string;
   by: string;
@@ -48,7 +49,7 @@ function describe(
     case "locate.completed":
       return [peer, "Checked transcript storage", e.value ?? "Search complete"];
     case "read":
-      return ["You", "Allowed a local preview", "Past 7 days · up to 50 calls"];
+      return ["You", "Allowed a local preview", "Past 7 days, up to 50 calls"];
     case "skip":
       return ["You", "Chose instructions only", "Call access skipped"];
     case "preview.completed":
@@ -82,7 +83,7 @@ function describe(
     case "verdict":
       return ["You", "Recorded a verdict", e.value ?? "Verdict saved"];
     default:
-      return [e.by === "coding agent" ? peer : e.by, e.event, e.value ?? "—"];
+      return [e.by === "coding agent" ? peer : e.by, e.event, e.value ?? "-"];
   }
 }
 export function SessionLog({
@@ -127,14 +128,14 @@ export function SessionLog({
                   dateTime={e.at}
                   className="text-xs tabular-nums text-muted-foreground"
                 >
-                  {new Date(e.at).toLocaleTimeString()}
+                  {fmtTime(e.at)}
                 </time>
                 <span className="text-sm font-semibold">{actor}</span>
                 <span className="col-span-2 sm:col-span-1" title={e.event}>
                   {action}
                 </span>
                 <span className="col-span-2 break-words text-muted-foreground sm:col-span-1">
-                  <span className="sm:hidden">Result · </span>
+                  <span className="sm:hidden">Result, </span>
                   {result}
                 </span>
               </li>

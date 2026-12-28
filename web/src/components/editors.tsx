@@ -110,7 +110,7 @@ function AgentForm({ id, item }: { id: string; item?: AgentConfig }) {
     <Page wide>
       {notice}
       {isNew ? <NewHeader kind="agent" /> : <ItemHeader kind="agent" id={id} title={id} tab="" />}
-      {grades.data && <GradeMetrics title="Average call grade · last 30 days" data={grades.data} />}
+      {grades.data && <GradeMetrics title="Average call grade, last 30 days" data={grades.data} />}
       {banner}
       <div className="grid grid-cols-1 items-start gap-7 xl:grid-cols-2">
         <div className="grid min-w-0 gap-6">
@@ -197,7 +197,7 @@ function PromptPreview({ preview: r, here }: { preview: Preview | null; here: { 
       />
     </>,
     !r ? (
-      <p className="text-muted-foreground px-4 py-3 text-sm">Building…</p>
+      <p className="text-muted-foreground px-4 py-3 text-sm">Building</p>
     ) : !r.valid ? (
       <div className="px-4 py-3">
         <Banner tone="err" className="mb-0">
@@ -292,7 +292,7 @@ function ProcedureForm({ id, item }: { id: string; item?: ProcedureConfig }) {
         <>
           <ItemHeader kind="procedure" id={id} title={item.name} tab="" />
           <UsedBy kind="procedure" uses={item.used_by} />
-          <HrefLink href={insightsHref(ws, ["results", "procedures", id], {})}>View procedure grades and recurring misses</HrefLink>
+          <HrefLink href={insightsHref(ws, ["results", "procedures", id], {})} className="mb-6 inline-block">View procedure grades and recurring misses</HrefLink>
         </>
       )}
       {banner}
@@ -326,10 +326,10 @@ function ProcedureForm({ id, item }: { id: string; item?: ProcedureConfig }) {
           <StepRows id="steps" steps options value={m.steps} onChange={(steps) => set({ steps })} errors={errors} placeholder="What the agent does" noun="Step" />
         </Field>
         <Field id="never" name="Never" help="Things the agent must never do." errors={errors}>
-          <StepRows id="never" value={m.never} onChange={(never) => set({ never })} errors={errors} placeholder="Never …" noun="Rule" />
+          <StepRows id="never" value={m.never} onChange={(never) => set({ never })} errors={errors} placeholder="Never promise a refund" noun="Rule" />
         </Field>
         <Field id="warning_signs" name="Warning signs" help="Situations that need special handling, usually a transfer to a person." errors={errors}>
-          <StepRows id="warning_signs" value={m.warning_signs} onChange={(warning_signs) => set({ warning_signs })} errors={errors} placeholder="Caller mentions …; transfer to …" noun="Warning sign" />
+          <StepRows id="warning_signs" value={m.warning_signs} onChange={(warning_signs) => set({ warning_signs })} errors={errors} placeholder="Caller mentions an allergy; transfer to the manager" noun="Warning sign" />
         </Field>
         <Field id="delivery" name="Delivery" help={d.help} errors={errors}>
           <Select value={m.delivery} onValueChange={(v) => set({ delivery: v as ProcModel["delivery"] })}>

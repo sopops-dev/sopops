@@ -7,7 +7,7 @@ import { SopReviewList, useSopSummary } from "./sop-review";
 import { DEMO } from "@/lib/demo";
 import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Download, EyeOff, Keyboard, Loader2, RefreshCw, RotateCcw, Sparkles, Undo2, X, Check } from "lucide-react";
+import { ChevronRight, Download, EyeOff, Keyboard, Loader2, RefreshCw, RotateCcw, Undo2, X, Check, Ellipsis } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type IgnoredPatternOut, type PatternOut, type RulePatternOut, type RuleRef, call, refresh, sdk } from "@/lib/api";
@@ -72,7 +72,7 @@ export function VerdictLegend({ className }: { className?: string }) {
       <dt className="max-w-full">
         <kbd className="text-muted-foreground mr-2 rounded border px-1 font-mono text-sm">{keys.split(" ").pop()}</kbd>
         <span className="font-medium">{answer}</span>
-        {v && <span className={cn("ml-2 rounded-full px-2 py-px text-xs font-medium", VERDICT[v].tone)}>{VERDICT[v].label}</span>}
+        {v && <Tag className={cn("ml-2", VERDICT[v].tone)}>{VERDICT[v].label}</Tag>}
       </dt>
       <dd className="text-muted-foreground min-w-0">{v ? VERDICT[v].help : `Then: ${rule.question.replace(/^Is/, "is")}`}</dd>
     </div>
@@ -147,7 +147,7 @@ export function VerdictPicker({
     <div className="grid gap-2">
       {second && (
         <p className="text-muted-foreground text-xs">
-          {ASK.problem.question} <span className="text-foreground font-medium">Yes</span> ·{" "}
+          {ASK.problem.question} <span className="text-foreground font-medium">Yes</span>,{" "}
           <button type="button" className="text-primary underline underline-offset-2" onClick={() => setSecond(false)}>
             change
           </button>
@@ -218,16 +218,16 @@ function Examples({ items, procedureId, ruleId, first }: { items: Ex[]; procedur
   const quotes = shown.some((e) => e.excerpt);
   const row = (e: Ex) => (
     <li key={e.key} className="text-sm">
-      <HrefLink href={sessionAt(ws, e, procedureId, ruleId)} className="text-foreground hover:bg-muted flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-md border px-2 py-1.5 hover:no-underline" title="Open the session at this finding">
+      <HrefLink href={sessionAt(ws, e, procedureId, ruleId)} className="text-foreground hover:bg-muted flex flex-col items-baseline sm:flex-row gap-x-3 gap-y-0.5 px-2 py-2 hover:no-underline" title="Open the session at this finding">
         <span className="text-muted-foreground text-xs whitespace-nowrap">{e.started_at ? when(e.started_at) : "Session"}</span>
-        {e.excerpt ? <span className="min-w-0">“{e.excerpt}”</span> : <span className="text-muted-foreground min-w-0">{e.tools ? "In the tool calls, no quote" : "No quote"}</span>}
+        {e.excerpt ? <span className="min-w-0 flex-1">"{e.excerpt}"</span> : <span className="text-muted-foreground min-w-0">{e.tools ? "In the tool calls, no quote" : "No quote"}</span>}
         {e.suppressed && <Tag className="align-middle">suppressed</Tag>}
-        <span className="text-primary ml-auto text-xs whitespace-nowrap">Open session →</span>
-        {reasons.size > 1 && e.reason && <span className="text-muted-foreground basis-full text-xs">{e.reason}</span>}
-      </HrefLink>
+        <ChevronRight className="text-muted-foreground ml-auto hidden size-4 shrink-0 self-center sm:block" aria-hidden />
+        </HrefLink>
+      {reasons.size > 1 && e.reason && <p className="text-muted-foreground px-2 pb-2 text-xs">{e.reason}</p>}
     </li>
   );
-  if (!first) return <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{shown.map(row)}</ul>;
+  if (!first) return <ul className="divide-y">{shown.map(row)}</ul>;
   const [lead, ...rest] = shown;
   return (
     <div className="grid gap-1.5">
@@ -238,7 +238,7 @@ function Examples({ items, procedureId, ruleId, first }: { items: Ex[]; procedur
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
             {rest.length} more{!quotes && reasons.size <= 1 ? ", all the same" : ""}
           </summary>
-          <ul className="mt-1.5 grid grid-cols-[minmax(0,1fr)] gap-1.5">{rest.map(row)}</ul>
+          <ul className="mt-1.5 divide-y">{rest.map(row)}</ul>
         </details>
       )}
     </div>
@@ -358,18 +358,18 @@ function PatternFacts({
       <dt className="text-muted-foreground text-xs sm:text-sm">Procedure</dt>
       <dd className="mb-2 min-w-0 sm:mb-0">
         {procHref ? (
-          <HrefLink href={procHref} className="text-k-procedure font-medium">
+          <HrefLink href={procHref} className="font-medium">
             {proc}
           </HrefLink>
         ) : (
-          <span className="text-k-procedure font-medium">{proc}</span>
+          <span className="font-medium">{proc}</span>
         )}
-        {theme && <span className="text-muted-foreground"> › {theme}</span>}
+        {theme && <span className="text-muted-foreground">, {theme}</span>}
       </dd>
       {rule?.text && (
         <>
           <dt className="text-muted-foreground text-xs sm:text-sm">SOP says</dt>
-          <dd className="border-k-procedure/50 mb-2 min-w-0 border-l-2 pl-2 sm:mb-0">
+          <dd className="mb-2 min-w-0 sm:mb-0">
             <span className="text-muted-foreground">{ruleName(rule.kind, rule.index)}:</span> <RuleText text={rule.text} />
           </dd>
         </>
@@ -435,7 +435,7 @@ function ReviewCard({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {decision.phase === "sent" ? <Check className="text-ok size-4 shrink-0" /> : decision.phase === "error" ? <X className="text-err size-4 shrink-0" /> : <Loader2 className="text-muted-foreground size-4 shrink-0 animate-spin" />}
           <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
-          <span className={cn("rounded-full px-2 py-px text-xs font-medium", m.tone)}>{m.label}</span>
+          <Tag className={m.tone}>{m.label}</Tag>
           {decision.phase === "waiting" || decision.phase === "sending" ? (
             <Button size="xs" variant="outline" onClick={onUndo} disabled={decision.phase === "sending"}>
               <Undo2 /> Undo <kbd className="text-muted-foreground font-mono text-sm">u</kbd>
@@ -446,7 +446,7 @@ function ReviewCard({
             </Button>
           )}
         </div>
-        {decision.note && <p className="text-muted-foreground mt-1 pl-7 text-sm">“{decision.note}”</p>}
+        {decision.note && <p className="text-muted-foreground mt-1 pl-7 text-sm">"{decision.note}"</p>}
         {decision.phase === "error" && (
           <div className="mt-2 pl-7">
             <ErrorBanner error={decision.error} />
@@ -468,11 +468,10 @@ function ReviewCard({
         data-card={item.pattern_id}
         onClick={onFocus}
         onFocus={onFocus}
-        className={cn(compactReviewFrame, "hover:border-input text-left")}
+        className={cn(compactReviewFrame, "hover:bg-muted text-left")}
       >
-        <span aria-hidden className={cn("size-2 rounded-full", item.review_state === "regressed" ? "bg-err" : "bg-warn")} />
-        <span className="min-w-0 truncate font-medium">{item.name}</span>
-        <span className="text-k-procedure hidden text-xs whitespace-nowrap sm:inline">{proc}</span>
+                <span className="min-w-0 truncate font-medium">{item.name}</span>
+        <span className="text-muted-foreground hidden text-xs whitespace-nowrap sm:inline">{proc}</span>
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">{plural(item.sessions, "session", "sessions")}</span>
       </button>
     );
@@ -502,8 +501,8 @@ function ReviewCard({
           </span>
         </div>
         <p className="text-muted-foreground text-xs tabular-nums">
-          In {plural(item.sessions, "session", "sessions")} · last seen {ago(item.last_seen)}
-          {item.review_state === "needs_review" && item.review_note && item.verdict && item.review_reason !== "reworded" && <> · {item.review_note}</>} ·{" "}
+          In {plural(item.sessions, "session", "sessions")}, last seen {ago(item.last_seen)}
+          {item.review_state === "needs_review" && item.review_note && item.verdict && item.review_reason !== "reworded" && <>, {item.review_note}</>},{" "}
           <HrefLink href={detail}>Read more</HrefLink>
         </p>
       </header>
@@ -532,7 +531,7 @@ function ReviewQueueSkeleton({ pageSize, expandedHeight }: { pageSize: number; e
         <div className="grid gap-x-5 gap-y-3 sm:grid-cols-[4.25rem_minmax(0,1fr)]">
           <Skeleton className="h-3 w-14" /><Skeleton className="h-4 w-2/5" />
           <Skeleton className="h-3 w-12" />
-          <div className="grid gap-2 border-l-2 pl-2"><Skeleton className="h-3" /><Skeleton className="h-3" /><Skeleton className="h-3 w-3/4" /></div>
+          <div className="grid gap-2"><Skeleton className="h-3" /><Skeleton className="h-3" /><Skeleton className="h-3 w-3/4" /></div>
           <Skeleton className="h-3 w-12" />
           <div className="grid gap-2 rounded-md border p-2"><Skeleton className="h-3 w-3/5" /><Skeleton className="h-3" /><Skeleton className="h-3 w-4/5" /></div>
         </div>
@@ -544,8 +543,7 @@ function ReviewQueueSkeleton({ pageSize, expandedHeight }: { pageSize: number; e
       </div>
       {Array.from({ length: pageSize - 1 }, (_, i) => (
         <div key={i} aria-hidden="true" className={compactReviewFrame}>
-          <Skeleton className="size-2 rounded-full" />
-          <div className="flex h-[1lh] items-center"><Skeleton className="h-3 w-3/5" /></div>
+                    <div className="flex h-[1lh] items-center"><Skeleton className="h-3 w-3/5" /></div>
           <Skeleton className="hidden h-3 w-24 sm:block" />
           <Skeleton className="h-3 w-16" />
         </div>
@@ -836,7 +834,7 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
               <>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline" aria-label="Pattern actions">•••</Button>
+                    <Button size="sm" variant="outline" aria-label="Pattern actions"><Ellipsis /></Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>{lastClustered ? `Last clustered ${ago(lastClustered)}` : "No clusters yet"}</DropdownMenuLabel>
@@ -851,7 +849,7 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
                   <Note>{lastClustered ? `Last clustered ${ago(lastClustered)}` : "Not clustered yet"}</Note>
                 </Hint>
                 <Button size="sm" variant="outline" onClick={recluster} disabled={reclustering} title="Group new findings, and regroup rules that are due">
-                  <RefreshCw className={cn(reclustering && "animate-spin")} /> {reclustering ? "Reclustering…" : "Recluster"}
+                  <RefreshCw className={cn(reclustering && "animate-spin")} /> {reclustering ? "Reclustering" : "Recluster"}
                 </Button>
               </>
             )}
@@ -872,7 +870,7 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
                   {sopMode && t.tab==="all"?"All SOPs":t.label}
                   {n != null && n > 0 && (
                     <Hint focusable={false} tip={sopMode && t.tab !== "ignored" ? `SOPs in ${t.label}` : t.badge}>
-                      <span className={cn("rounded-full px-2 text-xs tabular-nums", t.tab === "review" ? "bg-warn-soft text-warn" : "bg-muted text-muted-foreground")}>{n}</span>
+                      <span className={cn("text-xs tabular-nums", t.tab === "review" ? "bg-warn-soft text-warn px-2" : "text-muted-foreground")}>{n}</span>
                     </Hint>
                   )}
                 </TabsTrigger>
@@ -908,9 +906,9 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
           />
         )}
         {tab === "review" && (
-          <Hint tip={<TipBody head="Keyboard">j / k move between patterns · 1–3 answer, then 1–2 if it was Yes · Esc goes back to the first question · n adds a note · u undoes</TipBody>}>
+          <Hint tip={<TipBody head="Keyboard">j / k move between patterns, 1 to 3 answer, then 1 to 2 if it was Yes, Esc goes back to the first question, n adds a note, u undoes</TipBody>}>
             <span className="text-muted-foreground ml-auto hidden items-center gap-1 text-xs sm:inline-flex">
-              <Keyboard className="size-3.5" /> j k · 1–3 · n · u
+              <Keyboard className="size-3.5" /> j k, 1 to 3, n, u
             </span>
           </Hint>
         )}
@@ -1009,7 +1007,7 @@ function AllPatterns({
                     <li key={p.pattern_id}>
                       <HrefLink href={wsHref(ws, "patterns", p.pattern_id)} className="text-muted-foreground text-xs">{ruleName(p.rule?.kind, p.rule?.index)}</HrefLink>
                       {p.rule?.text && <div className="text-muted-foreground mb-0.5 line-clamp-1 text-xs"><RuleText text={p.rule.text} /></div>}
-                      <ul className="ml-1 border-l pl-3">
+                      <ul className="pl-3">
                         {subs.map((s) => (
                           <li key={s.pattern_id}>
                             <PatternRow p={s} onIgnore={() => void ignore(s.pattern_id, s.name, true)} />
@@ -1080,13 +1078,13 @@ function IgnoredList({
             </div>
             <div className="text-muted-foreground mt-0.5 text-xs">
               {procName(p.procedure_id)}
-              {p.parent_name && ` · ${p.parent_name}`}
-              {p.kind === "rule" && " · with its failure modes"}
+              {p.parent_name && `, ${p.parent_name}`}
+              {p.kind === "rule" && ", with its failure modes"}
             </div>
             <div className="text-muted-foreground mt-0.5 text-xs tabular-nums">
               Ignored {p.ignored_by ? `by ${p.ignored_by} ` : ""}
-              {ago(p.ignored_at)} · {plural(p.sessions, "session", "sessions")} · {plural(p.findings, "finding", "findings")}
-              {p.last_seen && ` · last seen ${ago(p.last_seen)}`}
+              {ago(p.ignored_at)}, {plural(p.sessions, "session", "sessions")}, {plural(p.findings, "finding", "findings")}
+              {p.last_seen && `, last seen ${ago(p.last_seen)}`}
             </div>
           </div>
           <Button size="sm" variant="outline" onClick={() => void ignore(p.pattern_id, p.name, false)}>
@@ -1114,7 +1112,7 @@ function PatternRow({ p, onIgnore }: { p: PatternOut; onIgnore?: () => void }) {
       <span className="flex-1" />
       <Hint focusable={false} tip={<TipBody head="In the last year">Sessions with a finding in it, its findings, and when it last came up.{p.suppressed ? " Suppressed findings are hidden from Insights by a verdict." : ""}</TipBody>}>
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
-          {p.sessions} sessions · {p.findings} findings{p.suppressed ? ` · ${p.suppressed} suppressed` : ""} · {ago(p.last_seen)}
+          {p.sessions} sessions, {p.findings} findings{p.suppressed ? `, ${p.suppressed} suppressed` : ""}, {ago(p.last_seen)}
         </span>
       </Hint>
       {onIgnore && (
@@ -1231,7 +1229,7 @@ export function PatternView({ id }: { id: string }) {
         {d.kind === "other" ? "Ungrouped findings" : d.name}
       </PageTitle>
       <p className="text-muted-foreground -mt-1 mb-3 text-sm tabular-nums">
-        In {plural(d.sessions, "session", "sessions")} · first seen {when(d.first_seen) || "—"} · last seen {when(d.last_seen) || "—"}
+        In {plural(d.sessions, "session", "sessions")}, first seen {when(d.first_seen) || "-"}, last seen {when(d.last_seen) || "-"}
       </p>
       {d.kind !== "rule" && d.description && <p className="mb-4 text-sm">{d.description}</p>}
       {(ignoredHere || d.ignored_with_rule) && (
@@ -1277,8 +1275,8 @@ export function PatternView({ id }: { id: string }) {
             <header className="flex flex-wrap items-baseline justify-between gap-2 border-b bg-[var(--band)] px-4 py-2">
               <h2 className="text-sm font-semibold">Examples</h2>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {plural(d.session_ids.length, "session", "sessions")} · {plural(d.findings + d.suppressed, "finding", "findings")} in the last year
-                {d.suppressed > 0 && ` (${d.suppressed} hidden from Insights by the verdict)`} ·{" "}
+                {plural(d.session_ids.length, "session", "sessions")}, {plural(d.findings + d.suppressed, "finding", "findings")} in the last year
+                {d.suppressed > 0 && ` (${d.suppressed} hidden from Insights by the verdict)`},{" "}
                 <HrefLink href={sessionsHref(ws, { pattern: id })}>All sessions</HrefLink>
               </span>
             </header>
@@ -1313,7 +1311,7 @@ export function PatternView({ id }: { id: string }) {
               <h2 className="text-sm font-semibold">Fixes</h2>
               {verdict && suggests(verdict.verdict) && (
                 <Button size="xs" variant="outline" disabled={busy || !!asking} onClick={() => setAsking({ note: "" })}>
-                  <Sparkles /> {suggestions.length ? "Write again" : "Write a fix"}
+                  {suggestions.length ? "Write again" : "Write a fix"}
                 </Button>
               )}
             </div>
@@ -1336,7 +1334,7 @@ export function PatternView({ id }: { id: string }) {
                 ))}
               </ul>
             ) : (
-              <Note>{verdict && suggests(verdict.verdict) ? "None yet." : "Any answer but “sopops got it wrong” has sopops draft an edit to the SOP."}</Note>
+              <Note>{verdict && suggests(verdict.verdict) ? "None yet." : "Any answer but \"sopops got it wrong\" has sopops draft an edit to the SOP."}</Note>
             )}
           </section>
           <section className="bg-card rounded-lg border px-4 py-3">
@@ -1351,7 +1349,7 @@ export function PatternView({ id }: { id: string }) {
                         {h.reviewer ?? "Someone"}, {when(h.created_at)}
                       </span>
                     </div>
-                    {h.note && <p className="text-muted-foreground mt-0.5">“{h.note}”</p>}
+                    {h.note && <p className="text-muted-foreground mt-0.5">"{h.note}"</p>}
                   </li>
                 ))}
               </ol>

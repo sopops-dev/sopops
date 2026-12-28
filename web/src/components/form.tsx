@@ -222,7 +222,7 @@ export function StepRows({
                   <div className={cols}>
                     <span />
                     <div className="col-span-4 flex items-center gap-2.5 max-md:col-span-2" aria-hidden="true">
-                      <span className="bg-primary text-primary-foreground rounded-full px-2 py-0.5 text-xs font-semibold tracking-wider">OR</span>
+                      <span className="text-muted-foreground text-xs font-semibold">OR</span>
                       <span className="border-input flex-1 border-t border-dashed" />
                     </div>
                   </div>
@@ -562,7 +562,7 @@ export function ActionBar({
           </Button>
         </Banner>
       )}
-      <div className="bg-background/90 sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-2 border-t py-3 backdrop-blur-sm">
+      <div className="bg-background sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-2 border-t py-3">
         <Button type="button" disabled={!isNew && !dirty.dirty} onClick={() => save()}>
           {isNew ? `Create ${KIND[kind].one.toLowerCase()}` : "Save draft"}
         </Button>
@@ -580,7 +580,7 @@ export function ActionBar({
         <span className="flex-1" />
         {onDelete && (
           <ConfirmButton variant="outline" className="text-err" confirm="Click again to delete" onConfirm={onDelete}>
-            Delete
+            Delete {KIND[kind].one.toLowerCase()}
           </ConfirmButton>
         )}
       </div>

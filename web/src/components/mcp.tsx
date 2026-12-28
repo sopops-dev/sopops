@@ -70,7 +70,7 @@ export function McpSection() {
         ) : (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <Button size="sm" disabled={busy} onClick={create}>
-              {busy ? "Making…" : "Make a token"}
+              {busy ? "Making" : "Make a token"}
             </Button>
             <Note>It reads and edits SOPs as drafts. It can't publish.</Note>
           </div>

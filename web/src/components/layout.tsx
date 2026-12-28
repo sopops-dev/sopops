@@ -41,7 +41,6 @@ import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { UserMenu } from "./account";
 import { RailSetUp } from "./checklist";
-import { Tag } from "./bits";
 import { HrefLink, useGo } from "./href-link";
 import { Logo } from "./logo";
 import { PublishButton } from "./publish";
@@ -389,8 +388,8 @@ function RailList({
   const shown = all ? items : items.filter((it, i) => i < RAIL_SHOWN || isHere(it.href));
   const listId = `rail-${kind}`;
   return (
-    <div className="mb-2">
-      <div className="flex items-center">
+    <div>
+      <div className="hover:bg-muted has-[>div>[aria-current]]:bg-brand-soft flex items-center rounded-md">
         <div className="min-w-0 flex-1">{heading}</div>
         {closed ? (
           <span className="text-muted-foreground px-2 tabular-nums" aria-label={`${count} in the list`}>
@@ -458,6 +457,8 @@ export function Rail() {
   const home = decodeURIComponent(pathname).replace(/\/$/, "") === `/w/${ws}`;
   const agentsActive = new RegExp(`^/w/${ws}/(agents|import)(/|$)`).test(decodeURIComponent(pathname));
 
+  const resultsActive = new RegExp(`^/w/${ws}/results(/procedures/.*)?/?$`).test(decodeURIComponent(pathname));
+
   const body = (c: boolean) => {
     // One list of the team's items (agents, procedures): a row with its name and + New, then each item.
     const list = (kind: ListKind, name: string, items: { id: string; label: string }[], active?: boolean) => {
@@ -476,7 +477,7 @@ export function Rail() {
       );
     };
     const releases = (
-      <RailItem collapsed={c} href={wsHref(ws, "releases")} icon={TagIcon} label="Releases" extra={draft.release ? <Tag tone="live">#{draft.release} live</Tag> : undefined} />
+      <RailItem collapsed={c} href={wsHref(ws, "releases")} icon={TagIcon} label="Releases" extra={draft.release ? <span className="text-muted-foreground tabular-nums">#{draft.release}</span> : undefined} />
     );
     if (legacy) return <RailGroup collapsed={c}>{releases}</RailGroup>;
     return (
@@ -489,10 +490,10 @@ export function Rail() {
           <RailItem collapsed={c} href={wsHref(ws, "patterns")} icon={CircleAlert} label="Patterns" count={needsReview} countTitle="Needs review" />
           <RailItem collapsed={c} href={wsHref(ws, "suggestions")} icon={Wrench} label="Fixes" count={proposed} countTitle="Fixes waiting for a decision" />
           <RailItem collapsed={c} href={wsHref(ws, "sessions")} icon={MessagesSquare} label="Sessions" />
-          <RailItem collapsed={c} href={wsHref(ws, "fine-tune")} icon={SlidersHorizontal} label="Fine tune" extra={fineTune ? undefined : <Tag>Hosted</Tag>} />
+          <RailItem collapsed={c} href={wsHref(ws, "fine-tune")} icon={SlidersHorizontal} label="Fine tune" extra={fineTune ? undefined : <span className="text-muted-foreground">Hosted</span>} />
         </RailGroup>
         <RailGroup label="Results" collapsed={c}>
-          <RailItem collapsed={c} href={wsHref(ws, "results")} icon={ChartLine} label="Overview" />
+          <RailItem collapsed={c} href={wsHref(ws, "results")} icon={ChartLine} label="Overview" active={resultsActive} />
           <RailItem collapsed={c} href={wsHref(ws, "results", "releases")} icon={GitCompare} label="Release compare" />
           <RailItem collapsed={c} href={wsHref(ws, "results", "versions")} icon={TestTube2} label="A/B tests" />
           <RailItem collapsed={c} href={wsHref(ws, "report")} icon={FileText} label="Review report" />

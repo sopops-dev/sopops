@@ -231,11 +231,11 @@ const EXAMPLE_AGENTS: DiagramAgent[] = [
 const EXAMPLE_PROMPTS: DiagramPrompt[] = [
   {
     agent: "tonys-pizza",
-    lines: ["Tony's is a wood-fired pizza shop…", "You're the phone host at Tony's…", "Speak warmly and briefly…", "## Procedures", "### Allergen check", "### Delivery handling", "Before hanging up, repeat…"],
+    lines: ["Tony's is a wood-fired pizza shop...", "You're the phone host at Tony's...", "Speak warmly and briefly...", "## Procedures", "### Allergen check", "### Delivery handling", "Before hanging up, repeat..."],
   },
   {
     agent: "sakura-sushi",
-    lines: ["Omakase counter in Manhattan…", "You're the phone host at Sakura…", "## Procedures", "### Allergen check", "### Reservations", "Before hanging up, repeat…"],
+    lines: ["Omakase counter in Manhattan...", "You're the phone host at Sakura...", "## Procedures", "### Allergen check", "### Reservations", "Before hanging up, repeat..."],
   },
 ];
 

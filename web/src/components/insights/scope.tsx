@@ -6,6 +6,7 @@ import { type InsightFilters, WINDOWS } from "@/lib/api";
 import { WINDOW_LABEL, WINDOW_SHORT } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
+import { fmtTime } from "@/lib/format";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -79,7 +80,7 @@ function WindowPicker({ filters, onChange }: { filters: InsightFilters; onChange
             </label>
             <p className="text-muted-foreground text-xs">Up to 366 days, both days included. Every number is compared with the same length of time just before.</p>
             <Button size="sm" type="submit" disabled={!!bad}>
-              Apply
+              Apply time range
             </Button>
           </form>
         </PopoverContent>
@@ -119,7 +120,7 @@ export function AsOf({ at, fetching, onRefresh }: { at: number; fetching: boolea
   if (!at) return null;
   return (
     <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
-      As of {new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+      As of {fmtTime(at)}
       <Button variant="ghost" size="icon-xs" aria-label="Refresh" title="Refresh" onClick={onRefresh} disabled={fetching}>
         <RefreshCw className={cn(fetching && "animate-spin")} />
       </Button>

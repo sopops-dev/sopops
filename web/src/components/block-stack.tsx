@@ -3,7 +3,7 @@ import { DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, closestCe
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Pencil, X } from "lucide-react";
 import { useState } from "react";
 import { call, issuesOf, refresh, sdk, type GroupConfig, type InstructionConfig, type ProcedureConfig } from "@/lib/api";
 import { BLOCK_KINDS, KIND, plural, slug } from "@/lib/kinds";
@@ -95,9 +95,9 @@ function Card({
         </button>
         <span className="flex shrink-0 items-center">
           {kind && (
-            <Button variant="ghost" size="sm" asChild>
-              <HrefLink href={href(kind, id)} className="text-muted-foreground hover:text-foreground hover:no-underline" title={`Open ${name} to edit it`}>
-                Open
+            <Button variant="ghost" size="icon-sm" asChild>
+              <HrefLink href={href(kind, id)} className="text-muted-foreground hover:text-foreground hover:no-underline" aria-label={`Open ${name}`} title={`Open ${name} to edit it`}>
+                <Pencil />
               </HrefLink>
             </Button>
           )}

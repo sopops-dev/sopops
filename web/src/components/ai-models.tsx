@@ -6,6 +6,8 @@ import { type ReactNode, useDeferredValue, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { type AiSettingsOut, type ModelChoices, type ProviderIn, allPages, call, q, sdk } from "@/lib/api";
 import { useWs } from "@/lib/workspace";
+import { fmtNum } from "@/lib/format";
+import { SkeletonRows } from "./ui/skeleton";
 import { Banner, Segmented, Tag } from "./bits";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -37,7 +39,7 @@ export function AIModelsForm() {
     if (next) qc.setQueryData(q.ai(ws).queryKey, next);
     await qc.invalidateQueries({ queryKey: ["ws", ws] });
   };
-  if (!d) return <div className="bg-muted h-40 animate-pulse rounded-lg" />;
+  if (!d) return <SkeletonRows rows={5} />;
   if (!d.providers.some((p) => p.id === "sopops")) return <OwnKeys d={d} ws={ws} refresh={refresh} />;
   return <Hosted d={d} ws={ws} refresh={refresh} />;
 }
@@ -103,14 +105,14 @@ function Hosted(props: SectionProps) {
         <section className="grid gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold">sopops models</h3>
-            {onSopops ? <Tag tone="live">In use</Tag> : <Tag>Recommended</Tag>}
+            {onSopops ? <span className="text-muted-foreground text-sm">In use</span> : <span className="text-muted-foreground text-sm">Recommended</span>}
           </div>
           <p className="text-muted-foreground -mt-1 text-sm leading-relaxed">
             sopops runs these models for you. There's nothing to set up, and your plan covers what they cost.
           </p>
-          <ul className="grid gap-2">
+          <ul className="divide-y border-y">
             {SOPOPS_MODELS.map(([name, what]) => (
-              <li key={name} className="grid gap-0.5 rounded-md border px-3 py-2">
+              <li key={name} className="grid gap-0.5 py-2">
                 <span className="font-mono text-xs font-medium">{name}</span>
                 <span className="text-muted-foreground text-sm">{what}</span>
               </li>
@@ -124,7 +126,7 @@ function Hosted(props: SectionProps) {
           {!onSopops && (
             <div>
               <Button type="button" disabled={busy} onClick={() => void useSopops()}>
-                {busy ? "Switching…" : "Use sopops models"}
+                {busy ? "Switching" : "Use sopops models"}
               </Button>
             </div>
           )}
@@ -179,11 +181,11 @@ function TypeSafeSection({ d, ws, refresh }: SectionProps) {
           onChange={(e) => setKey(e.target.value)}
         />
         <Button type="button" variant="outline" disabled={!key.trim() || busy} onClick={() => void save()}>
-          {busy ? "Checking…" : "Save key"}
+          {busy ? "Checking" : "Save key"}
         </Button>
         {d.typesafe.source === "team" && (
           <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => void useDefault()}>
-            Remove
+            Remove key
           </Button>
         )}
       </div>
@@ -305,7 +307,7 @@ function ProviderSection({ d, ws, refresh }: SectionProps) {
             disabled={busy !== null || (!key.trim() && !option.has_default_key && provider !== "other")}
             onClick={() => void saveKey()}
           >
-            {busy === "key" ? "Checking…" : key.trim() ? "Save key" : "Use this provider"}
+            {busy === "key" ? "Checking" : key.trim() ? "Save key" : "Use this provider"}
           </Button>
         </div>
         {option.key_url && provider !== "other" && (
@@ -318,7 +320,7 @@ function ProviderSection({ d, ws, refresh }: SectionProps) {
             <Label htmlFor="provider-base" className="mt-1 text-sm">
               Base URL <span className="text-muted-foreground font-normal">(optional)</span>
             </Label>
-            <Input id="provider-base" placeholder="https://… for an OpenAI-compatible endpoint" value={base} onChange={(e) => setBase(e.target.value)} />
+            <Input id="provider-base" placeholder="URL of an OpenAI-compatible endpoint" value={base} onChange={(e) => setBase(e.target.value)} />
             <p className="text-muted-foreground text-sm">
               Any model{" "}
               <a className="underline underline-offset-2" href={option.key_url ?? undefined} target="_blank" rel="noreferrer">
@@ -345,7 +347,7 @@ function ProviderSection({ d, ws, refresh }: SectionProps) {
       <div className="flex flex-wrap items-center gap-2">
         {(canPickModels || provider === "other") && (
           <Button type="button" disabled={busy !== null || !fast.trim() || !reasoning.trim() || !changed} onClick={() => void saveModels()}>
-            {busy === "models" ? "Trying each model…" : "Save models"}
+            {busy === "models" ? "Trying each model" : "Save models"}
           </Button>
         )}
         {teamOwns && (
@@ -407,7 +409,7 @@ function money(n: number) {
   if (n < 0.001) return `$${n.toPrecision(2)}`;
   if (n < 1) return `$${n.toFixed(3)}`;
   if (n < 100) return `$${n.toFixed(2)}`;
-  return `$${Math.round(n).toLocaleString("en-US")}`;
+  return `$${fmtNum(Math.round(n))}`;
 }
 
 const perMillion = (p: number) => (p < 0.1 ? `$${Number(p.toPrecision(2))}` : `$${p.toFixed(2)}`);
@@ -437,12 +439,12 @@ function CostEstimateBox({ ws, fast, reasoning }: { ws: string; fast: string; re
             className="h-7 w-28 text-right text-sm tabular-nums"
             value={calls}
             onChange={(ev) => setCalls(ev.target.value)}
-            onBlur={() => setCalls(n.toLocaleString("en-US"))}
+            onBlur={() => setCalls(fmtNum(n))}
           />
         </div>
       </div>
       {!e ? (
-        <div className="bg-muted h-16 animate-pulse rounded" />
+        <SkeletonRows rows={2} />
       ) : (
         <>
           <div className="grid gap-0.5 tabular-nums">
@@ -450,7 +452,7 @@ function CostEstimateBox({ ws, fast, reasoning }: { ws: string; fast: string; re
               {money(e.per_call.low)} to {money(e.per_call.high)} <span className="text-muted-foreground text-sm font-normal">a call</span>
             </p>
             <p className="text-sm">
-              {money(e.per_month.low)} to {money(e.per_month.high)} a month at {e.calls_per_month.toLocaleString("en-US")} calls
+              {money(e.per_month.low)} to {money(e.per_month.high)} a month at {fmtNum(e.calls_per_month)} calls
             </p>
           </div>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 text-sm tabular-nums">
@@ -475,7 +477,7 @@ function CostEstimateBox({ ws, fast, reasoning }: { ws: string; fast: string; re
           <ul className="text-muted-foreground grid list-disc gap-1 pl-4 text-sm leading-relaxed">
             <li>
               {e.basis === "yours"
-                ? `Based on your last ${e.basis_calls?.toLocaleString("en-US")} checked calls, over 30 days.`
+                ? `Based on your last ${fmtNum(e.basis_calls ?? 0)} checked calls, over 30 days.`
                 : "Based on a typical call of a minute or two, with the reviewer taking a second look at half of them. Once sopops has checked 30 of your calls, this uses yours."}
             </li>
             <li>Cost moves with call length and with how many calls get flagged for the reviewer, so it's a range.</li>

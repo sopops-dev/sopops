@@ -5,6 +5,7 @@ import { ErrorBanner } from "@/components/bits";
 import { q } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { prefs } from "@/lib/prefs";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -31,7 +32,7 @@ function TeamHome() {
 
 function LocalHome() {
   const workspaces = useQuery(q.workspaces());
-  if (workspaces.isPending) return <main className="text-muted-foreground px-8 py-6">Loading…</main>;
+  if (workspaces.isPending) return <main className="px-8 py-6"><SkeletonRows /></main>;
   if (workspaces.isError)
     return (
       <main className="px-8 py-6">

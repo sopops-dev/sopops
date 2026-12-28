@@ -1,6 +1,6 @@
 // The Patterns page's Open, Fixing and Fixed tabs (a card per pattern, with what's next for it), and a pattern's
 // "where it stands" timeline: verdict, fix written, applied or sent as a pull request, release, held or came back.
-import { Check, ExternalLink, GitPullRequest, Sparkles } from "lucide-react";
+import { Check, ExternalLink, GitPullRequest } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { PatternDetail } from "@/lib/api";
 import { ruleName } from "@/lib/insights";
@@ -73,16 +73,14 @@ function StateCard({ item }: { item: ReviewItem }) {
     <article className="bg-card min-w-0 rounded-lg border" data-state-card={item.pattern_id}>
       <div className="px-4 py-3">
         <div className="text-muted-foreground mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className="text-k-procedure font-medium">{proc}</span>
+          <span className="font-medium">{proc}</span>
           {item.theme_name && (
             <>
-              <span aria-hidden>·</span>
               <span>{item.theme_name}</span>
             </>
           )}
           {item.kind !== "rule" && (
             <>
-              <span aria-hidden>·</span>
               <span>{item.kind === "other" ? "unnamed findings" : "pattern"}</span>
             </>
           )}
@@ -100,7 +98,7 @@ function StateCard({ item }: { item: ReviewItem }) {
           </h3>
           <Hint focusable={false} tip="Sessions with a finding in it, and its findings, all time.">
             <span className="text-muted-foreground text-xs tabular-nums">
-              {plural(item.sessions, "session", "sessions")} · {plural(item.findings, "finding", "findings")}
+              {plural(item.sessions, "session", "sessions")}, {plural(item.findings, "finding", "findings")}
             </span>
           </Hint>
         </div>
@@ -115,7 +113,7 @@ function StateCard({ item }: { item: ReviewItem }) {
               Marked {verdictPhrase(v.verdict)}
               {v.inherited ? " on the rule" : ""} by {v.reviewer ?? "someone"}, {ago(v.created_at)}
             </span>
-            {v.note && <span className="block">“{v.note}”</span>}
+            {v.note && <span className="block">"{v.note}"</span>}
           </p>
         )}
       </div>
@@ -166,7 +164,7 @@ function OpenNext({ item }: { item: ReviewItem }) {
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Note>{s?.status === "dismissed" ? "The last fix was turned down." : s?.status === "failed" ? "The last fix couldn't be written." : "No fix written yet."}</Note>
       <Button size="sm" onClick={() => setAsking(true)} title="Write a change to the SOP from this verdict, its examples and what you ask for">
-        <Sparkles /> Write a fix
+        Write a fix
       </Button>
     </div>
   );
@@ -237,7 +235,7 @@ export function FixTimeline({ d }: { d: PatternDetail }) {
         v && (v.reviewer || v.note) ? (
           <>
             {v.reviewer && <span className="block">{v.reviewer}</span>}
-            {v.note && <span className="block break-words whitespace-pre-line">“{v.note}”</span>}
+            {v.note && <span className="block break-words whitespace-pre-line">"{v.note}"</span>}
           </>
         ) : undefined,
       at: v?.created_at,
@@ -275,7 +273,7 @@ export function FixTimeline({ d }: { d: PatternDetail }) {
         d.fix_release != null ? (
           <>
             <HrefLink href={wsHref(ws, "releases", String(d.fix_release))}>See release {d.fix_release}</HrefLink>
-            {rel?.current ? " · live now" : !p && state === "fixing" ? " · not live yet" : ""}
+            {rel?.current ? ", live now" : !p && state === "fixing" ? ", not live yet" : ""}
           </>
         ) : applied ? (
           d.review_note

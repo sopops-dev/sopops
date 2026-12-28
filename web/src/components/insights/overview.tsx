@@ -2,16 +2,16 @@
 // out, the trend, what went wrong, agents, the grade and the rest of the numbers. The KPI tiles, callouts and agents
 // table below are also used by a procedure's page.
 import { useQuery } from "@tanstack/react-query";
-import { Ban, CheckCircle2, Flag, Goal, ListChecks, Sparkles, TriangleAlert } from "lucide-react";
+import { Ban, CheckCircle2, ChevronRight, Flag, Goal, ListChecks, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { AgentRow, Callout, InsightFilters, SessionFilters, Tiles as TilesT } from "@/lib/api";
 import { q } from "@/lib/api";
 import { CHECK_DEF, type Scope, bucketHref, drillHref, fmtDuration, fmtPct, ruleName, sessionsHref, windowPhrase } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
+import { fmtNum } from "@/lib/format";
 import { RuleText } from "../bits";
-import { HrefLink } from "../href-link";
-import { Button } from "../ui/button";
+import { HrefLink, useGo } from "../href-link";
 import { DeltaMark, HeaderHint, Hint, Kpi, KpiGrid, OutcomeBar, RateN, TipBody, WidgetCard } from "./kit";
 import {
   AgentsSection,
@@ -53,7 +53,7 @@ export function TilesRow({ tiles, scope, procedure, loading }: { tiles?: TilesT;
   const link = (f: SessionFilters) => sessionsHref(ws, procedure ? { procedure, ...f } : f, scope);
   const outcome = (r: "followed" | "deviated"): SessionFilters => (procedure ? { procedure_result: r } : { result: r });
   const was = (v: string) => (hasPrior ? v : null);
-  const n = (x: number) => x.toLocaleString();
+  const n = (x: number) => fmtNum(x);
   return (
     <KpiGrid narrow note={hasPrior ? null : "No earlier data to compare with: the same length of time just before has no checked sessions."}>
       <Kpi
@@ -62,14 +62,13 @@ export function TilesRow({ tiles, scope, procedure, loading }: { tiles?: TilesT;
         value={n(c.sessions_checked)}
         delta={{ value: tiles.delta_pct.sessions_checked, unit: "%" }}
         prior={was(n(p.sessions_checked))}
-        sub={`${c.excluded} excluded · ${c.in_progress} still running · ${c.failed} failed`}
+        sub={`${c.excluded} excluded, ${c.in_progress} still running, ${c.failed} failed`}
         href={link({ eligible: true })}
         help="Sessions judged against at least one procedure in this time range. Excluded, still running and failed sessions are counted under the number and never rated."
       />
       <Kpi
         label="Followed end to end"
         icon={CheckCircle2}
-        accent="ok"
         value={fmtPct(c.followed_pct)}
         delta={{ value: tiles.delta_points.followed_pct, unit: "pts", good: "up" }}
         prior={was(fmtPct(p.followed_pct))}
@@ -80,7 +79,6 @@ export function TilesRow({ tiles, scope, procedure, loading }: { tiles?: TilesT;
       <Kpi
         label="Deviated"
         icon={TriangleAlert}
-        accent="err"
         value={fmtPct(c.need_attention_pct)}
         delta={{ value: tiles.delta_points.need_attention_pct, unit: "pts", good: "down" }}
         prior={was(fmtPct(p.need_attention_pct))}
@@ -91,17 +89,15 @@ export function TilesRow({ tiles, scope, procedure, loading }: { tiles?: TilesT;
       <Kpi
         label="Pass rate"
         icon={Flag}
-        accent="procedure"
         value={fmtPct(c.pass_rate)}
         delta={{ value: tiles.delta_points.pass_rate, unit: "pts", good: "up" }}
         prior={was(fmtPct(p.pass_rate))}
-        sub={`of ${n(c.measurable_checks)} checks · single rules pass ${fmtPct(c.rule_pass_rate)} of ${n(c.rule_n)}${c.suppressed ? ` · ${n(c.suppressed)} suppressed` : ""}`}
+        sub={`of ${n(c.measurable_checks)} checks, single rules pass ${fmtPct(c.rule_pass_rate)} of ${n(c.rule_n)}${c.suppressed ? `, ${n(c.suppressed)} suppressed` : ""}`}
         help={`Followed checks out of measurable checks. ${CHECK_DEF} The second line counts single step and forbidden rule results instead; warning signs never count.`}
       />
       <Kpi
         label="Forbidden rules broken"
         icon={Ban}
-        accent="err"
         value={n(c.never_violations)}
         delta={{ value: tiles.delta_pct.never_violations, unit: "%", good: "down" }}
         prior={was(n(p.never_violations))}
@@ -112,7 +108,6 @@ export function TilesRow({ tiles, scope, procedure, loading }: { tiles?: TilesT;
       <Kpi
         label="Goal reached"
         icon={Goal}
-        accent="instruction"
         value={fmtPct(c.goal_rate)}
         delta={{ value: tiles.delta_points.goal_rate, unit: "pts", good: "up" }}
         prior={was(fmtPct(p.goal_rate))}
@@ -131,23 +126,21 @@ export function Callouts({ callouts, scope, title = "What stands out" }: { callo
   return (
     <WidgetCard
       title={title}
-      subtitle="Changes big enough to flag, found with fixed thresholds on the numbers on this page. No AI model is involved."
+      subtitle="Changes big enough to flag, found with fixed thresholds on the numbers on this page."
       help="Four things get flagged: a step or forbidden rule that fails often, a release that moved the pass rate, a warning sign that pulls the pass rate down, and a pattern of findings that at least doubled since the period before."
       flush
     >
       <ul className="divide-y">
         {callouts.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
-            <Sparkles className={cn("mt-0.5 size-4 shrink-0", c.tone === "good" ? "text-ok" : "text-warn")} />
-            <div className="min-w-[200px] flex-1">
-              <div className="text-sm font-semibold">{c.title}</div>
+          <li key={c.id} className="hover:bg-muted relative flex items-start gap-3 px-4 py-3">
+            {c.tone === "good" ? <CheckCircle2 className="text-ok mt-0.5 size-4 shrink-0" /> : <TriangleAlert className="text-warn mt-0.5 size-4 shrink-0" />}
+            <div className="min-w-0 flex-1">
+              <HrefLink href={drillHref(ws, c.drill, scope)} className="text-foreground text-sm font-semibold after:absolute after:inset-0 hover:no-underline">
+                {c.title}
+              </HrefLink>
               <div className="text-muted-foreground mt-0.5 text-sm">{c.body}</div>
             </div>
-            <Button asChild size="xs" variant="outline">
-              <HrefLink href={drillHref(ws, c.drill, scope)} className="text-foreground hover:no-underline">
-                Open sessions
-              </HrefLink>
-            </Button>
+            <ChevronRight className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           </li>
         ))}
       </ul>
@@ -162,6 +155,7 @@ const td = "border-b px-3 py-2 align-middle";
 
 export function AgentsTable({ agents, scope, procedure, minN, agentMinN, loading, error }: { agents: AgentRow[]; scope?: Scope; procedure?: string; minN: number; agentMinN: number; loading?: boolean; error?: unknown }) {
   const { ws } = useWs();
+  const go = useGo();
   return (
     <WidgetCard
       title="Agents"
@@ -189,10 +183,10 @@ export function AgentsTable({ agents, scope, procedure, minN, agentMinN, loading
           </thead>
           <tbody>
             {agents.map((a) => (
-              <tr key={a.agent ?? "none"} className="hover:bg-muted/60">
+              <tr key={a.agent ?? "none"} className={cn("hover:bg-muted", a.agent && "cursor-pointer")} onClick={() => a.agent && go(sessionsHref(ws, { agent: a.agent, ...(procedure ? { procedure } : {}), eligible: true }, scope))}>
                 <td className={td}>
                   {a.agent ? (
-                    <HrefLink href={sessionsHref(ws, { agent: a.agent, ...(procedure ? { procedure } : {}), eligible: true }, scope)} className="text-foreground font-semibold">
+                    <HrefLink href={sessionsHref(ws, { agent: a.agent, ...(procedure ? { procedure } : {}), eligible: true }, scope)} className="text-foreground font-semibold" onClick={(e) => e.stopPropagation()}>
                       {a.agent}
                     </HrefLink>
                   ) : (
@@ -207,13 +201,14 @@ export function AgentsTable({ agents, scope, procedure, minN, agentMinN, loading
                 <td className={cn(td, "text-right")}>
                   <RateN rate={a.pass_rate} n={a.measurable} thin={a.thin} />
                   <div className="text-xs">
-                    {a.delta_points != null ? <DeltaMark delta={{ value: a.delta_points, unit: "pts", good: "up" }} /> : <span className="text-muted-foreground">—</span>}
+                    {a.delta_points != null ? <DeltaMark delta={{ value: a.delta_points, unit: "pts", good: "up" }} /> : <span className="text-muted-foreground">-</span>}
                   </div>
                 </td>
                 <td className={cn(td, "max-w-[260px] text-sm")}>
                   {a.top_gap ? (
                     <Hint tip={<TipBody head={`Failed ${a.top_gap.fails} of ${a.top_gap.n}`}><RuleText text={a.top_gap.text} /></TipBody>} focusable={false}>
                       <HrefLink
+                        onClick={(e) => e.stopPropagation()}
                         href={sessionsHref(ws, { agent: a.agent ?? undefined, procedure: a.top_gap.procedure_id, rule: a.top_gap.rule_id, rule_status: a.top_gap.kind === "never" ? ["violated"] : ["skipped", "out_of_order"] }, scope)}
                         className={cn("font-semibold", a.top_gap.tone === "bad" ? "text-err" : a.top_gap.tone === "warn" ? "text-warn" : "text-foreground")}
                       >
@@ -287,7 +282,7 @@ export function OverviewView({ filters, onFilters }: { filters: InsightFilters; 
                 </Section>
                 <Section
                   title="Agents"
-                  peek={busiest ? `Busiest: ${busiest.agent ?? "unknown agent"}, ${busiest.sessions.toLocaleString("en-US")} sessions${busiest.goal_rate != null ? `, goal reached ${busiest.goal_rate}%` : ""}` : "No agents in this period"}
+                  peek={busiest ? `Busiest: ${busiest.agent ?? "unknown agent"}, ${fmtNum(busiest.sessions)} sessions${busiest.goal_rate != null ? `, goal reached ${busiest.goal_rate}%` : ""}` : "No agents in this period"}
                   badge={`${d.agents.length} ${d.agents.length === 1 ? "agent" : "agents"}`}
                   open={open.agents}
                   onToggle={toggle("agents")}

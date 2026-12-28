@@ -14,6 +14,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { type AuthState, type InviteCreated, type JoinLinkCreated, type InviteOut, type MemberOut, type PasswordLinkCreated, type PersonAdded, call, sdk } from "@/lib/api";
 import { when } from "@/lib/kinds";
+import { fmtDay } from "@/lib/format";
 import { Avatar } from "./account";
 import { Banner, ConfirmButton, ErrorBanner, Note, Panel, Tag } from "./bits";
 import { CopyLink, RoleSelect } from "./setup";
@@ -118,7 +119,7 @@ function People({ auth, manager, elsewhere }: { auth: AuthState; manager: boolea
                 {m.user_id === auth.user?.id && <span className="text-muted-foreground font-normal"> (you)</span>}
               </span>
               <span className="text-muted-foreground block truncate text-sm">
-                {m.email} · joined {when(m.joined_at)}
+                {m.email}, joined {when(m.joined_at)}
               </span>
             </span>
             {canChange(m) ? (
@@ -145,7 +146,7 @@ function People({ auth, manager, elsewhere }: { auth: AuthState; manager: boolea
                   </Button>
                 )}
                 <ConfirmButton size="sm" variant="ghost" className="text-err" confirm="Click again to remove" onConfirm={() => void remove(m)}>
-                  Remove
+                  Remove member
                 </ConfirmButton>
               </>
             )}
@@ -193,7 +194,7 @@ function LinkBox({ email, link, what = "the invite link", note = "It isn't shown
 }
 
 const asRole = (r: Role) => (r === "member" ? "a member" : `an ${r}`);
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+const day = (iso: string) => fmtDay(iso);
 
 /**
  * The team's join link: one link, not tied to an email, that anyone can open to join with its role. It's shown once,

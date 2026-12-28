@@ -9,18 +9,12 @@ import { useWs } from "@/lib/workspace";
 import { Button } from "./ui/button";
 import { HrefLink } from "./href-link";
 
-const BADGE: Record<BlockKind, string> = {
-  instruction: "text-k-instruction bg-k-instruction/13",
-  procedure: "text-k-procedure bg-k-procedure/13",
-  group: "text-k-group bg-k-group/15",
-};
-
 export function KindBadge({ kind }: { kind: BlockKind | null }) {
   return (
     <span
       className={cn(
-        "inline-block shrink-0 px-1 t-label whitespace-nowrap",
-        kind ? BADGE[kind] : "text-err bg-err-soft",
+        "inline-block shrink-0 whitespace-nowrap",
+        kind ? "text-muted-foreground text-sm first-letter:uppercase" : "text-err bg-err-soft px-1 t-label",
       )}
     >
       {kind ? KIND[kind].badge : "missing"}
@@ -37,13 +31,17 @@ const TAG: Record<string, string> = {
   live: "bg-brand-soft text-primary border-transparent",
 };
 
+/** A status. Badges are for exceptions: with a tone (or a background of its own) it is a badge, and without one, the
+ * normal state, it is plain text. */
 export function Tag({ tone, big, children, className }: { tone?: string; big?: boolean; children: ReactNode; className?: string }) {
+  const badge = !!(tone && TAG[tone]) || /(^|\s)bg-/.test(className ?? "");
   return (
     <span
       className={cn(
-        "inline-block max-w-full flex-none truncate align-bottom border px-1 t-label whitespace-nowrap bg-muted text-muted-foreground",
+        "inline-block max-w-full flex-none truncate align-bottom whitespace-nowrap",
+        badge ? "border border-transparent px-1 t-label" : "text-muted-foreground text-sm first-letter:uppercase",
         tone && TAG[tone],
-        big && "px-2 py-1",
+        badge && big && "px-2 py-1",
         className,
       )}
     >
@@ -106,7 +104,7 @@ export function RuleText({ text }: { text: string | null | undefined }) {
 export function Counts({ add, del }: { add: number; del: number }) {
   return (
     <span className="t-label whitespace-nowrap" aria-label={`${add} lines added, ${del} removed`}>
-      <span className="text-ok">+{add}</span> <span className="text-err">−{del}</span>
+      <span className="text-ok">+{add}</span> <span className="text-err">-{del}</span>
     </span>
   );
 }

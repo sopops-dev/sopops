@@ -81,7 +81,7 @@ export function LineageCard({ procedureId, ruleId, kind, filters }: { procedureI
         {rules.map((r, i) => (
           <li key={r.rule_id} className="px-4 py-2 text-sm">
             <div className="flex items-start justify-between gap-3">
-              <span className="min-w-0">“{r.text ? <RuleText text={r.text} /> : "Not run by any session yet"}”</span>
+              <span className="min-w-0">"{r.text ? <RuleText text={r.text} /> : "Not run by any session yet"}"</span>
               {i > 0 && (
                 <Button size="xs" variant="ghost" className="shrink-0" onClick={() => setPending({ kind: "unlink", rule: r })} title="Say this wording is a new rule, not a rewording">
                   <Unlink /> Not the same rule
@@ -103,7 +103,7 @@ export function LineageCard({ procedureId, ruleId, kind, filters }: { procedureI
           <div className="flex flex-wrap items-center gap-2">
             <Select value={picked} onValueChange={setPicked}>
               <SelectTrigger size="sm" className="w-full max-w-[420px] min-w-0">
-                <SelectValue placeholder="The rule it replaced…" />
+                <SelectValue placeholder="The rule it replaced" />
               </SelectTrigger>
               <SelectContent>
                 {others.map((r) => (
@@ -130,7 +130,7 @@ export function LineageCard({ procedureId, ruleId, kind, filters }: { procedureI
             <DialogDescription asChild>
               {pending?.kind === "unlink" ? (
                 <div className="grid gap-2">
-                  <p>“<RuleText text={pending.rule.text} />”</p>
+                  <p>"<RuleText text={pending.rule.text} />"</p>
                   <p>
                     It stops counting as a rewording of the wording before it. Its findings, and those of any later wording, move to a pattern of their own with no verdict, and Insights shows it as a separate rule. You can
                     link it back later.
@@ -139,7 +139,7 @@ export function LineageCard({ procedureId, ruleId, kind, filters }: { procedureI
               ) : (
                 <div className="grid gap-2">
                   <p>
-                    This rule replaced “{previous?.text ?? "the rule you picked"}”{previous ? ` (${ruleName(previous.kind, previous.index)})` : ""}.
+                    This rule replaced "{previous?.text ?? "the rule you picked"}"{previous ? ` (${ruleName(previous.kind, previous.index)})` : ""}.
                   </p>
                   <p>
                     Their findings join one pattern. If both have patterns, they merge: patterns, verdicts (the latest counts) and suggestions move over. Insights counts them as one rule. You can unlink them

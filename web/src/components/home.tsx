@@ -10,9 +10,10 @@ import { KIND, when } from "@/lib/kinds";
 import { rq } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { useWs, wsHref } from "@/lib/workspace";
-import { Note, PageTitle, Sub, Tag } from "./bits";
+import { SkeletonRows } from "./ui/skeleton";
+import { Note, PageTitle, Tag } from "./bits";
 import { ResultTag } from "./checks";
-import { HrefLink } from "./href-link";
+import { HrefLink, useGo } from "./href-link";
 import { OutcomeBar } from "./insights/kit";
 import { Page } from "./item-shell";
 import { useNeedsReview } from "./review";
@@ -24,14 +25,9 @@ const SHOWN = 2;
 function Queue({ label, n, items, href, action, empty }: { label: string; n: number | null; items: { key: string; href: string; text: string }[]; href: string; action: string; empty: string }) {
   return (
     <section className="grid min-w-0 grid-cols-[48px_minmax(0,1fr)] gap-x-4 border-t px-4 py-4 first:border-t-0 md:border-t-0 md:border-l md:[&:nth-child(2)]:border-l-0">
-      <div className={cn("t-head", !n && "text-muted-foreground")}>{n ?? "—"}</div>
+      <div className={cn("t-head", !n && "text-muted-foreground")}>{n ?? "-"}</div>
       <div className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-          <h3 className="text-muted-foreground text-sm">{label}</h3>
-          <HrefLink href={href} className="t-label text-foreground">
-            {action} →
-          </HrefLink>
-        </div>
+        <h3 className="text-muted-foreground text-sm">{label}</h3>
         <ul className="mt-2 grid gap-2">
           {n ? (
             items.slice(0, SHOWN).map((it) => (
@@ -46,6 +42,9 @@ function Queue({ label, n, items, href, action, empty }: { label: string; n: num
           )}
           {n != null && n > SHOWN && <li className="text-muted-foreground">and {n - SHOWN} more</li>}
         </ul>
+        <HrefLink href={href} className="t-label text-foreground mt-3 inline-block">
+          {action}
+        </HrefLink>
       </div>
     </section>
   );
@@ -132,24 +131,23 @@ function Fixed() {
   const loading = !fixes || compares.some((c) => c.isPending);
 
   return (
-    <Block title="What the fixes did" tour="fixes-did" aside={<HrefLink href={wsHref(ws, "results")} className="t-label text-foreground">Results →</HrefLink>} >
+    <Block title="What the fixes did" tour="fixes-did" aside={<HrefLink href={wsHref(ws, "results")} className="t-label text-foreground">Results</HrefLink>} >
       <dl className="grid grid-cols-3 border-b">
         {(
           [
-            ["Patterns closed", patterns ? verdicts.size : null],
-            ["Fixes approved", all ? approved : null],
-            ["Fixes published", all ? published : null],
+            ["Patterns closed this week", patterns ? verdicts.size : null],
+            ["Fixes approved this week", all ? approved : null],
+            ["Fixes published this week", all ? published : null],
           ] as const
         ).map(([k, v]) => (
           <div key={k} className="min-w-0 border-l px-4 py-2 first:border-l-0">
             <dt className="text-muted-foreground">{k}</dt>
-            <dd className="t-lead tabular-nums">{v ?? "—"}</dd>
+            <dd className="t-lead tabular-nums">{v ?? "-"}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-muted-foreground border-b px-4 py-2">This week. Below, each fixed mistake and what its rule did on the fix's release.</p>
       {loading ? (
-        <Note className="block px-4 py-4">Loading…</Note>
+        <SkeletonRows className="px-4 py-4" />
       ) : !rows.length ? (
         <p className="px-4 py-4">
           No fix has been applied yet. <HrefLink href={wsHref(ws, "suggestions")}>Approve a fix</HrefLink> and its effect shows up here.
@@ -178,7 +176,7 @@ function Fixed() {
 const SHOWN_FIXES = 5;
 
 const STATUS: Record<FixRow["state"], { label: string; tone: string }> = {
-  fixed: { label: "Held", tone: "live" },
+  fixed: { label: "Held", tone: "" },
   regressed: { label: "Came back", tone: "removed" },
   fixing: { label: "Too early", tone: "" },
 };
@@ -194,6 +192,7 @@ function fixText(r: FixRow): string {
 
 /** The fixes across the full width: mistake, before → after, sessions saved, release, status. Phones get FixLine. */
 function FixTable({ rows }: { rows: FixRow[] }) {
+  const go = useGo();
   const th = "text-muted-foreground border-b px-4 py-2 text-left whitespace-nowrap";
   const td = "border-b px-4 py-2 align-top";
   return (
@@ -201,7 +200,7 @@ function FixTable({ rows }: { rows: FixRow[] }) {
       <thead>
         <tr>
           <th className={th}>Mistake</th>
-          <th className={cn(th, "text-right")}>Missed before → after</th>
+          <th className={cn(th, "text-right")}>Missed before and after</th>
           <th className={cn(th, "text-right")}>Sessions saved</th>
           <th className={cn(th, "text-right")}>Release</th>
           <th className={th}>Status</th>
@@ -212,9 +211,9 @@ function FixTable({ rows }: { rows: FixRow[] }) {
           const worse = r.state === "regressed" || (r.drop != null && r.drop < 0);
           const saved = r.drop != null && r.after ? Math.round((r.drop / 100) * r.after.n) : null;
           return (
-            <tr key={r.key} className="[&:last-child>td]:border-b-0">
+            <tr key={r.key} className="hover:bg-muted cursor-pointer [&:last-child>td]:border-b-0" onClick={() => go(r.href)}>
               <td className={cn(td, "w-1/2")}>
-                <HrefLink href={r.href} className="text-foreground font-semibold">
+                <HrefLink href={r.href} className="text-foreground font-semibold" onClick={(e) => e.stopPropagation()}>
                   {r.name}
                 </HrefLink>
                 <div className="text-muted-foreground mt-1">{fixText(r)}</div>
@@ -222,16 +221,16 @@ function FixTable({ rows }: { rows: FixRow[] }) {
               <td className={cn(td, "text-right whitespace-nowrap tabular-nums")}>
                 {r.drop != null ? (
                   <>
-                    <span className="text-muted-foreground">{miss(r.before!)}%</span> → <span className={worse ? "text-[var(--miss)]" : "text-primary"}>{miss(r.after!)}%</span>
+                    <span className="text-muted-foreground">{miss(r.before!)}%</span> to <span className={worse ? "text-[var(--miss)]" : "text-primary"}>{miss(r.after!)}%</span>
                   </>
                 ) : (
-                  <span className="text-muted-foreground">—</span>
+                  <span className="text-muted-foreground">-</span>
                 )}
               </td>
               <td className={cn(td, "text-right tabular-nums")}>
-                {saved != null ? <span className={saved < 0 ? "text-[var(--miss)]" : ""}>{saved > 0 ? `${saved} fewer` : saved < 0 ? `${-saved} more` : "0"}</span> : <span className="text-muted-foreground">—</span>}
+                {saved != null ? <span className={saved < 0 ? "text-[var(--miss)]" : ""}>{saved > 0 ? `${saved} fewer` : saved < 0 ? `${-saved} more` : "0"}</span> : <span className="text-muted-foreground">-</span>}
               </td>
-              <td className={cn(td, "text-right tabular-nums")}>{r.release != null ? `#${r.release}` : <span className="text-muted-foreground">—</span>}</td>
+              <td className={cn(td, "text-right tabular-nums")}>{r.release != null ? `#${r.release}` : <span className="text-muted-foreground">-</span>}</td>
               <td className={td}>
                 <Tag tone={STATUS[r.state].tone || undefined}>{STATUS[r.state].label}</Tag>
               </td>
@@ -253,9 +252,9 @@ function FixLine({ r }: { r: FixRow }) {
   else if (back) line = r.note ?? (rel ? `Came back after ${rel}.` : "Came back after the fix.");
   else line = `Held: no finding in ${r.sessions} sessions on ${rel ?? "the fix's release"} or later.`;
   return (
-    <li className="grid gap-2 border-b px-4 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6">
+    <li className="hover:bg-muted relative grid gap-2 border-b px-4 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6">
       <div className="min-w-0">
-        <HrefLink href={r.href} className="text-foreground font-semibold">
+        <HrefLink href={r.href} className="text-foreground font-semibold after:absolute after:inset-0">
           {r.name}
         </HrefLink>
         <div className="text-muted-foreground mt-1">
@@ -274,7 +273,7 @@ function FixLine({ r }: { r: FixRow }) {
       </div>
       {r.drop != null && (
         <div className="t-lead tabular-nums whitespace-nowrap sm:text-right">
-          <span className="text-muted-foreground">{miss(r.before!)}%</span> → <span className={worse ? "text-[var(--miss)]" : "text-primary"}>{miss(r.after!)}%</span>
+          <span className="text-muted-foreground">{miss(r.before!)}%</span> to <span className={worse ? "text-[var(--miss)]" : "text-primary"}>{miss(r.after!)}%</span>
         </div>
       )}
     </li>
@@ -290,10 +289,10 @@ function MissRate() {
   const before = t?.prior;
   const delta = t?.delta_points.need_attention_pct;
   return (
-    <Block title="Missed this week" aside={<HrefLink href={wsHref(ws, "results")} className="t-label text-foreground">Results →</HrefLink>} className="lg:col-span-5">
+    <Block title="Missed this week" aside={<HrefLink href={wsHref(ws, "results")} className="t-label text-foreground">Results</HrefLink>} className="lg:col-span-5">
       <div className="px-4 py-4">
         {!now ? (
-          <Note>{res.error ? "Insights didn't load." : "Loading…"}</Note>
+          res.error ? <Note>Insights didn't load.</Note> : <SkeletonRows rows={3} />
         ) : !now.sessions_checked ? (
           <Note>No sessions were checked in the last 7 days.</Note>
         ) : (
@@ -326,7 +325,7 @@ function MissRate() {
                 <>
                   Week before: {fmtPct(before.need_attention_pct)} of {before.sessions_checked}.{" "}
                   <span className={cn("font-semibold", delta > 0 ? "text-[var(--miss)]" : delta < 0 ? "text-primary" : "")}>
-                    {delta > 0 ? "+" : delta < 0 ? "−" : "±"}
+                    {delta > 0 ? "+" : delta < 0 ? "-" : ""}
                     {Math.abs(delta)} pts
                   </span>
                 </>
@@ -344,14 +343,14 @@ function LatestSessions() {
   const list = useInfiniteQuery(q.sessions(ws, {}));
   const rows = (list.data?.pages[0]?.items ?? []).slice(0, 6);
   return (
-    <Block title="Latest sessions" aside={<HrefLink href={wsHref(ws, "sessions")} className="t-label text-foreground">All sessions →</HrefLink>} className="lg:col-span-7">
+    <Block title="Latest sessions" aside={<HrefLink href={wsHref(ws, "sessions")} className="t-label text-foreground">All sessions</HrefLink>} className="lg:col-span-7">
       {list.isPending ? (
-        <Note className="block px-4 py-4">Loading…</Note>
+        <SkeletonRows className="px-4 py-4" />
       ) : rows.length ? (
         <ul>
           {rows.map((s) => (
-            <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b px-4 py-2 last:border-b-0 sm:grid-cols-[176px_minmax(0,1fr)_auto]">
-              <HrefLink href={wsHref(ws, "sessions", s.id)} className="text-foreground whitespace-nowrap tabular-nums max-sm:col-span-2">
+            <li key={s.id} className="hover:bg-muted relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b px-4 py-2 last:border-b-0 sm:grid-cols-[176px_minmax(0,1fr)_auto]">
+              <HrefLink href={wsHref(ws, "sessions", s.id)} className="text-foreground whitespace-nowrap tabular-nums after:absolute after:inset-0 max-sm:col-span-2">
                 {when(s.started_at)}
               </HrefLink>
               <span className="truncate">{s.agent_id ?? s.agent_ref ?? "Unmatched agent"}</span>
@@ -381,8 +380,7 @@ export function HomeView() {
   const fixes = useQuery({ ...rq.suggestions(ws, "proposed"), retry: false, enabled: !legacy }).data?.items;
   return (
     <Page wide>
-      <PageTitle>Home</PageTitle>
-      <Sub>What needs you in {ws}, and how the last 7 days went.</Sub>
+      <div className="mb-4"><PageTitle>Home</PageTitle></div>
       <Block title="What needs you" tour="needs-you" className="mb-6 grid md:grid-cols-3 md:[&>header]:col-span-3">
         <Queue
           label={sop.data?.enabled ? "SOPs to review" : "Patterns to review"}

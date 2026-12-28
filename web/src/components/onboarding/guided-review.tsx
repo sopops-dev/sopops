@@ -18,6 +18,8 @@ import { apiOrigin } from "@/lib/paths";
 import { useWs, wsHref } from "@/lib/workspace";
 import { setupHref } from "@/lib/setup";
 import { usePlatforms, type PlatformPick } from "@/lib/platforms";
+import { fmtTime } from "@/lib/format";
+import { SkeletonRows } from "../ui/skeleton";
 import { useSavePlatforms } from "../setup";
 
 export const REVIEW_PLATFORM: Record<string, PlatformPick> = {
@@ -43,11 +45,11 @@ import { Button } from "../ui/button";
 import { Check } from "lucide-react";
 
 const sampleTurns = [
-  "Agent · Thanks for calling. How can I help?",
-  "Caller · I left a blue jacket there last night. Has anyone turned it in?",
-  "Agent · I’ll ask the evening team to check the lost and found.",
-  "Caller · Can someone call me back?",
-  "Agent · Of course. Thanks for calling.",
+  "Agent, Thanks for calling. How can I help?",
+  "Caller, I left a blue jacket there last night. Has anyone turned it in?",
+  "Agent, I'll ask the evening team to check the lost and found.",
+  "Caller, Can someone call me back?",
+  "Agent, Of course. Thanks for calling.",
 ];
 
 const stages = [
@@ -66,7 +68,7 @@ const screens = {
   ],
   discover: [
     1,
-    "Finding your agent…",
+    "Finding your agent",
     "sopops has asked Claude / Codex to find the instructions used on calls.",
   ],
   empty: [
@@ -81,8 +83,8 @@ const screens = {
   ],
   locate: [
     2,
-    "Finding recent calls…",
-    "This step finds where the agent saves transcripts. You’ll choose whether to read calls next.",
+    "Finding recent calls",
+    "This step finds where the agent saves transcripts. You'll choose whether to read calls next.",
   ],
   permission: [
     2,
@@ -91,7 +93,7 @@ const screens = {
   ],
   preview: [
     3,
-    "Preparing your preview…",
+    "Preparing your preview",
     "Your preview will show how many calls are available to review.",
   ],
   approval: [
@@ -101,7 +103,7 @@ const screens = {
   ],
   share: [
     4,
-    "Receiving your selection…",
+    "Receiving your selection",
     "Your review opens when the approved material arrives.",
   ],
   received: [
@@ -122,7 +124,7 @@ const screens = {
 const autoStages = ["Connect", "Agent picks", "Call review"];
 const autoWait = [
   1,
-  "Picking an agent and a call…",
+  "Picking an agent and a call",
   "Claude / Codex is choosing the agent and the one recent call most likely to show a missed step. Your call review opens when it arrives.",
 ] as const;
 const autoStep = (stage: keyof typeof screens) =>
@@ -165,7 +167,7 @@ type State = {
     calls: { id: string; transcript: string }[];
     finding?: { instruction: string; evidence: string } | null;
   };
-  verdict?: "Followed" | "Missed step" | "Doesn’t apply";
+  verdict?: "Followed" | "Missed step" | "Doesn't apply";
 };
 const route = (workspace: string, id: string) =>
   "/v1/workspaces/" +
@@ -193,7 +195,7 @@ const pendingTasks = {
   ],
   locate: [
     "Waiting for the transcript source",
-    "Locate the selected agent’s transcript source and return its label, or null if unavailable. Leave call contents unread.",
+    "Locate the selected agent's transcript source and return its label, or null if unavailable. Leave call contents unread.",
   ],
   preview: [
     "Waiting for the call preview",
@@ -204,8 +206,8 @@ const pendingTasks = {
     "Return the instructions and exactly the approved call selection.",
   ],
   inspect: [
-    "Requested instructions from Claude / Codex…",
-    "Return only the requested agent’s instructions to the open preview.",
+    "Requested instructions from Claude / Codex",
+    "Return only the requested agent's instructions to the open preview.",
   ],
 } as const;
 
@@ -218,13 +220,13 @@ function Adopted({ adopted: a, ws }: { adopted: Adoption; ws: string }) {
           aria-hidden="true"
           className="size-4 shrink-0 rounded-full border-2 border-primary/25 border-t-primary motion-safe:animate-spin"
         />
-        Adding {a.agent} and its SOP to your workspace…
+        Adding {a.agent} and its SOP to your workspace
       </p>
     );
   if (a.status === "failed")
     return (
       <p role="alert" className="mt-5 text-sm">
-        Couldn’t add {a.agent} to your workspace: {a.error}
+        Couldn't add {a.agent} to your workspace: {a.error}
       </p>
     );
   return (
@@ -251,7 +253,7 @@ function AutoPicks({ s, peer }: { s: State; peer: string }) {
     s.paired && "Connected to " + peer,
     s.agents?.length &&
       `Found ${s.agents.length} ${s.agents.length === 1 ? "agent" : "agents"}`,
-    s.agent && `Picked ${s.agent.name} · ${s.agent.instructions_path}`,
+    s.agent && `Picked ${s.agent.name}, ${s.agent.instructions_path}`,
     s.source && "Calls are saved in " + s.source,
     s.call_ids?.length &&
       `Found ${s.call_ids.length} ${s.call_ids.length === 1 ? "call" : "calls"} from the past 7 days`,
@@ -306,7 +308,7 @@ function PendingTask({
   }, [deadline, remaining, online]);
   const showHelp = !online || remaining === 0;
   return (
-    <div className="mb-4 space-y-3 border-l-2 border-primary bg-muted p-4">
+    <div className="mb-4 space-y-3 bg-muted p-4">
       <div className="flex items-center gap-3" role="status">
         {online && (
           <span
@@ -406,7 +408,7 @@ export function GuidedReview({ id }: { id: string }) {
   if (!state.data)
     return (
       <main className="mx-auto max-w-xl p-8">
-        {state.error ? <ErrorBanner error={state.error} /> : "Loading setup…"}
+        {state.error ? <ErrorBanner error={state.error} /> : <SkeletonRows />}
       </main>
     );
   const s = state.data;
@@ -468,7 +470,7 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
         )
         .replace(
           "Keep the socket open while I choose options in sopops.",
-          'Keep the socket open. sopops takes your first pick at each choice. Tell me in chat which agent and call you picked, and why. While a task runs, send {"progress": "<short plain status, e.g. Reading 23 transcripts…>"} every few seconds so I can follow along in sopops; it needs no revision.',
+          'Keep the socket open. sopops takes your first pick at each choice. Tell me in chat which agent and call you picked, and why. While a task runs, send {"progress": "<short plain status, e.g. Reading 23 transcripts>"} every few seconds so I can follow along in sopops; it needs no revision.',
         )
         .replace(
           "Only inspect call contents after preview permission.",
@@ -483,10 +485,10 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
       : "No transcript source found";
   const who = s.agent?.name ?? "this agent";
   const emptyReason = skipped
-    ? "Your calls haven’t been checked. Try a sample call, or start over to allow a transcript search."
+    ? "Your calls haven't been checked. Try a sample call, or start over to allow a transcript search."
     : s.source
       ? `No transcripts were found for ${who} in the past seven days. Try a sample call to see how a review works.`
-      : `We couldn’t find where ${who} saves its transcripts. Try a sample call to see how a review works.`;
+      : `We couldn't find where ${who} saves its transcripts. Try a sample call to see how a review works.`;
   const sample = s.stage === "sample";
   const first = s.packet?.calls[0];
   const isFirstReview =
@@ -578,7 +580,7 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
         <div className="mb-8 flex items-center gap-2 font-semibold">
           <Logo /> sopops{" "}
           <span className="ml-auto text-sm font-normal text-muted-foreground">
-            {s.client_name && <>{s.client_name} · </>}
+            {s.client_name && <>{s.client_name}, </>}
             {s.platform}
           </span>
         </div>
@@ -608,7 +610,7 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
           <h1 className="text-[clamp(28px,3vw,40px)] leading-tight font-semibold">
             {empty ? emptyTitle : title}
           </h1>
-          <p className="max-w-[68ch] text-[15px] leading-relaxed text-muted-foreground">
+          <p className="max-w-[68ch] text-base leading-relaxed text-muted-foreground">
             {empty
               ? emptyReason
               : s.paired
@@ -617,9 +619,9 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
           </p>
         </div>
         {s.agent && !waiting && (
-          <p className="mb-4 break-words border-l-2 pl-3 text-sm">
-            {s.agent.name} · {s.agent.instructions_path}
-            {s.stage === "permission" && " · " + s.source}
+          <p className="mb-4 break-words text-sm">
+            {s.agent.name}, {s.agent.instructions_path}
+            {s.stage === "permission" && ", " + s.source}
           </p>
         )}
         {waiting && <AutoPicks s={s} peer={peer} />}
@@ -646,11 +648,11 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
         )}
         {needsPrompt &&
           (token ? (
-            <div className="border bg-muted px-4 py-4 sm:px-6 sm:py-5 [&_pre]:max-h-[36vh] [&_pre]:overflow-y-auto [&_pre]:p-0 [&_pre]:text-[14px] [&_pre]:leading-6 [&_pre]:break-normal [&_pre]:[overflow-wrap:anywhere] [&>div]:mb-0 [&>div>div]:mb-4 [&>div>div]:justify-between">
+            <div className="border bg-muted px-4 py-4 sm:px-6 sm:py-5 [&_pre]:max-h-[36vh] [&_pre]:overflow-y-auto [&_pre]:p-0 [&_pre]:text-sm [&_pre]:leading-6 [&_pre]:break-normal [&_pre]:[overflow-wrap:anywhere] [&>div]:mb-0 [&>div>div]:mb-4 [&>div>div]:justify-between">
               <CopyBlock label="Pairing prompt" text={prompt} />
               <p className="mt-3 text-xs text-muted-foreground">
                 Use once before{" "}
-                {new Date(ticket!.expires_at).toLocaleTimeString()}. Pairing
+                {fmtTime(ticket!.expires_at)}. Pairing
                 keeps this session available for 90 minutes.
               </p>
             </div>
@@ -777,19 +779,19 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
           <div className="space-y-3 text-sm">
             {(sample || s.packet?.finding) && (
               // The instruction the flagged exchange may break, styled like that exchange so the two read as one finding.
-              <div className="border-l-4 border-l-err bg-muted px-4 py-3">
+              <div className="bg-err-soft px-4 py-3">
                 <p className="text-xs font-semibold tracking-wide text-err uppercase">
                   Possible missed step
                 </p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Your agent’s instructions say:
+                  Your agent's instructions say:
                 </p>
-                <blockquote className="mt-1 text-[15px] leading-relaxed font-semibold">
-                  “
+                <blockquote className="mt-1 text-base leading-relaxed font-semibold">
+                  "
                   {sample
                     ? "Confirm the callback number."
                     : s.packet?.finding?.instruction}
-                  ”
+                  "
                 </blockquote>
                 <p className="mt-2 text-xs text-muted-foreground">
                   The highlighted exchange in the transcript below may break it.
@@ -801,7 +803,7 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
                 title={
                   sample
                     ? "Full sample transcript"
-                    : "Transcript · " + first!.id
+                    : "Transcript, " + first!.id
                 }
                 text={sample ? sampleTurns.join("\n") : first!.transcript}
                 evidence={
@@ -813,17 +815,17 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
             )}
             {(s.packet?.calls ?? []).slice(1).map((c) => (
               <details key={c.id}>
-                <summary className="cursor-pointer">Call · {c.id}</summary>
+                <summary className="cursor-pointer">Call, {c.id}</summary>
                 <ReviewTranscript title="Transcript" text={c.transcript} />
               </details>
             ))}
             <p>
               {s.verdict
-                ? "Your verdict · " + s.verdict
+                ? "Your verdict, " + s.verdict
                 : "How did the agent do?"}
             </p>
             <div className="flex flex-wrap gap-3">
-              {["Followed", "Missed step", "Doesn’t apply"].map((v) =>
+              {["Followed", "Missed step", "Doesn't apply"].map((v) =>
                 choice(v, "verdict", v, s.verdict !== v),
               )}
             </div>
@@ -874,7 +876,7 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
                       )
                     }
                   >
-                    {mutation.isPending ? "Restarting…" : "Find agents again"}
+                    {mutation.isPending ? "Restarting" : "Find agents again"}
                   </Button>
                 </DialogFooter>
               </DialogContent>

@@ -164,7 +164,7 @@ export function LiveKitCapture() {
             </Field>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" type="submit" disabled={busy || !url.trim() || (needKeys && (!key.trim() || !secret.trim()))}>
-                {lk.connected ? "Save" : "Connect"}
+                {lk.connected ? "Save changes" : "Connect LiveKit"}
               </Button>
               {lk.connected && (
                 <>
@@ -379,7 +379,7 @@ function ElevenLabsBack() {
               <code className="text-sm">{el.post_call_secret.hint}</code>
               <span className="flex-1" />
               <ConfirmButton size="sm" variant="ghost" className="text-err" confirm="Click again: calls stop arriving" onConfirm={removeSecret}>
-                Remove
+                Remove secret
               </ConfirmButton>
             </>
           ) : (
@@ -400,7 +400,7 @@ function ElevenLabsBack() {
                 onChange={(e) => setSecret(e.target.value)}
               />
               <Button size="sm" type="submit" disabled={busy || !secret.trim()}>
-                Save
+                Save secret
               </Button>
             </form>
           )}

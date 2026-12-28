@@ -22,7 +22,7 @@ Vapi; see [Connect your agent](connect.md).
 ## First request
 
 Send one session with a workspace token that has the `ingest` scope. Make
-the token in Settings → Access → Tokens, in the
+the token in Settings, under Access and then Tokens, in the
 [hosted app](https://sopops.dev/app) or your own sopops
 ([quickstart](quickstart.md)). The page shows it once, with `SOPOPS_URL` and
 `SOPOPS_TOKEN` to export.

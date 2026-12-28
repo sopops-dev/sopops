@@ -22,6 +22,7 @@ import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Textarea } from "./ui/textarea";
 import { apiOrigin } from "@/lib/paths";
+import { SkeletonRows } from "./ui/skeleton";
 
 /** The workspace's repository, or null when none is connected. */
 export const repoQuery = (ws: string) => ({
@@ -118,7 +119,7 @@ export function ConnectForm(props: FormProps) {
   const app = useQuery(githubAppQuery());
   const ret = useGitHubReturn();
   const [useToken, setUseToken] = useState(props.current?.auth === "token");
-  if (app.isPending) return <Note>Loading…</Note>;
+  if (app.isPending) return <SkeletonRows rows={3} />;
   const configured = !!app.data?.configured;
   return (
     <div className="grid gap-3">
@@ -204,7 +205,7 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
     </Button>
   );
 
-  if (installs.isPending) return <Note>Loading…</Note>;
+  if (installs.isPending) return <SkeletonRows rows={3} />;
   if (installs.isError) return <RepoError error={installs.error} />;
   if (!installs.data?.length && installs.offset) return installs.controls;
   if (!installs.data?.length)
@@ -250,7 +251,7 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
         <Field id="repo-full" label="Repository" hint={repos.data && !repos.data.length ? "The App can't reach any repository yet. Add one on GitHub." : undefined}>
           <Select value={full} onValueChange={(v) => (setFull(v), setBranch(""))} disabled={!repos.data?.length}>
             <SelectTrigger id="repo-full" className="h-9 w-full">
-              <SelectValue placeholder={repos.isPending ? "Loading…" : "Pick a repository"} />
+              <SelectValue placeholder={repos.isPending ? "Loading repositories" : "Pick a repository"} />
             </SelectTrigger>
             <SelectContent>
               {repos.data?.map((r) => (
@@ -275,7 +276,7 @@ function AppConnect({ current, onDone, onCancel, requireProject = true, app, ins
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!!busy || !chosen}>
-          {busy === "connect" && <Loader2 className="animate-spin" />} {current ? "Save" : "Connect"}
+          {busy === "connect" && <Loader2 className="animate-spin" />} {current ? "Save repository" : "Connect repository"}
         </Button>
         {installButton("Add a repository or account", "ghost")}
         {current && onCancel && (
@@ -366,7 +367,7 @@ function TokenForm({ current, onDone, onCancel, requireProject = true }: FormPro
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>
-          {busy && <Loader2 className="animate-spin" />} {current ? "Save" : "Connect"}
+          {busy && <Loader2 className="animate-spin" />} {current ? "Save repository" : "Connect repository"}
         </Button>
         {current && onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel}>
@@ -454,7 +455,7 @@ export function RepoLine({ r, children }: { r: RepoOut; children?: ReactNode }) 
         {r.path ? `/${r.path}` : ""} <ExternalLink className="size-3.5 shrink-0" />
       </a>
       <span className="text-muted-foreground text-sm">
-        on <code className="text-sm">{r.base_branch}</code> · {r.auth === "app" ? "through the GitHub App" : `token ••••${(r.token_hint ?? "").replace(/^…/, "")}`}
+        on <code className="text-sm">{r.base_branch}</code>, {r.auth === "app" ? "through the GitHub App" : `token ••••${(r.token_hint ?? "").replace(/^…/, "")}`}
       </span>
       {children}
     </div>
@@ -513,7 +514,7 @@ export function RepoCard() {
         requests instead of drafts.
       </p>
       {res.isPending ? (
-        <Note>Loading…</Note>
+        <SkeletonRows rows={3} />
       ) : res.isError ? (
         <RepoError error={res.error} />
       ) : !r || editing ? (

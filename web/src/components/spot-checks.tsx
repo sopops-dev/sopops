@@ -144,7 +144,7 @@ function SpotPicker({
     <div className="grid gap-2">
       {second && (
         <p className="text-muted-foreground text-xs">
-          Was the checker right? <span className="text-foreground font-medium">No</span> ·{" "}
+          Was the checker right? <span className="text-foreground font-medium">No</span>,{" "}
           <button type="button" className="text-primary underline underline-offset-2" onClick={() => setSecond(false)}>
             change
           </button>
@@ -200,7 +200,7 @@ function SpotCard({ item, pending, onPick, keysRef }: { item: SpotCheckItem; pen
   const quote = (e: SpotCheckItem["evidence"][number], i: number) => (
     <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border px-2 py-1.5 text-sm">
       <span className="text-muted-foreground text-xs whitespace-nowrap">{e.source === "tool_calls" ? "tool call" : `turn ${e.turn}`}</span>
-      <span className="min-w-0">“{e.quote}”</span>
+      <span className="min-w-0">"{e.quote}"</span>
     </li>
   );
   return (
@@ -212,7 +212,7 @@ function SpotCard({ item, pending, onPick, keysRef }: { item: SpotCheckItem; pen
         <dt className="text-muted-foreground text-xs sm:text-sm">Procedure</dt>
         <dd className="mb-2 min-w-0 sm:mb-0">
           <span className="text-k-procedure font-medium">{item.procedure_name ?? item.procedure_id}</span>
-          <span className="text-muted-foreground"> › {ruleName(item.kind, item.index)}</span>
+          <span className="text-muted-foreground">, {ruleName(item.kind, item.index)}</span>
         </dd>
         <dt className="text-muted-foreground text-xs sm:text-sm">Checker said</dt>
         <dd className="mb-2 min-w-0 sm:mb-0">
@@ -275,10 +275,9 @@ function SpotRow({ item, pending, onFocus, onChange }: { item: SpotCheckItem; pe
       type="button"
       data-item={item.spot_check_id}
       onClick={onFocus}
-      className="bg-card hover:border-input grid w-full grid-cols-[0.5rem_minmax(0,1fr)] items-center sm:grid-cols-[0.5rem_minmax(0,1fr)_auto] gap-3 border px-4 py-2.5 text-left"
+      className="bg-card hover:bg-muted grid w-full grid-cols-[minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_auto] gap-3 border px-4 py-2.5 text-left"
     >
-      <span aria-hidden className={cn("size-2 rounded-full", item.why.includes("sample") ? "bg-muted-foreground/40" : "bg-warn")} />
-      <span className="min-w-0 truncate">
+            <span className="min-w-0 truncate">
         <RuleText text={item.text} />
       </span>
       <span className="text-muted-foreground hidden text-xs whitespace-nowrap sm:inline">Checker said {statusPhrase(item.status)}</span>
@@ -542,11 +541,11 @@ function MarkedRows({ items, loading, error, onRetry, alone }: { items: ReviewIt
                 {p.name}
               </HrefLink>
               <span className="text-muted-foreground text-xs">
-                <span className="text-k-procedure">{p.procedure_name}</span> · {p.verdict?.reviewer ? `${p.verdict.reviewer}, ` : ""}
+                <span className="text-k-procedure">{p.procedure_name}</span>, {p.verdict?.reviewer ? `${p.verdict.reviewer}, ` : ""}
                 {when(p.verdict!.created_at)}
               </span>
             </div>
-            {p.verdict?.note && <p className="text-muted-foreground">“{p.verdict.note}”</p>}
+            {p.verdict?.note && <p className="text-muted-foreground">"{p.verdict.note}"</p>}
           </li>
         ))}
       </ul>

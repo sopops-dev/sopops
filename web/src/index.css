@@ -213,6 +213,9 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* a thin scrollbar in the page's own colours, with its space kept so a page that starts to scroll doesn't shift */
+  * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  html { scrollbar-gutter: stable; }
   html { font-feature-settings: "tnum", "kern"; font-variant-numeric: tabular-nums; }
   body {
     @apply bg-background text-foreground antialiased;

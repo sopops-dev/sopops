@@ -1,11 +1,12 @@
 // Small pieces every page that shows patterns shares: verdict and review-state chips, suggestion status tags, the
 // "suggestion being written" line, the "what should the fix do?" ask before one is written, and one lookup of every pattern's verdict and state from GET …/patterns.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EyeOff, Loader2, PencilLine, Sparkles } from "lucide-react";
+import { EyeOff, Loader2, PencilLine } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { type PatternOut, type RuleRef, q, refresh } from "@/lib/api";
 import { ruleName } from "@/lib/insights";
+import { fmtDate } from "@/lib/format";
 import { when } from "@/lib/kinds";
 import { REVIEW_STATE, type ReviewState, type SuggestionSummary, VERDICT, type VerdictOut, review, rq, writing } from "@/lib/review";
 import { cn } from "@/lib/utils";
@@ -18,13 +19,8 @@ import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
 
 export function ago(t: string | null | undefined): string {
-  if (!t) return "—";
-  const s = (Date.now() - Date.parse(t)) / 1000;
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
-  return new Date(t).toLocaleDateString(undefined, { dateStyle: "medium" });
+  if (!t) return "-";
+  return fmtDate(t);
 }
 
 /** A rule pattern's secondary label ("Never rule 2"), next to its name; the rule as it reads now on hover. */
@@ -33,7 +29,7 @@ export function RuleTag({ rule, className }: { rule: RuleRef | null | undefined;
   const label = ruleName(rule.kind, rule.index);
   return (
     <Hint focusable={false} tip={<TipBody head={label}>{rule.text ? <RuleText text={rule.text} /> : "The rule's text isn't known yet."}</TipBody>}>
-      <span className={cn("text-muted-foreground rounded border px-2 py-px text-xs font-normal whitespace-nowrap", className)}>{label}</span>
+      <span className={cn("text-muted-foreground text-xs font-normal whitespace-nowrap", className)}>{label}</span>
     </Hint>
   );
 }
@@ -56,7 +52,7 @@ export function VerdictChip({ v, className }: { v: VerdictOut | null | undefined
   if (!v)
     return (
       <Hint focusable={false} tip={<TipBody head="No verdict">Nobody has said yet whether this is a real problem.</TipBody>}>
-        <span className={cn("text-muted-foreground rounded-full border border-dashed px-2 py-px text-xs whitespace-nowrap", className)}>No verdict</span>
+        <Tag className={className}>No verdict</Tag>
       </Hint>
     );
   const m = VERDICT[v.verdict];
@@ -68,7 +64,7 @@ export function VerdictChip({ v, className }: { v: VerdictOut | null | undefined
           {m.help}
           {v.inherited ? " Given on the rule pattern; this pattern has none of its own." : ""}
           {v.carried_from ? " Carried over from a pattern a recluster retired." : ""}
-          {v.note && <span className="mt-1 block break-words whitespace-pre-line">“{v.note}”</span>}
+          {v.note && <span className="mt-1 block break-words whitespace-pre-line">"{v.note}"</span>}
           <span className="mt-1 block">
             {v.reviewer ? `${v.reviewer}, ` : ""}
             {when(v.created_at)}
@@ -76,10 +72,10 @@ export function VerdictChip({ v, className }: { v: VerdictOut | null | undefined
         </TipBody>
       }
     >
-      <span className={cn("inline-block rounded-full px-2 py-px text-xs font-medium whitespace-nowrap", m.tone, className)}>
+      <Tag className={cn(m.tone, className)}>
         {m.label}
-        {v.inherited && <span className="font-normal opacity-75"> · from rule</span>}
-      </span>
+        {v.inherited && ", from rule"}
+      </Tag>
     </Hint>
   );
 }
@@ -98,18 +94,18 @@ export function ReviewStateChip({ state, note, className }: { state: ReviewState
         </TipBody>
       }
     >
-      <span className={cn("inline-block rounded-full px-2 py-px text-xs font-medium whitespace-nowrap", m.tone, className)}>{m.label}</span>
+      <Tag className={cn(m.tone, className)}>{m.label}</Tag>
     </Hint>
   );
 }
 
 export const SUGGESTION_STATUS: Record<SuggestionSummary["status"], { label: string; tone: string; help: string }> = {
-  generating: { label: "Being written", tone: "bg-muted text-muted-foreground", help: "The fix is being written. It takes a minute or so." },
+  generating: { label: "Being written", tone: "", help: "The fix is being written. It takes a minute or so." },
   proposed: { label: "Proposed", tone: "bg-warn-soft text-warn", help: "Written and waiting for someone to apply or dismiss it." },
-  pr_open: { label: "PR open", tone: "bg-brand-soft text-primary", help: "Sent as a pull request. Waiting for it to be merged." },
-  merged: { label: "PR merged", tone: "bg-brand-soft text-primary", help: "The pull request was merged. It goes live with the next release." },
-  applied: { label: "Applied", tone: "bg-brand-soft text-primary", help: "Saved as a draft. It goes live with the next publish." },
-  dismissed: { label: "Dismissed", tone: "bg-muted text-muted-foreground", help: "Turned down, or its pull request was closed." },
+  pr_open: { label: "PR open", tone: "", help: "Sent as a pull request. Waiting for it to be merged." },
+  merged: { label: "PR merged", tone: "", help: "The pull request was merged. It goes live with the next release." },
+  applied: { label: "Applied", tone: "", help: "Saved as a draft. It goes live with the next publish." },
+  dismissed: { label: "Dismissed", tone: "", help: "Turned down, or its pull request was closed." },
   failed: { label: "Failed", tone: "bg-err-soft text-err", help: "The fix couldn't be written. Open it for the reason." },
 };
 
@@ -117,7 +113,7 @@ export function SuggestionStatusTag({ status, big }: { status: SuggestionSummary
   const s = SUGGESTION_STATUS[status] ?? { label: status, tone: "", help: "" };
   return (
     <Hint focusable={false} tip={<TipBody head={s.label}>{s.help}</TipBody>}>
-      <Tag big={big} className={cn("border-transparent", s.tone)}>
+      <Tag big={big} className={s.tone}>
         {s.label}
       </Tag>
     </Hint>
@@ -163,7 +159,7 @@ export function FixAsk({ initial = "", busy, label = "Write the fix", onWrite, o
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button size="sm" disabled={busy} onClick={write}>
-          {busy ? <Loader2 className="animate-spin" /> : <Sparkles />} {label}
+          {busy && <Loader2 className="animate-spin" />} {label}
         </Button>
         {!adding && (
           <button type="button" className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-2" disabled={busy} onClick={() => setAdding(true)}>
@@ -232,13 +228,13 @@ export function SuggestionState({ patternId, initial }: { patternId: string; ini
   if (done && latest)
     return (
       <HrefLink href={wsHref(ws, "suggestions", latest.suggestion_id)} className="inline-flex items-center gap-2 text-sm font-semibold">
-        <Sparkles className="size-3.5" /> Fix ready: review it
+        Fix ready: review it
       </HrefLink>
     );
   if (!waiting) return <Note>The fix is taking a while. It will show on the Suggestions page when it's written.</Note>;
   return (
     <span className="text-muted-foreground inline-flex items-center gap-2 text-sm" role="status">
-      <Loader2 className="size-3.5 animate-spin" /> Writing the fix…
+      <Loader2 className="size-3.5 animate-spin" /> Writing the fix
     </span>
   );
 }
@@ -265,7 +261,7 @@ export function useIgnore() {
     try {
       await (ignore ? review.ignore(ws, id, author()) : review.restore(ws, id));
       await refresh(qc, ws);
-      toast.success(ignore ? `Ignored “${name}”.` : `Restored “${name}”.`, undo ? { action: { label: "Undo", onClick: () => void run(id, name, !ignore, false) } } : undefined);
+      toast.success(ignore ? `Ignored "${name}".` : `Restored "${name}".`, undo ? { action: { label: "Undo", onClick: () => void run(id, name, !ignore, false) } } : undefined);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }

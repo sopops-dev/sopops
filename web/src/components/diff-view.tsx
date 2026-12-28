@@ -58,7 +58,7 @@ export function DiffView({
       ];
     if (mode === "unified")
       return [
-        ...r.del.map((d, k) => line(`${key}d${k}`, "del", d.o, null, "−", segs(d.segs, d.text, "wdel"))),
+        ...r.del.map((d, k) => line(`${key}d${k}`, "del", d.o, null, "-", segs(d.segs, d.text, "wdel"))),
         ...r.add.map((a, k) => line(`${key}a${k}`, "add", null, a.n, "+", segs(a.segs, a.text, "wadd"))),
       ];
     return Array.from({ length: Math.max(r.del.length, r.add.length) }, (_, k) => {
@@ -66,7 +66,7 @@ export function DiffView({
         a = r.add[k];
       return (
         <div key={`${key}s${k}`} role="row" className="dl split">
-          {d ? half("del", d.o, "−", segs(d.segs, d.text, "wdel")) : half("pad", "", "", "")}
+          {d ? half("del", d.o, "-", segs(d.segs, d.text, "wdel")) : half("pad", "", "", "")}
           {a ? half("add", a.n, "+", segs(a.segs, a.text, "wadd")) : half("pad", "", "", "")}
         </div>
       );
@@ -153,7 +153,7 @@ export function PatchView({ patch, empty = "No differences." }: { patch: string;
         <span className="ln">{sign === "+" ? "" : o}</span>
         <span className="ln">{sign === "-" ? "" : n}</span>
         <span className="sg" aria-hidden="true">
-          {sign === "+" ? "+" : sign === "-" ? "−" : " "}
+          {sign === "+" ? "+" : sign === "-" ? "-" : " "}
         </span>
         <span className="tx">{text}</span>
       </div>,

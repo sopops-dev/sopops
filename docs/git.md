@@ -17,7 +17,7 @@ python3 -c 'import json,pathlib; r=pathlib.Path("sops"); print(json.dumps({"file
 
 ## Connect a GitHub repository
 
-sopops syncs a workspace with a sop folder in your repo, both ways. Connect in Settings (gear icon) or with `POST /v1/workspaces/{ws}/repo`, giving the repository, branch (default `main`) and folder (default `sops`). The folder holds `sop.yaml`. A folder that still has `sopc.yaml` (its name in sop v0.0.8 and earlier, then named sopc) and no `sop.yaml` is read as if it were `sop.yaml`, and the next Send drafts to GitHub renames it in the sync pull request.
+sopops syncs a workspace with a sop folder in your repo, both ways. Connect the repository in Settings (gear icon) or with `POST /v1/workspaces/{ws}/repo`, giving the repository, branch (default `main`) and folder (default `sops`). The folder holds `sop.yaml`. A folder that still has `sopc.yaml` (its name in sop v0.0.8 and earlier, then named sopc) and no `sop.yaml` is read as if it were `sop.yaml`, and the next Send drafts to GitHub renames it in the sync pull request.
 
 ### With the GitHub App (preferred)
 

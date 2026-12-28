@@ -11,19 +11,19 @@ import { useWs, wsHref } from "@/lib/workspace";
 import { Note, RuleText, Tag } from "./bits";
 import { CheckMetadata } from "./check-metadata";
 import { HrefLink } from "./href-link";
-import { type CallMode, CorrectionNote, RuleCallButtons, RuleCallDialog } from "./rule-correction";
+import { type CallMode, CorrectionNote, RuleCallButtons, RuleCallForm } from "./rule-correction";
 
 export type Result = NonNullable<SessionSummary["result"]>;
 
 export const RESULT: Record<Result, { label: string; tone: string; help: string }> = {
   deviated: { label: "deviated", tone: "bg-err-soft text-err border-transparent", help: "A step was skipped or a never rule was broken." },
   partial: { label: "partial", tone: "bg-warn-soft text-warn border-transparent", help: "A step fell outside its required sequence, was not reached, or was skipped on the way to the goal." },
-  followed: { label: "followed", tone: "bg-brand-soft text-primary border-transparent", help: "Every applicable step was completed, any required sequence was respected, and no never rule was broken." },
+  followed: { label: "followed", tone: "", help: "Every applicable step was completed, any required sequence was respected, and no never rule was broken." },
   not_measurable: { label: "not measurable", tone: "", help: "Nothing to judge: no applicable step and no never rule broken." },
 };
 
 export function ResultTag({ result, big }: { result: Result | null | undefined; big?: boolean }) {
-  if (!result) return <span className="text-muted-foreground">—</span>;
+  if (!result) return <span className="text-muted-foreground">-</span>;
   const r = RESULT[result];
   return (
     <span title={r.help}>
@@ -139,7 +139,7 @@ function RuleRow({
   // status, so "out of order" never truncates, and the text, evidence and controls all wrap inside the second.
   // In a narrow panel the list is one column and the status sits above the text.
   return (
-    <li id={`judgment-${sessionId}-${key}`} className={cn("group col-span-full grid grid-cols-subgrid rounded-md px-2 py-1.5", (options || option) && "bg-muted/50", option && "pl-6", active && "bg-muted", finding && !active && "bg-err-soft/40", rule.suppressed && "opacity-70")}>
+    <li id={`judgment-${sessionId}-${key}`} className={cn("group col-span-full grid grid-cols-subgrid rounded-md px-2 py-1.5 hover:bg-muted", (options || option) && "bg-muted/50", option && "pl-6", active && "bg-muted", finding && !active && "bg-err-soft/40", rule.suppressed && "opacity-70")}>
       <button ref={rowRef} type="button" className="col-span-full grid grid-cols-subgrid gap-y-1 text-left" onClick={() => onSelect(active ? null : key, first)} aria-expanded={active}>
         <span className="pt-px">
           <Tag className={rule.suppressed ? "line-through" : s.tone}>{s.label}</Tag>
@@ -172,7 +172,7 @@ function RuleRow({
                 {e.source === "tool_calls" ? (
                   <code className="block max-h-48 overflow-auto font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{toolCall(e.quote)}</code>
                 ) : (
-                  <span className="[overflow-wrap:anywhere]">“{e.quote}”</span>
+                  <span className="[overflow-wrap:anywhere]">"{e.quote}"</span>
                 )}
               </button>
             ))}
@@ -181,8 +181,8 @@ function RuleRow({
                 Pattern:{" "}
                 <HrefLink href={wsHref(ws, "patterns", rule.pattern_id)} title="This pattern: its verdict, examples and suggestions">
                   {rule.pattern_name ?? "this pattern"}
-                </HrefLink>{" "}
-                ·{" "}
+                </HrefLink>
+                ,{" "}
                 <HrefLink href={sessionsHref(ws, { pattern: rule.pattern_id })} title="Every session in this pattern">
                   sessions
                 </HrefLink>
@@ -195,8 +195,8 @@ function RuleRow({
           <RuleCallButtons rule={rule} onOpen={setCall} part="finding" />
           <RuleCallButtons rule={rule} onOpen={setCall} part="status" className={cn(!active && "hidden group-hover:flex group-focus-within:flex")} />
         </span>
+        <RuleCallForm mode={call} onOpenChange={(open) => !open && setCall(null)} onClosed={() => rowRef.current?.focus()} sessionId={sessionId} procedureId={procedureId} orderMatters={orderMatters} rule={rule} showReason={!active} />
       </div>
-      <RuleCallDialog mode={call} onOpenChange={(open) => !open && setCall(null)} onClosed={() => rowRef.current?.focus()} sessionId={sessionId} procedureId={procedureId} orderMatters={orderMatters} rule={rule} />
     </li>
   );
 }
@@ -220,7 +220,7 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: {
                 <ResultTag result={check.checked_result} />
               </span>
             )}
-            {check.checked_result && check.checked_result !== check.result && <span className="text-muted-foreground text-xs">→</span>}
+            {check.checked_result && check.checked_result !== check.result && <span className="text-muted-foreground text-xs">to</span>}
             <ResultTag result={check.result} />
           </span>
         )}
@@ -230,7 +230,7 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: {
           {(check.excluded_reason || check.route_reason) && <p className="text-muted-foreground mb-2 text-sm">{check.excluded_reason ?? check.route_reason}</p>}
           {check.grade && <div className="mb-2 text-sm">
             {check.grade.ungraded_reason ?? <>{check.grade.goal_points} goal points + {numberGrade(40 * (check.grade.step_credit ?? 0) / (check.grade.steps || 1))} step points
-              {" "}({check.grade.step_credit}/{check.grade.steps} step credit) = {numberGrade(check.grade.before_cap)} before cap · Final <GradeMark grade={check.grade} /></>}
+              {" "}({check.grade.step_credit}/{check.grade.steps} step credit) = {numberGrade(check.grade.before_cap)} before cap, Final <GradeMark grade={check.grade} /></>}
             {check.grade.cap_reasons.map(reason => {
               const rule = check.rules.find(r => r.rule_id === reason.rule_id);
               return rule && <button type="button" className="block underline" key={rule.rule_id}
@@ -239,14 +239,14 @@ function ProcedureCard({ sessionId, check, activeKey, onSelect, defaultOpen }: {
                   onSelect(key);
                   document.getElementById(`judgment-${sessionId}-${key}`)?.scrollIntoView({ block: "center" });
                 }}>
-                {reason.reason} · {rule.text}
+                {reason.reason}, {rule.text}
               </button>;
             })}
           </div>}
           {checked && (
             <p className="mb-2 text-sm">
               Goal{" "}
-              {check.goal_reached == null ? <Tag>unclear</Tag> : check.goal_reached ? <Tag className="text-ok border-transparent bg-transparent">reached</Tag> : <Tag className="bg-err-soft text-err border-transparent">not reached</Tag>}
+              {check.goal_reached == null ? <Tag>unclear</Tag> : check.goal_reached ? <Tag>reached</Tag> : <Tag className="bg-err-soft text-err border-transparent">not reached</Tag>}
               {check.goal_reason && <span className="text-muted-foreground"> {check.goal_reason}</span>}
             </p>
           )}

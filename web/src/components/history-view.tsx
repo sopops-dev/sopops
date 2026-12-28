@@ -7,6 +7,7 @@ import { type Kind, when } from "@/lib/kinds";
 import { setRestore } from "@/lib/restore";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
+import { SkeletonRows } from "./ui/skeleton";
 import { ErrorBanner, Note, Sub, Tag } from "./bits";
 import { ChangeList } from "./change-list";
 import { DiffView } from "./diff-view";
@@ -40,7 +41,7 @@ export function HistoryView({ kind, id, head: custom }: { kind: Kind; id: string
   if (!item && kind !== "settings") return <Missing kind={kind} id={id} />;
   const title = kind === "settings" ? "Settings" : model.itemName(kind, id);
   const head = custom ?? <ItemHeader kind={kind} id={id} title={title} tab="history" />;
-  if (hist.isPending) return <Page>{head}<p className="text-muted-foreground">Loading…</p></Page>;
+  if (hist.isPending) return <Page>{head}<SkeletonRows /></Page>;
   if (hist.isError) {
     const notFound = (hist.error as { status?: number }).status === 404;
     return <Page>{head}{notFound ? <Note>Nothing saved yet.</Note> : <ErrorBanner error={hist.error} />}</Page>;
@@ -86,7 +87,7 @@ export function HistoryView({ kind, id, head: custom }: { kind: Kind; id: string
           ) : old.isError ? (
             <ErrorBanner error={old.error} />
           ) : !o ? (
-            <p className="text-muted-foreground">Loading…</p>
+            <SkeletonRows />
           ) : (
             <>
               <Sub className="mt-0">What changed from {label(index).toLowerCase()} to the current draft.</Sub>

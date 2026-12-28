@@ -7,7 +7,7 @@ import { q } from "@/lib/api";
 import { FAIL_STATUSES, STATUS_MARK, statusTip, type Scope, bucketHref, fmtPct, insightsHref, sessionsHref, windowPhrase } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { useWs, wsHref } from "@/lib/workspace";
-import { RuleText } from "../bits";
+import { RuleText, Tag } from "../bits";
 import { HrefLink, useGo } from "../href-link";
 import { ReviewStateChip, RuleTag, VerdictChip, usePatternIndex } from "../review-bits";
 import { Button } from "../ui/button";
@@ -67,7 +67,7 @@ function Ladder({ d, filters, scope }: { d: ProcedureInsights; filters: InsightF
         </span>
         {d.release_split && (
           <span className={cn(hideNarrow, "text-right")}>
-            <HeaderHint label={`#${d.release_split.a} → #${d.release_split.b}`} tip={`Pass rate on release #${d.release_split.a}, then on release #${d.release_split.b} (the latest), counted by the release each session ran. Flagged only with ${d.release_split.min_n} or more results on each.`} />
+            <HeaderHint label={`#${d.release_split.a} to #${d.release_split.b}`} tip={`Pass rate on release #${d.release_split.a}, then on release #${d.release_split.b} (the latest), counted by the release each session ran. Flagged only with ${d.release_split.min_n} or more results on each.`} />
           </span>
         )}
         <span className={cn(hideNarrow, "text-right")}>
@@ -86,7 +86,7 @@ function Ladder({ d, filters, scope }: { d: ProcedureInsights; filters: InsightF
             <span className="min-w-0">
               <span className="line-clamp-2"><RuleText text={r.text} /></span>
               <span className="mt-0.5 flex flex-wrap gap-1">
-                {r.most_failed && <span className="bg-err-soft text-err rounded-full px-2 text-xs font-medium">Most failed</span>}
+                {r.most_failed && <Tag className="bg-err-soft text-err border-transparent">Most failed</Tag>}
                 {r.wordings > 1 && <RewordedTag releasedIn={r.reworded_in} history={r.wording_history} current={r.text} />}
                 {r.patterns > 0 && <span className="text-muted-foreground text-xs">{r.patterns === 1 ? "1 pattern" : `${r.patterns} patterns`}</span>}
               </span>
@@ -96,7 +96,7 @@ function Ladder({ d, filters, scope }: { d: ProcedureInsights; filters: InsightF
             </span>
             <span className={cn(hideNarrow, "text-right tabular-nums")}>
               {r.reached_pct == null ? (
-                <span className="text-muted-foreground">—</span>
+                <span className="text-muted-foreground">-</span>
               ) : (
                 <b className={cn("font-semibold", r.reached_pct < 90 && r.n >= t.min_n && "text-warn")}>{r.reached_pct}%</b>
               )}
@@ -118,14 +118,14 @@ function Ladder({ d, filters, scope }: { d: ProcedureInsights; filters: InsightF
                 {s ? (
                   <Hint tip={<TipBody head={`Pass rate on #${d.release_split.a}: ${fmtPct(s.a_pass_rate)} of ${s.a_n}; on #${d.release_split.b}: ${fmtPct(s.b_pass_rate)} of ${s.b_n}`}>{s.delta_points == null ? `Too few results to compare (needs ${d.release_split.min_n} on each release).` : `${s.delta_points > 0 ? "+" : ""}${s.delta_points} percentage points.`}</TipBody>} focusable={false}>
                     <span>
-                      <span className="text-muted-foreground">{fmtPct(s.a_pass_rate)}</span> → <b className="font-semibold">{fmtPct(s.b_pass_rate)}</b>
+                      <span className="text-muted-foreground">{fmtPct(s.a_pass_rate)}</span> to <b className="font-semibold">{fmtPct(s.b_pass_rate)}</b>
                       <span className="block">
                         <FlagTag flag={s.flag} minN={d.release_split.min_n} points={t.flag_points} />
                       </span>
                     </span>
                   </Hint>
                 ) : (
-                  <span className="text-muted-foreground">—</span>
+                  <span className="text-muted-foreground">-</span>
                 )}
               </span>
             )}
@@ -178,7 +178,7 @@ function WarningList({ d, scope }: { d: ProcedureInsights; scope: Scope }) {
   return (
     <WidgetCard
       title="Warning signs and their effect"
-      subtitle="How often each sign came up, and the pass rate without the sign → with it. Select one to open those sessions."
+      subtitle="How often each sign came up, and the pass rate without the sign, then with it. Select one to open those sessions."
       help={`Both rates count measurable checks that were judged on the sign. The second rate turns red when it is ${t.warning_drop_points} or more points lower and each side has ${t.min_n} or more checks.`}
       flush
       empty={!d.warning_impact.length}
@@ -198,19 +198,19 @@ function WarningList({ d, scope }: { d: ProcedureInsights; scope: Scope }) {
               </span>
               {w.present_n ? (
                 <span className="text-right text-sm whitespace-nowrap tabular-nums">
-                  <span className="text-muted-foreground">{fmtPct(w.absent_pass_rate)}</span> → <b className={cn("font-semibold", w.flag && "text-err")}>{fmtPct(w.present_pass_rate)}</b>
+                  <span className="text-muted-foreground">{fmtPct(w.absent_pass_rate)}</span> to <b className={cn("font-semibold", w.flag && "text-err")}>{fmtPct(w.present_pass_rate)}</b>
                   <span className="text-muted-foreground block text-xs">
-                    of {w.absent_n} → of {w.present_n}
+                    of {w.absent_n}, of {w.present_n}
                     {w.delta_points != null && (
                       <>
-                        {" · "}
+                        {", "}
                         <DeltaMark delta={{ value: w.delta_points, unit: "pts", good: "up" }} />
                       </>
                     )}
                   </span>
                 </span>
               ) : (
-                <span className="text-muted-foreground">—</span>
+                <span className="text-muted-foreground">-</span>
               )}
             </HrefLink>
           </li>
@@ -228,9 +228,9 @@ function PatternLine({ p, depth, scope, known, split, rule }: { p: PatternOut; d
         {p.name}
       </HrefLink>
       {p.kind === "rule" && <RuleTag rule={rule} className="self-center" />}
-      {p.status === "retired" && <span className="text-muted-foreground rounded-full border px-2 text-xs">retired</span>}
+      {p.status === "retired" && <Tag>retired</Tag>}
       <HrefLink href={sessionsHref(ws, { pattern: p.pattern_id }, scope)} className="text-muted-foreground text-xs tabular-nums" title="Its sessions">
-        {p.sessions} sessions · {p.findings} findings
+        {p.sessions} sessions, {p.findings} findings
       </HrefLink>
       {known && <VerdictChip v={known.verdict} className="self-center" />}
       {known && !split && <ReviewStateChip state={known.review_state} note={known.review_note} className="self-center" />}
@@ -251,7 +251,7 @@ export function PatternsByTheme({ themes, scope }: { themes: ThemeOut[]; scope?:
             <span className="text-muted-foreground text-xs">{t.sessions} sessions</span>
           </div>
           {t.description && <p className="text-muted-foreground mb-1 text-sm">{t.description}</p>}
-          <div className="border-l-2 pl-3">
+          <div>
             {t.patterns.map((p: RulePatternOut) => (
               <div key={p.pattern_id} className="mb-2">
                 <PatternLine p={p} depth={0} scope={scope} known={index.get(p.pattern_id)} rule={p.rule} split={p.sub_patterns.some((s) => s.kind === "sub")} />
@@ -311,7 +311,7 @@ export function ProcedureInsightsView({ id, filters, onFilters }: { id: string; 
               <div className="flex flex-wrap items-baseline gap-2">
                 <h1 className="text-lg font-semibold">{d?.procedure_name ?? proc?.name ?? id}</h1>
                 <span className="text-muted-foreground text-xs">
-                  {[proc?.version != null ? `v${proc.version}` : null, d ? `${d.rules.length} rules` : null, proc?.used_by.length ? `used by ${proc.used_by.length} agents` : null].filter(Boolean).join(" · ")}
+                  {[proc?.version != null ? `v${proc.version}` : null, d ? `${d.rules.length} rules` : null, proc?.used_by.length ? `used by ${proc.used_by.length} agents` : null].filter(Boolean).join(", ")}
                 </span>
               </div>
               <p className="text-muted-foreground mt-1 text-sm">How each rule of this procedure went over {windowPhrase(filters)}, where sessions fail, and the patterns in its findings.</p>

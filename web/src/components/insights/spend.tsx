@@ -12,13 +12,13 @@ import { Hint, Skel, TipBody, WidgetCard } from "./kit";
 
 /** Dollars: cents for a dollar or more, else enough digits to read a fraction of a cent. */
 export function usd(x: number | null | undefined): string {
-  if (x == null) return "—";
+  if (x == null) return "-";
   if (x === 0) return "$0";
-  if (x >= 1) return `$${x.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (x >= 1) return `$${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return `$${x.toPrecision(2).replace(/0+$/, "").replace(/\.$/, "")}`;
 }
 
-const tokens = (n: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const tokens = (n: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
 const PURPOSE: Record<PurposeSpend["purpose"], { label: string; help: string }> = {
   route: { label: "Routing", help: "Which procedures applied to each session." },
@@ -119,7 +119,7 @@ export function PricesCard() {
   const { ws } = useWs();
   const res = useTablePage(q.prices(ws).queryKey, (page) => sdk.modelPrices({ query: { ...page, workspace: ws } }));
   const d = res.data;
-  const per = (x: number | null | undefined) => (x == null ? "—" : `$${x}`);
+  const per = (x: number | null | undefined) => (x == null ? "-" : `$${x}`);
   return (
     <Panel title="Model prices">
       <p className="text-muted-foreground mb-3 text-sm">
@@ -151,7 +151,7 @@ export function PricesCard() {
                       </Hint>
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">
-                      <Hint focusable={false} tip={r.output_per_m == null ? "—" : `$${r.output_per_m} per million output tokens.`}>
+                      <Hint focusable={false} tip={r.output_per_m == null ? "-" : `$${r.output_per_m} per million output tokens.`}>
                         <span>{per(r.output_per_m)}</span>
                       </Hint>
                     </td>
@@ -171,7 +171,7 @@ export function PricesCard() {
                   </span>
                   <Hint focusable={false} tip={`$${p.input_per_m} per million input tokens, $${p.output_per_m} per million output tokens.`}>
                     <span>
-                      {per(p.input_per_m)} in · {per(p.output_per_m)} out
+                      {per(p.input_per_m)} in, {per(p.output_per_m)} out
                     </span>
                   </Hint>
                 </li>

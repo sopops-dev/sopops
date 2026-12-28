@@ -18,6 +18,7 @@ import { DropdownMenuItem } from "./ui/dropdown-menu";
 import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { assignApp } from "@/lib/paths";
+import { SkeletonRows } from "./ui/skeleton";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const fail = (e: unknown) => toast.error(message(e));
@@ -69,7 +70,7 @@ function Band({ state }: { state: SupportState }) {
     <div ref={band} role="region" aria-label="Support session" className="bg-err text-background sticky top-0 z-30 border-b border-black/20">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-6">
         <span className="min-w-0 flex-1 text-sm" title={`Ends at ${ends}`}>
-          Support session · <b className="font-semibold">{state.org_name || state.org_id}</b> · ends in <span className="tabular-nums">{clock(left)}</span>
+          Support session, <b className="font-semibold">{state.org_name || state.org_id}</b>, ends in <span className="tabular-nums">{clock(left)}</span>
         </span>
         <button
           type="button"
@@ -126,7 +127,7 @@ export function StartSupportSession() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (state.isPending) return <Note>Loading…</Note>;
+  if (state.isPending) return <SkeletonRows />;
   if (missing(state.error)) return <Banner tone="info">Support sessions aren't set up on this sopops.</Banner>;
   if (noSignIn(state.error)) return <Banner tone="info">Nobody signs in on this sopops.</Banner>;
   if (state.isError) return <ErrorBanner error={state.error} lead="sopops didn't answer:" />;
@@ -160,14 +161,14 @@ export function StartSupportSession() {
         <Label htmlFor="support-team">Team</Label>
         <Select value={target} onValueChange={setTarget} disabled={teams.isPending || rows.length === 0}>
           <SelectTrigger id="support-team" className="w-full">
-            <SelectValue placeholder={teams.isPending ? "…" : "Team"} />
+            <SelectValue placeholder={teams.isPending ? "Loading teams" : "Team"} />
           </SelectTrigger>
           <SelectContent>
             {rows.map((t) => (
               <SelectItem key={t.id} value={t.id} disabled={!t.support_access}>
                 {t.name}
                 <span className="text-muted-foreground">
-                  {[t.workspaces.join(", "), t.support_access ? null : "support access off"].filter(Boolean).join(" · ")}
+                  {[t.workspaces.join(", "), t.support_access ? null : "support access off"].filter(Boolean).join(", ")}
                 </span>
               </SelectItem>
             ))}

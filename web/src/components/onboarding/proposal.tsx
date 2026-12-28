@@ -208,7 +208,7 @@ export function Review({ imp, proposal, place, onPlace }: { imp: ImportOut; prop
         {current.id === "variables" && r && (
           <>
             <Intro>
-              A variable is a blank in shared text that each agent fills in its own way. For example, every agent says “You're the host at {"{restaurant_name}"}”, and each
+              A variable is a blank in shared text that each agent fills in its own way. For example, every agent says "You're the host at {"{restaurant_name}"}", and each
               one fills in its own name.
             </Intro>
             <Variables rows={r.variables} disabled={off} onEdit={review.editVariable} />
@@ -235,7 +235,7 @@ export function Review({ imp, proposal, place, onPlace }: { imp: ImportOut; prop
         {current.id === "disagree" && r && (
           <>
             <Intro>
-              Agents word a rule differently here: a different number, or a “never” or “must” that others don't have. Until you pick, each agent keeps the wording it
+              Agents word a rule differently here: a different number, or a "never" or "must" that others don't have. Until you pick, each agent keeps the wording it
               has today.
             </Intro>
             <Disagreements items={r.disagreements} disabled={off} onDecide={review.decide} />
@@ -257,11 +257,11 @@ export function Review({ imp, proposal, place, onPlace }: { imp: ImportOut; prop
         </ConfirmButton>
         {next ? (
           <Button className="ml-auto" onClick={() => void moveTo(next.id)} disabled={!!busy}>
-            {busy === "save" ? "Checking…" : "Continue"} <ArrowRight />
+            {busy === "save" ? "Checking" : "Continue"} <ArrowRight />
           </Button>
         ) : (
           <Button className="ml-auto" onClick={() => void apply()} disabled={!!busy || errors.length > 0}>
-            {busy === "apply" ? "Applying…" : "Apply as drafts"}
+            {busy === "apply" ? "Applying" : "Apply as drafts"}
           </Button>
         )}
       </div>
@@ -407,7 +407,7 @@ function BlocksStep({
         />
         <span className="flex-1" />
         <Button variant="outline" size="sm" onClick={onSave} disabled={!dirty || !!busy}>
-          {busy === "save" ? "Checking…" : "Save and check fidelity"}
+          {busy === "save" ? "Checking" : "Save and check fidelity"}
         </Button>
       </div>
       {tab === "blocks" ? (
@@ -442,7 +442,7 @@ function BlocksStep({
                 Previous
               </Button>
               <span className="text-muted-foreground">
-                Agents {agentPage * AGENTS_PAGE + 1}–{Math.min((agentPage + 1) * AGENTS_PAGE, draft.agents.length)} of {draft.agents.length}
+                Agents {agentPage * AGENTS_PAGE + 1} to {Math.min((agentPage + 1) * AGENTS_PAGE, draft.agents.length)} of {draft.agents.length}
               </span>
               <Button size="xs" variant="outline" disabled={(agentPage + 1) * AGENTS_PAGE >= draft.agents.length} onClick={() => onAgentPage(agentPage + 1)}>
                 Next
@@ -559,10 +559,10 @@ function ProcedureCard({ p, issues, onChange }: { p: ProposedProcedure; issues: 
           <StepRows id="steps" steps value={p.steps ?? []} onChange={(steps) => set({ steps })} errors={errors} placeholder="What the agent does" noun="Step" />
         </Field>
         <Field id="never" name="Never" errors={errors}>
-          <StepRows id="never" value={p.never ?? []} onChange={(never) => set({ never })} errors={errors} placeholder="Never …" noun="Rule" />
+          <StepRows id="never" value={p.never ?? []} onChange={(never) => set({ never })} errors={errors} placeholder="Never promise a refund" noun="Rule" />
         </Field>
         <Field id="warning_signs" name="Warning signs" errors={errors}>
-          <StepRows id="warning_signs" value={p.warning_signs ?? []} onChange={(warning_signs) => set({ warning_signs })} errors={errors} placeholder="Caller mentions …; transfer to …" noun="Warning sign" />
+          <StepRows id="warning_signs" value={p.warning_signs ?? []} onChange={(warning_signs) => set({ warning_signs })} errors={errors} placeholder="Caller mentions an allergy; transfer to the manager" noun="Warning sign" />
         </Field>
       </div>
     </Panel>

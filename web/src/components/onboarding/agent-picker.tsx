@@ -101,7 +101,7 @@ export function AgentPicker({
           {matches.length
             ? offset +
               1 +
-              "–" +
+              " to " +
               Math.min(offset + pageSize, matches.length) +
               " of " +
               matches.length

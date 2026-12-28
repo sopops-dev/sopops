@@ -1,4 +1,5 @@
 // What each kind of item is called, and the fixed choices the forms offer.
+import { fmtDateTime } from "./format";
 
 export type Kind = "agent" | "instruction" | "procedure" | "group" | "settings";
 export type BlockKind = "instruction" | "procedure" | "group";
@@ -56,7 +57,7 @@ export const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 100);
-export const when = (t?: string | null) => (t ? new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
+export const when = (t?: string | null) => (t ? fmtDateTime(t) : "");
 export const ITEM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 export const WORKSPACE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 

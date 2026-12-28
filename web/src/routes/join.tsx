@@ -54,7 +54,7 @@ function Join() {
         <p className="text-muted-foreground text-sm leading-relaxed">It may have expired or been turned off. Ask whoever sent it for a new one.</p>
       </Card>
     );
-  if (!info.data) return <Card title="Opening your link…">{null}</Card>;
+  if (!info.data) return <Card title="Opening your link">{null}</Card>;
   if (auth.user) return <JoinSignedIn auth={auth} info={info.data} token={token} />;
   return <JoinNew auth={auth} info={info.data} token={token} />;
 }

@@ -82,7 +82,7 @@ const ROWS: { platform: string; prompt: Cell; after: Cell; live: Cell }[] = [
 ];
 
 function NeedTag({ need }: { need: Need }) {
-  return <span className={cn("inline-block rounded-full border px-2 py-0.5 text-sm font-medium", NEED[need].className)}>{NEED[need].label}</span>;
+  return <span className={cn("inline-block text-sm font-medium", NEED[need].className)}>{NEED[need].label}</span>;
 }
 
 function CellView({ cell }: { cell: Cell }) {
@@ -90,7 +90,7 @@ function CellView({ cell }: { cell: Cell }) {
     <td className="border-b px-2 py-2 align-top">
       <span className="flex flex-wrap items-center gap-2">
         <NeedTag need={cell.need} />
-        {cell.next && <span className="text-muted-foreground rounded-full border border-dashed px-2 py-0.5 text-sm">Coming next</span>}
+        {cell.next && <span className="text-muted-foreground text-sm">Coming next</span>}
       </span>
       <div className="text-muted-foreground mt-1 text-sm leading-relaxed">{cell.how}</div>
       {cell.next && <div className="text-muted-foreground mt-1 text-xs italic">{cell.next}</div>}
@@ -135,7 +135,7 @@ export function ConnectGuide({ className }: { className?: string }) {
           <p className="text-muted-foreground leading-relaxed">
             Set these where your agent runs. On LiveKit Cloud, add them as the agent's secrets (Agents, then your agent, then Secrets) and deploy again;
             running it yourself, put them in its environment. The token comes from{" "}
-            <HrefLink href={settingsHref(ws, "access")}>Settings → Access</HrefLink>, with the <b>runtime</b> and <b>ingest</b> scopes.
+            <HrefLink href={settingsHref(ws, "access")}>Settings, then Access</HrefLink>, with the <b>runtime</b> and <b>ingest</b> scopes.
           </p>
           <pre className="bg-card overflow-x-auto rounded-md border px-2 py-1 text-xs">{`SOPOPS_URL=${url}\nSOPOPS_TOKEN=<your token>`}</pre>
           <p className="text-muted-foreground text-xs">With these, you don't need the LiveKit webhook: that's only for recording calls without code.</p>

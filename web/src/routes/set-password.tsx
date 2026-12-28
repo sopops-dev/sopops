@@ -41,7 +41,7 @@ function SetPassword() {
         </Button>
       </Card>
     );
-  if (!info.data) return <Card title="Opening your link…">{null}</Card>;
+  if (!info.data) return <Card title="Opening your link">{null}</Card>;
   const { email } = info.data;
 
   const submit = async () => {

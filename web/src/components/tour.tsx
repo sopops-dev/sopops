@@ -149,7 +149,7 @@ const example: Step[] = [
     page: `sessions/${reviewSessionId}?procedure=delivery-orders&rule=${reviewRule}`,
     target: '[data-tour="session-checks"]',
     title: "The agent skipped the delivery-zone check",
-    body: <p>This Juniper Grill call ran on release 2. Read the caller’s address, then inspect the delivery-zone step and its evidence in the call review.</p>,
+    body: <p>This Juniper Grill call ran on release 2. Read the caller's address, then inspect the delivery-zone step and its evidence in the call review.</p>,
   },
   {
     page: `patterns/${reviewPatternId}`,
@@ -468,10 +468,9 @@ function Card({ n, step, box, waiting, children }: { n: number; step: Step; box:
       ref={ref}
       role="dialog"
       aria-labelledby="tour-title"
-      className="bg-card text-card-foreground fixed z-[61] border border-foreground shadow-[0_12px_32px_oklch(0.2_0.02_180/0.25)] motion-safe:transition-[top,left] motion-safe:duration-200"
+      className="bg-card text-card-foreground fixed z-[61] border border-foreground motion-safe:transition-[top,left] motion-safe:duration-200"
       style={{ ...pos, width: w }}
     >
-      {DEMO && <p className="t-label px-4 pt-4 text-muted-foreground">{secondPart ? "Part 2 · Workspace walkthrough" : "Part 1 · One call review"} · {progress + 1}/{total}</p>}
       <div className="flex gap-1 px-4 pt-4" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={progress + 1} aria-label="Tour progress">
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={cn("h-1 flex-1", i <= progress ? "bg-primary" : "bg-border")} />

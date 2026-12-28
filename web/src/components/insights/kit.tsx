@@ -6,8 +6,10 @@ import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 import { ApiError, type WordingRef } from "@/lib/api";
 import { OUTCOMES, STATUS_MARK, STATUS_ORDER, fmtDelta, fmtPct } from "@/lib/insights";
 import { cn } from "@/lib/utils";
+import { fmtDay } from "@/lib/format";
 import { RuleText } from "../bits";
 import { HrefLink } from "../href-link";
+import { Skeleton } from "../ui/skeleton";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
@@ -72,9 +74,7 @@ export function Help({ text }: { text: ReactNode }) {
 
 // --- states --------------------------------------------------------------------------------------------------------
 
-export function Skel({ className }: { className?: string }) {
-  return <span className={cn("bg-muted block animate-pulse rounded", className)} />;
-}
+export { Skeleton as Skel };
 
 type CardState = {
   loading?: boolean;
@@ -123,9 +123,9 @@ function CardBody({ loading, error, onRetry, empty, emptyTitle, emptyMessage = "
   if (loading)
     return (
       <div className="grid gap-2 p-1" aria-busy>
-        <Skel className="h-5" />
-        <Skel className="h-5 w-11/12" />
-        <Skel className="h-5 w-3/4" />
+        <Skeleton className="h-5" />
+        <Skeleton className="h-5 w-11/12" />
+        <Skeleton className="h-5 w-3/4" />
       </div>
     );
   if (error)
@@ -156,15 +156,6 @@ function CardBody({ loading, error, onRetry, empty, emptyTitle, emptyMessage = "
 
 // --- KPI tiles -----------------------------------------------------------------------------------------------------
 
-const ACCENT = {
-  brand: "var(--primary)",
-  ok: "var(--ok)",
-  err: "var(--err)",
-  warn: "var(--warn)",
-  procedure: "var(--k-procedure)",
-  instruction: "var(--k-instruction)",
-} as const;
-
 export type Delta = {
   value: number | null | undefined;
   unit: "pts" | "%";
@@ -184,7 +175,7 @@ export function DeltaMark({ delta, className }: { delta: Delta; className?: stri
   return (
     <span className={cn("inline-flex items-center gap-px font-semibold whitespace-nowrap tabular-nums", tone, className)}>
       <Icon className="size-3" strokeWidth={2.5} />
-      {fmtDelta(v, delta.unit).replace(/^[+−±]/, "")}
+      {fmtDelta(v, delta.unit).replace(/^[+-]/, "")}
     </span>
   );
 }
@@ -193,7 +184,6 @@ export function Kpi({
   label,
   value,
   icon: Icon,
-  accent = "brand",
   help,
   delta,
   sub,
@@ -204,7 +194,6 @@ export function Kpi({
   value: ReactNode;
   /** A small mark beside the label, in the figure's color. */
   icon?: LucideIcon;
-  accent?: keyof typeof ACCENT;
   help: ReactNode;
   delta?: Delta;
   /** The n behind the value, and anything else that qualifies it. */
@@ -222,9 +211,8 @@ export function Kpi({
         </div>
         {Icon && (
           <span
-            className="mt-0.5 shrink-0"
-            style={{ color: ACCENT[accent] }}
-            aria-hidden
+            className="text-muted-foreground mt-0.5 shrink-0"
+                        aria-hidden
           >
             <Icon className="size-4" strokeWidth={2.25} />
           </span>
@@ -277,9 +265,9 @@ export function KpiGrid({ children, loading, count, narrow, note }: { children?:
         {loading
           ? Array.from({ length: n }, (_, i) => (
               <div key={i} className="bg-card grid gap-2 px-4 py-4" aria-busy>
-                <Skel className="h-3.5 w-2/3" />
-                <Skel className="h-7 w-1/2" />
-                <Skel className="h-3 w-3/4" />
+                <Skeleton className="h-3.5 w-2/3" />
+                <Skeleton className="h-7 w-1/2" />
+                <Skeleton className="h-3 w-3/4" />
               </div>
             ))
           : children}
@@ -306,7 +294,7 @@ export function OutcomeBar({ followed, partial, deviated, className }: { followe
                 {o.label}
               </span>
               <span className="font-semibold tabular-nums">
-                {counts[o.key]} · {fmtPct(total ? Math.round((counts[o.key] / total) * 100) : null)}
+                {counts[o.key]}, {fmtPct(total ? Math.round((counts[o.key] / total) * 100) : null)}
               </span>
               <span className="opacity-80">{o.meaning}</span>
             </span>
@@ -395,8 +383,8 @@ export const OutcomeLegend = () => <Legend items={OUTCOMES.map((o) => ({ label: 
 /** Pass rate per bucket of the selected window; hover lists every bucket with its n. */
 export function Spark({ points, unit }: { points: { start: string; n: number; pass_rate: number | null }[]; unit: "day" | "week" }) {
   const data = points.map((p, i) => ({ i, v: p.pass_rate }));
-  if (!points.some((p) => p.n)) return <span className="text-muted-foreground text-xs">—</span>;
-  const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  if (!points.some((p) => p.n)) return <span className="text-muted-foreground text-xs">-</span>;
+  const fmt = (iso: string) => fmtDay(iso, true);
   return (
     <Hint
       tip={
@@ -467,7 +455,7 @@ export function ChartTip({
 }
 
 /** Shared axis styling, so every chart reads the same in light and dark. */
-export const AXIS = { tick: { fontSize: 11, fill: "var(--muted-foreground)" }, tickLine: false, axisLine: false } as const;
+export const AXIS = { tick: { fontSize: 13, fill: "var(--muted-foreground)" }, tickLine: false, axisLine: false } as const;
 
 /** A rate with its n beside it, always. Thin rates are dimmed and say so. */
 export function RateN({ rate, n, thin, tone, suppressed, className }: { rate: number | null | undefined; n: number; thin?: boolean; tone?: string | null; suppressed?: number; className?: string }) {
@@ -502,7 +490,7 @@ export function RewordedTag({ releasedIn, history, current, className }: { relea
               <span className="block">{earlier.length === 1 ? "It used to say:" : "Earlier wordings, newest first:"}</span>
               {earlier.map((w) => (
                 <span key={w.rule_id} className="mt-1 block">
-                  “<RuleText text={w.text} />”{w.from_release != null && <span className="opacity-70"> (release {w.from_release})</span>}
+                  "<RuleText text={w.text} />"{w.from_release != null && <span className="opacity-70"> (release {w.from_release})</span>}
                 </span>
               ))}
             </>

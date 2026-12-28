@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { q } from "@/lib/api";
 import { useWs } from "@/lib/workspace";
+import { fmtDate, fmtDay, fmtMonth, fmtNum } from "@/lib/format";
 import { ErrorBanner, Note, Panel } from "./bits";
 import { AXIS, ChartTip, Skel } from "./insights/kit";
 import { Input } from "./ui/input";
@@ -19,8 +20,8 @@ function monthStart(back: number, now = new Date()) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
 }
 
-const monthName = (d: Date) => d.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
-const dayName = (iso: string, year = false) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: year ? "numeric" : undefined, timeZone: "UTC" });
+const monthName = fmtMonth;
+const dayName = (iso: string, year = false) => (year ? fmtDate(iso, true) : fmtDay(iso, true));
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 type Period = { start: string; end: string; label: string };
@@ -88,7 +89,7 @@ export function CallUsagePanel() {
       ) : (
         <div className="grid gap-4">
           <div>
-            <div className="text-3xl font-semibold tabular-nums">{d.calls.toLocaleString()}</div>
+            <div className="text-3xl font-semibold tabular-nums">{fmtNum(d.calls)}</div>
             <div className="text-muted-foreground text-sm">
               {d.calls === 1 ? "call" : "calls"} {p.label}
             </div>

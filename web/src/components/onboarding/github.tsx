@@ -9,6 +9,7 @@ import { call, sdk } from "@/lib/api";
 import { plural } from "@/lib/kinds";
 import { useRepoStream } from "@/lib/live";
 import { useWs, wsHref } from "@/lib/workspace";
+import { SkeletonRows } from "../ui/skeleton";
 import { Banner, ErrorBanner, Note } from "../bits";
 import { author } from "../form";
 import { useGo } from "../href-link";
@@ -21,7 +22,7 @@ export function RepoConnect() {
   useRepoStream(ws);
   const repo = useQuery(repoQuery(ws));
   const [editing, setEditing] = useState(false);
-  if (repo.isPending) return <Note>Loading…</Note>;
+  if (repo.isPending) return <SkeletonRows rows={3} />;
   if (repo.isError) return <RepoError error={repo.error} />;
   if (!repo.data || editing)
     return <ConnectForm current={repo.data ?? null} requireProject={false} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />;
@@ -51,7 +52,7 @@ export function ProjectFinding({ repo, useAgent, onAgent }: { repo: RepoOut; use
       <RefreshCw className={project.isFetching ? "animate-spin" : undefined} /> Check again
     </Button>
   );
-  if (project.isPending) return <Note>Looking for a sop project at {where}…</Note>;
+  if (project.isPending) return <Note>Looking for a sop project at {where}</Note>;
   if (project.isError)
     return (
       <div className="grid gap-2">
@@ -160,7 +161,7 @@ function ImportFromRepo({ label, variant }: { label: string; variant?: "outline"
   return (
     <>
       <Button variant={variant} disabled={busy} onClick={() => void start()}>
-        <GitBranch /> {busy ? "Reading…" : label}
+        <GitBranch /> {busy ? "Reading" : label}
       </Button>
       {error ? (
         <div className="basis-full">

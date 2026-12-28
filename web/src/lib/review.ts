@@ -11,9 +11,9 @@ export const VERDICTS: Verdict[] = ["real", "acceptable", "sop_wrong", "checker_
 /** `keys`: the answers that give it, in the two questions the picker asks (`ASK`). `help`: what it means and what follows. */
 export const VERDICT: Record<Verdict, { label: string; keys: string; help: string; tone: string; suggests: boolean }> = {
   real: { label: "Real mistake", keys: "1 1", help: "The step is right; the agent didn't follow it. sopops drafts a clearer, more specific step for you to review. Followed in Fixing, then Fixed.", tone: "bg-err-soft text-err", suggests: true },
-  acceptable: { label: "Acceptable", keys: "2", help: "Fine in this situation. sopops drafts an exception into the step for this situation; the pattern closes and its findings stop counting. Doesn't go to Fixing or Fixed.", tone: "bg-brand-soft text-primary", suggests: true },
+  acceptable: { label: "Acceptable", keys: "2", help: "Fine in this situation. sopops drafts an exception into the step for this situation; the pattern closes and its findings stop counting. Doesn't go to Fixing or Fixed.", tone: "", suggests: true },
   sop_wrong: { label: "SOP is wrong", keys: "1 2", help: "The step itself is wrong or outdated. sopops drafts a new version of the step for you to review. Followed in Fixing, then Fixed.", tone: "bg-warn-soft text-warn", suggests: true },
-  checker_wrong: { label: "Checker is wrong", keys: "3", help: "sopops misjudged; the agent didn't do this. Nothing changes in the SOP. The pattern closes, its findings stop counting, and they're used to recalibrate the checker and as training data (on Fine tune). Doesn't go to Fixing or Fixed.", tone: "bg-muted text-muted-foreground", suggests: false },
+  checker_wrong: { label: "Checker is wrong", keys: "3", help: "sopops misjudged; the agent didn't do this. Nothing changes in the SOP. The pattern closes, its findings stop counting, and they're used to recalibrate the checker and as training data (on Fine tune). Doesn't go to Fixing or Fixed.", tone: "", suggests: false },
 };
 
 /** The verdict as two questions: is this a problem, then (after yes) is the SOP's rule right. An answer gives a verdict
@@ -36,19 +36,19 @@ export type ReviewState = ReviewItem["review_state"];
 export const REVIEW_STATES: ReviewState[] = ["needs_review", "regressed", "open", "fixing", "fixed", "closed"];
 export const REVIEW_STATE: Record<ReviewState, { label: string; help: string; tone: string }> = {
   needs_review: { label: "Needs review", help: "Nobody has judged it yet, or its findings changed since the last verdict.", tone: "bg-warn-soft text-warn" },
-  regressed: { label: "Came back", help: "It was fixed, but the findings came back after the fix went live.", tone: "bg-err-soft text-err ring-1 ring-inset ring-err/50" },
-  open: { label: "Open", help: "A real problem with no fix applied yet.", tone: "text-err ring-1 ring-inset ring-err/35" },
-  fixing: { label: "Fixing", help: "A fix is applied or in a pull request. Waiting for it to go live and for 10 sessions on it.", tone: "bg-brand-soft text-primary" },
-  fixed: { label: "Fixed", help: "The fix is live and 10 sessions since had no findings in it.", tone: "bg-ok/15 text-ok" },
-  closed: { label: "Closed", help: "Judged acceptable or a checker mistake. Nothing to fix.", tone: "bg-muted text-muted-foreground" },
+  regressed: { label: "Came back", help: "It was fixed, but the findings came back after the fix went live.", tone: "bg-err-soft text-err" },
+  open: { label: "Open", help: "A real problem with no fix applied yet.", tone: "" },
+  fixing: { label: "Fixing", help: "A fix is applied or in a pull request. Waiting for it to go live and for 10 sessions on it.", tone: "" },
+  fixed: { label: "Fixed", help: "The fix is live and 10 sessions since had no findings in it.", tone: "" },
+  closed: { label: "Closed", help: "Judged acceptable or a checker mistake. Nothing to fix.", tone: "" },
 };
 
 /** A rule's status, how it reads, and its tone. */
 export type RuleStatus = RuleResultOut["status"];
 export type RuleKind = RuleResultOut["kind"];
 export const RULE_STATUS: Record<RuleStatus, { label: string; tone: string }> = {
-  done: { label: "done", tone: "text-ok border-transparent bg-transparent" },
-  ok: { label: "ok", tone: "text-ok border-transparent bg-transparent" },
+  done: { label: "done", tone: "" },
+  ok: { label: "ok", tone: "" },
   absent: { label: "absent", tone: "" },
   out_of_order: { label: "out of order", tone: "bg-warn-soft text-warn border-transparent" },
   not_reached: { label: "not reached", tone: "bg-warn-soft text-warn border-transparent" },

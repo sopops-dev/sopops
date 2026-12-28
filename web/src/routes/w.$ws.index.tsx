@@ -8,6 +8,7 @@ import { HomeView } from "@/components/home";
 import { EmptyWorkspace } from "@/components/views";
 import { useAuth } from "@/lib/auth";
 import { useWs } from "@/lib/workspace";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/w/$ws/")({ component: WorkspaceHome });
 
@@ -28,10 +29,10 @@ function WorkspaceHome() {
     enabled: empty && admin,
     queryFn: () => call<{ first_review_done: boolean }>(client.get({ url: `/v1/workspaces/${encodeURIComponent(ws)}/guided` }) as never),
   });
-  if (empty && admin && !review.data && !review.error) return <div className="text-muted-foreground py-6">Loading…</div>;
+  if (empty && admin && !review.data && !review.error) return <SkeletonRows className="py-6" />;
   if (empty && admin && review.data && !review.data.first_review_done) return <Navigate to="/w/$ws/first-review" params={{ ws }} replace />;
   if (empty && auth?.platforms && auth.platforms.selected === null) return <Navigate to="/w/$ws/setup" params={{ ws }} search={{ step: "platforms", flow: "solo" }} replace />;
-  if (!items) return <div className="text-muted-foreground py-6">Loading…</div>;
+  if (!items) return <SkeletonRows className="py-6" />;
   if (show) return <GetSetUp items={items} empty={empty} onHide={() => hidden((n) => n + 1)} />;
   if (empty) return <EmptyWorkspace />;
   return <HomeView />;

@@ -56,34 +56,32 @@ export function RuleInsightsView({ procedureId, ruleId, filters, onFilters }: { 
               />
             )}
           </div>
-          {d?.text && <p className="mt-1 text-sm">“<RuleText text={d.text} />”</p>}
+          {d?.text && <p className="mt-1 text-sm">"<RuleText text={d.text} />"</p>}
           <p className="text-muted-foreground mt-1 text-xs">Over {windowPhrase(filters)}. A reworded rule keeps its earlier results.</p>
         </section>
         {d && scope ? (
           <KpiGrid>
             {warn ? (
-              <Kpi label="Came up" icon={Flag} accent="warn" value={fmtPct(d.overall.n ? Math.round((100 * ((d.overall.counts.present ?? 0) + (d.overall.counts.unheeded ?? 0))) / d.overall.n) : null)} sub={`of ${d.overall.n} results`} help="How often the sign came up, out of every session it was judged on. Warning signs have no pass rate." />
+              <Kpi label="Came up" icon={Flag} value={fmtPct(d.overall.n ? Math.round((100 * ((d.overall.counts.present ?? 0) + (d.overall.counts.unheeded ?? 0))) / d.overall.n) : null)} sub={`of ${d.overall.n} results`} help="How often the sign came up, out of every session it was judged on. Warning signs have no pass rate." />
             ) : (
               <Kpi
                 label="Pass rate"
                 icon={Flag}
-                accent="procedure"
                 value={fmtPct(d.overall.pass_rate)}
-                sub={`of ${d.overall.n} results${d.overall.interval ? ` · 95% range ${d.overall.interval[0]} to ${d.overall.interval[1]}%` : ""}${d.overall.thin ? ` · too few (needs ${d.thresholds.min_n})` : ""}${suppressed ? ` · ${suppressed} suppressed` : ""}`}
+                sub={`of ${d.overall.n} results${d.overall.interval ? `, 95% range ${d.overall.interval[0]} to ${d.overall.interval[1]}%` : ""}${d.overall.thin ? `, too few (needs ${d.thresholds.min_n})` : ""}${suppressed ? `, ${suppressed} suppressed` : ""}`}
                 help="Passed results out of passed and failed ones; not reached and not applicable never count. The 95% range is where the true rate most likely sits, given how many results there are."
               />
             )}
             <Kpi
               label={warn ? "Unheeded" : "Fails"}
               icon={Ban}
-              accent="err"
               value={warn ? (d.overall.counts.unheeded ?? 0) : (d.overall.fails ?? 0)}
               sub="select to open those sessions"
               href={sessionsHref(ws, { procedure: procedureId, ...failFilter(d.kind, ruleId) }, scope)}
               help={warn ? "Sessions where the sign came up and the agent didn't act on it. Select to open them." : "Sessions where this rule failed in the time range. Select to open them."}
             />
             <Kpi label="Not counted" icon={ListX} value={d.overall.not_counted} sub="not reached or not applicable" help="Results that never count toward the rate: the session ended before the rule was due, or the rule didn't apply." />
-            <Kpi label="Patterns" icon={Layers} accent="instruction" value={d.patterns.reduce((n, p) => n + p.sub_patterns.filter((s) => s.kind === "sub").length, 0)} sub="named groups of findings" help="Groups of similar findings on this rule, each with a name. A finding is one failed result." />
+            <Kpi label="Patterns" icon={Layers} value={d.patterns.reduce((n, p) => n + p.sub_patterns.filter((s) => s.kind === "sub").length, 0)} sub="named groups of findings" help="Groups of similar findings on this rule, each with a name. A finding is one failed result." />
           </KpiGrid>
         ) : (
           <KpiGrid loading count={4} />
@@ -125,7 +123,7 @@ export function RuleInsightsView({ procedureId, ruleId, filters, onFilters }: { 
           <WidgetCard
             title="Recent findings"
             subtitle="The five latest failed results on this rule, with what was said."
-            help="A finding is one failed result. Select a date to open that session."
+            help="A finding is one failed result."
             {...shared}
             empty={!!d && !d.recent_findings.length}
             emptyMessage="No findings in this time range."
@@ -133,17 +131,17 @@ export function RuleInsightsView({ procedureId, ruleId, filters, onFilters }: { 
           >
             <ul className="divide-y">
               {d?.recent_findings.map((f) => (
-                <li key={f.finding_id} className="px-4 py-2 text-sm">
+                <li key={f.finding_id} className="hover:bg-muted relative px-4 py-2 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <HrefLink href={wsHref(ws, "sessions", f.session_id)} className="font-semibold">
+                    <HrefLink href={wsHref(ws, "sessions", f.session_id)} className="text-foreground font-semibold after:absolute after:inset-0">
                       {when(f.started_at)}
                     </HrefLink>
-                    <span className="bg-err-soft text-err rounded-full px-2 text-xs font-medium">{f.status.replace("_", " ")}</span>
+                    <span className="text-muted-foreground">{f.status.replace("_", " ")}</span>
                   </div>
                   {f.reason && <div className="text-muted-foreground mt-0.5">{f.reason}</div>}
                   {f.evidence.slice(0, 2).map((e, i) => (
-                    <blockquote key={i} className="border-k-procedure/50 mt-1 border-l-2 pl-2">
-                      “{e.quote}”
+                    <blockquote key={i} className="mt-1">
+                      "{e.quote}"
                     </blockquote>
                   ))}
                 </li>
@@ -176,7 +174,7 @@ export function RuleInsightsView({ procedureId, ruleId, filters, onFilters }: { 
                       </div>
                       <div className="text-muted-foreground flex flex-wrap gap-x-2 text-xs tabular-nums">
                         <HrefLink href={sessionsHref(ws, { pattern: p.pattern_id }, scope)} className="text-inherit">
-                          {p.sessions} sessions · {p.findings} findings
+                          {p.sessions} sessions, {p.findings} findings
                         </HrefLink>
                         {!!r.suppressed && <span>{r.suppressed} suppressed</span>}
                         {r.queued && !!r.state && (

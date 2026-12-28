@@ -21,6 +21,8 @@
   --brand-soft: oklch(0.93 0.035 178);
   --brand-ink: oklch(1 0 0);
   --miss: oklch(0.53 0.17 42);
+  --thumb: oklch(0.72 0.015 178);
+  --frame: 1376px;   /* nav, home, 404 and footer share these edges: the 1440 layout less 32px a side */
 
   --grotesk: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -72,6 +74,11 @@
   --vp-local-search-result-bg: var(--surface);
   --vp-sidebar-bg-color: var(--paper);
   --vp-nav-bg-color: var(--paper);
+  --vp-shadow-1: none;
+  --vp-shadow-2: none;
+  --vp-shadow-3: none;
+  --vp-shadow-4: none;
+  --vp-shadow-5: none;
 }
 
 .dark {
@@ -85,7 +92,12 @@
   --brand-deep: oklch(0.86 0.08 178);
   --brand-soft: oklch(0.78 0.1 178 / 0.14);
   --brand-ink: oklch(0.2 0.02 182);
+  --thumb: oklch(0.45 0.02 182);
 }
+
+/* scrollbars: thin, neutral, no arrows; the page keeps the gutter, so nothing shifts between short and long pages */
+html { scrollbar-gutter: stable; }
+* { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
 
 /* type */
 body { font: var(--t-body); letter-spacing: -0.02em; font-kerning: normal; font-feature-settings: "kern", "calt"; }
@@ -111,11 +123,16 @@ body { font: var(--t-body); letter-spacing: -0.02em; font-kerning: normal; font-
 .vp-doc th { white-space: nowrap; }
 .vp-doc td:not(:first-child), .vp-doc td:not(:first-child) code { overflow-wrap: anywhere; }
 .vp-doc td:first-child { min-width: 12ch; }
+@media (max-width: 640px) { .vp-doc td:not(:first-child) { min-width: 28ch; } }
 .vp-doc tr { background: transparent !important; }
-.vp-doc th, .vp-doc td { border: 0; border-bottom: 1px solid var(--line); padding: var(--bl) calc(2 * var(--bl)) var(--bl) 0; }
+.vp-doc th, .vp-doc td { border: 0; border-bottom: 1px solid var(--line); padding: var(--bl); }
 .vp-doc div[class*="language-"] { margin: calc(2 * var(--bl)) 0; }
-.vp-doc img { border: 1px solid var(--line); }
-.vp-doc .custom-block { border: 0; border-left: 3px solid var(--brand); background: var(--tone); }
+.vp-doc tbody tr:hover { background: color-mix(in oklch, var(--tone) 50%, transparent) !important; }
+.vp-doc img { height: auto; border: 1px solid var(--line); }
+/* Notes and quotes are a flat field, with no bar on the left. */
+.vp-doc .custom-block, .vp-doc blockquote { border: 0; padding: calc(2 * var(--bl)) calc(3 * var(--bl)); background: var(--tone); color: var(--ink); }
+.vp-doc .custom-block, .vp-doc .custom-block p, .vp-doc blockquote > p { font-size: 15px; }
+.vp-doc blockquote :not(pre) > code, .vp-doc .custom-block :not(pre) > code { background: var(--paper); }
 
 /* Code groups: the copy button belongs in the tab bar, whose right side is empty. Left where VitePress puts it,
    12px below the bar, it covers the first line of code and crowds the Python/TypeScript tabs. The bar is 48px of
@@ -125,14 +142,64 @@ body { font: var(--t-body); letter-spacing: -0.02em; font-kerning: normal; font-
 .vp-doc .vp-code-group div[class*="language-"] > button.copy { top: -45px; right: calc(1.5 * var(--bl)); }
 .vp-doc .vp-code-group:hover div[class*="language-"].active > button.copy { opacity: 1; }
 .vp-doc .vp-code-group div[class*="language-"] > span.lang { display: none; }
+.vp-doc [class*="language-"] > span.lang, .vp-doc .vp-code-group .tabs label { font-size: 13px; }
+.vp-doc [class*="language-"] > button.copy, .vp-doc [class*="language-"] > button.copy::before { border: 0 !important; border-radius: 0 !important; font-size: 13px !important; }
+.vp-code-group .tabs { border-radius: 0 !important; }
 
 /* nav and sidebar: small and label styles */
 .VPNavBarTitle .title { font: var(--t-lead); letter-spacing: -0.015em; }
-.VPNavBarMenuLink, .VPNavBarMenuGroup .text { font: var(--t-label) !important; letter-spacing: 0.04em; text-transform: uppercase; }
+.VPNavBarMenuLink, .VPNavBarMenuGroup .text, .VPNavScreenMenuLink { font: var(--t-label) !important; letter-spacing: 0.04em; text-transform: uppercase; }
 .VPSidebarItem.level-0 > .item > .text, .VPSidebarItem.level-0 > .item > .link > .text { font: var(--t-label) !important; letter-spacing: 0.04em; text-transform: uppercase; }
 .VPSidebarItem .text, .VPDocAsideOutline .outline-link, .VPDocAsideOutline .outline-title, .VPDocFooter, .VPFooter { font: var(--t-small) !important; letter-spacing: -0.01em; }
 .VPDocAsideOutline .outline-title { font: var(--t-label) !important; letter-spacing: 0.04em; text-transform: uppercase; }
-.VPDocAsideOutline .outline-link { display: block; line-height: calc(3 * var(--bl)); padding: calc(0.5 * var(--bl)) 0; }
+.VPDocAsideOutline .outline-link { display: block; white-space: normal; padding: calc(0.5 * var(--bl)) 0; }
+.VPDocAsideOutline .outline-link.active { color: var(--brand); }
+.VPDocAsideOutline .outline-title { margin-bottom: calc(0.5 * var(--bl)); }
+.VPDocAsideOutline .outline-marker { display: none; }   /* the active link's colour marks it; no bar beside it */
+.VPDocAsideOutline .content { border-left: 0; padding-left: 0; }
+.VPDoc .aside-curtain { display: none; }                /* a gradient fade */
+
+/* One rule under the whole header; the groups below it are set apart by space. */
+.VPNavBarTitle.has-sidebar .title { border-bottom-color: transparent !important; }
+.VPNavBar.has-sidebar .divider { padding-left: 0 !important; }
+.VPNavBar .content-body > .appearance::before, .VPNavBar .content-body > .social-links::before { display: none; }
+.VPNavBar .content-body > .appearance { margin: 0 var(--bl); }
+.VPSidebar .group + .group { border-top: 0; }
+.VPSidebarItem > .item { align-items: center; }
+.VPSidebarItem.is-link > .item, .VPSidebarItem.collapsible > .item { width: calc(100% + 2 * var(--bl)); margin: 0 calc(-1 * var(--bl)); padding: 0 var(--bl); }
+.VPSidebarItem.is-link > .item:hover, .VPSidebarItem.collapsible > .item:hover { background: var(--tone); }
+
+/* Page foot: the whole of each neighbour link is the target, filled on hover, with no box under the rule. */
+.VPDocFooter .edit-link-button, .VPDocFooter .VPLastUpdated, .VPDocFooter .desc, .VPDocFooter .title { font-size: 13px !important; font-weight: 400 !important; }
+.VPDocFooter .pager-link { border: 0; padding: var(--bl); }
+.VPDocFooter .pager-link.prev { margin-left: calc(-1 * var(--bl)); }
+.VPDocFooter .pager-link.next { margin-left: var(--bl); }
+.VPDocFooter .pager-link:hover { background: var(--tone); }
+
+/* small controls: square, flat, 13px */
+.VPSwitch, .VPSwitch .check, .VPSwitch .icon, .VPMenu, .VPSkipLink, .VPNavScreenAppearance, .VPLocalNavOutlineDropdown .items, .VPLocalSearchBox kbd, .VPLocalSearchBox mark { border-radius: 0 !important; }
+.VPSkipLink, .VPLocalNav .menu, .VPLocalNavOutlineDropdown button, .VPLocalNavOutlineDropdown .top-link, .VPLocalNavOutlineDropdown .outline-link, .VPNavScreenAppearance .text, .VPMenu .label { font: var(--t-small) !important; letter-spacing: -0.01em; }
+.VPLocalNav .menu, .VPLocalNavOutlineDropdown button { line-height: calc(3 * var(--bl)) !important; }
+.VPLocalNavOutlineDropdown .top-link, .VPLocalNavOutlineDropdown .outline-link { white-space: normal; padding-top: var(--bl); padding-bottom: var(--bl); }
+.VPLocalNavOutlineDropdown .items { top: calc(6 * var(--bl)); }
+.VPNavScreen { padding: 0 24px !important; }
+.VPNavScreen .container { max-width: none; }
+.VPNavScreen .social-links { justify-content: flex-start; margin-left: calc(-1 * var(--bl)); }
+.VPNavScreenMenuLink { line-height: calc(3 * var(--bl)) !important; }
+.VPNavScreenAppearance { padding: calc(1.5 * var(--bl)) 0 !important; background: transparent !important; }
+
+/* search: the shortcut is words in the field, not a key in a box in a box; results are rows, filled when selected */
+.DocSearch-Button .DocSearch-Button-Key { border: 0 !important; padding: 0 !important; font: var(--t-small) !important; line-height: 22px !important; color: var(--muted); }
+.DocSearch-Button .DocSearch-Button-Key:first-child::after { font-size: 13px !important; }
+.mac .DocSearch-Button .DocSearch-Button-Key:first-child::after { content: "Cmd"; }
+.DocSearch-Button .DocSearch-Button-Key + .DocSearch-Button-Key { margin-left: 1ch; }
+.VPLocalSearchBox .result { border-color: transparent !important; }
+.VPLocalSearchBox .result.selected { --vp-local-search-result-bg: var(--tone); background: var(--tone); }
+.VPLocalSearchBox .title-icon, .VPLocalSearchBox .excerpt-gradient-top, .VPLocalSearchBox .excerpt-gradient-bottom { display: none; }
+.VPLocalSearchBox .titles, .VPLocalSearchBox .no-results, .VPLocalSearchBox .search-keyboard-shortcuts, .VPLocalSearchBox .excerpt * { font-size: 13px !important; }
+.VPLocalSearchBox .search-keyboard-shortcuts kbd { border: 0 !important; box-shadow: none !important; background: var(--tone) !important; }
+.VPLocalSearchBox .search-input { font: var(--t-body); }
+.VPLocalSearchBox .search-input::-webkit-search-cancel-button { display: none; }   /* the field has its own clear button */
 .VPButton { font: var(--t-label) !important; letter-spacing: 0.04em; text-transform: uppercase; }
 
 /* home */
@@ -146,6 +213,25 @@ body { font: var(--t-body); letter-spacing: -0.02em; font-kerning: normal; font-
 .VPButton { line-height: calc(5 * var(--bl)) !important; padding: 0 calc(2 * var(--bl)) !important; border-width: 1.5px !important; }
 .VPHero .actions { gap: var(--bl); }
 .VPHome .vp-doc { margin-top: calc(6 * var(--bl)); }
+
+/* Home, 404 and the footer start and end where the nav does. Running text keeps the guides' 688px line; rules, code
+   and tables fill the frame. */
+.VPHero .container, .VPFooter .container { max-width: var(--frame); }
+.VPHome .vp-doc.container { max-width: calc(var(--frame) + 64px); padding: 0 32px; }
+.VPHome .vp-doc p, .VPHome .vp-doc ul, .VPHome .vp-doc ol { max-width: 688px; }
+.VPHero .name, .VPHero .text { max-width: none !important; }
+.VPFooter .container { text-align: left; }
+.VPFooter .message { font: var(--t-small); line-height: calc(3 * var(--bl)); }
+@media (min-width: 768px) { .VPHero { padding-left: 32px !important; padding-right: 32px !important; } }
+@media (max-width: 767px) { .VPHero { padding-left: 24px !important; padding-right: 24px !important; } .VPHome .vp-doc.container { padding: 0 24px; } }
+
+/* 404: a page title, one line and one button, in the same frame as every other page */
+.NotFound { max-width: calc(var(--frame) + 64px); margin: 0 auto; text-align: left !important; }
+.NotFound .code, .NotFound .divider { display: none; }
+.NotFound .title { padding: 0; font: var(--t-head); letter-spacing: -0.03em; }
+.NotFound .quote { margin: calc(2 * var(--bl)) 0 0; max-width: none; font: var(--t-body); }
+.NotFound .link { border: 0; border-radius: 0; padding: 0 calc(2 * var(--bl)); background: var(--ink); color: var(--paper); font: var(--t-label); line-height: calc(5 * var(--bl)); letter-spacing: 0.04em; text-transform: uppercase; }
+.NotFound .link:hover { background: var(--brand); color: var(--brand-ink); }
 .VPHome .vp-doc .guides { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 calc(3 * var(--bl)); padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .VPHome .vp-doc .guides li { margin: 0; padding: calc(2 * var(--bl)) 0; border-bottom: 1px solid var(--line); max-width: none; }
 .VPHome .vp-doc .guides a { display: block; font: var(--t-lead); letter-spacing: -0.015em; text-decoration: none; color: var(--ink); }

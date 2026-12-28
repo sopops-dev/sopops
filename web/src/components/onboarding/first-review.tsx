@@ -296,7 +296,7 @@ export function FirstReview() {
         {s.stage === "select" && (
           <>
             <Sub>
-              {platforms[s.platform]} · Harbor Lane · Last seven days of the
+              {platforms[s.platform]}, Harbor Lane, Last seven days of the
               sample recording
             </Sub>
             <div className="divide-y border">
@@ -350,7 +350,7 @@ export function FirstReview() {
             {s.selected.length > 0 && (
               <p className={muted}>
                 {s.selected
-                  .map((id) => agentName(id) + " · " + counts[id])
+                  .map((id) => agentName(id) + ", " + counts[id])
                   .join(" / ")}
               </p>
             )}
@@ -446,12 +446,12 @@ function ReviewBatch({
     <Panel title={agentName(batch.agent)}>
       <div className="space-y-4">
         <p className={muted}>
-          {platforms[batch.platform]} · {loaded.length} of {batch.count}{" "}
+          {platforms[batch.platform]}, {loaded.length} of {batch.count}{" "}
           recorded reviews loaded
         </p>
         <p className="text-lg font-medium">{check.text}</p>
         <p aria-live="polite">
-          {flagged.length} flagged · {applicable.length} applicable calls
+          {flagged.length} flagged, {applicable.length} applicable calls
         </p>
         {results.some((r) => r.isError) && (
           <Button
@@ -466,7 +466,7 @@ function ReviewBatch({
         )}
         {!applicable.length && loaded.length === batch.count && (
           <p className={muted}>
-            This instruction didn’t apply to any calls in this batch.
+            This instruction didn't apply to any calls in this batch.
           </p>
         )}
         {applicable.length > 0 && !call && (
@@ -490,16 +490,16 @@ function ReviewBatch({
                   check.id
                 }
               >
-                Open full call ↗
+                Open full call
               </HrefLink>
             </div>
             <p>{rule.reason}</p>
-            <blockquote className="border-l-2 border-primary bg-muted p-3 text-sm">
+            <blockquote className="bg-muted p-3 text-sm">
               {rule.evidence.length
                 ? rule.evidence.map((e, i) => <p key={i}>{e.quote}</p>)
                 : call.turns.slice(-2).map((t, i) => (
                     <p key={i}>
-                      <b>{t.role}</b> · {t.text}
+                      <b>{t.role}</b>, {t.text}
                     </p>
                   ))}
             </blockquote>
@@ -532,7 +532,7 @@ function ReviewBatch({
                   rows={3}
                 />
                 <HrefLink href={settingsHref(ws, "import")}>
-                  Manage instructions in sopops →
+                  Manage instructions in sopops
                 </HrefLink>
               </div>
             )}
@@ -549,7 +549,7 @@ function ReviewBatch({
                     )
                   }
                 >
-                  Review another call →
+                  Review another call
                 </Button>
               </div>
             )}

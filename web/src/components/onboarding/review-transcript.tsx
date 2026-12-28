@@ -51,8 +51,8 @@ export function ReviewTranscript({
               ref={first ? firstMatch : undefined}
               tabIndex={first ? -1 : undefined}
               className={
-                "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 border-b border-l-2 py-2 pl-2 last:border-b-0 " +
-                (marked ? "border-l-err bg-muted" : "border-l-transparent")
+                "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 border-b px-2 py-2 last:border-b-0 " +
+                (marked ? "bg-err-soft/50" : "")
               }
             >
               <span

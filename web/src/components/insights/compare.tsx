@@ -10,8 +10,9 @@ import { SIDES, compareFlag, diffInterval, fmtDelta, fmtPct, insightsHref, ruleN
 import { when } from "@/lib/kinds";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
+import { fmtDay } from "@/lib/format";
 import { RuleText, Segmented } from "../bits";
-import { HrefLink } from "../href-link";
+import { HrefLink, useGo } from "../href-link";
 import { ReleaseTimeline } from "./charts";
 import { HeaderHint, Hint, Legend, OutcomeBar, OutcomeLegend, RateN, RewordedTag, Skel, StatusBar, TipBody, WidgetCard } from "./kit";
 import { LIVE, scopeOf } from "./overview";
@@ -35,7 +36,7 @@ function SideName({ side, release, className }: { side: Side; release: number | 
     <span className={cn("inline-flex items-center gap-2 font-semibold whitespace-nowrap", className)}>
       <SideBadge side={side} />
       <span style={{ color: SIDES[side].color }}>
-        {SIDES[side].letter} · #{release ?? "?"}
+        {SIDES[side].letter}, #{release ?? "?"}
       </span>
     </span>
   );
@@ -104,17 +105,17 @@ function SidePanel({ side, release, sessions, options, onPick, filters }: { side
   const info = useQuery({ ...q.insightsOverview(ws, { ...filters, release: release != null ? [release] : undefined }), enabled: release != null });
   const o = info.data;
   const used = o?.trend.buckets.filter((b) => b.n + b.not_measurable > 0) ?? [];
-  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  const day = (iso: string) => fmtDay(iso, true);
   const agents = (o?.agents ?? []).map((a) => a.agent ?? "Unknown agent");
   return (
-    <div className="bg-card min-w-0 rounded-lg border border-l-4 px-4 py-3" style={{ borderLeftColor: SIDES[side].color }}>
+    <div className="bg-card min-w-0 rounded-lg border px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <SideBadge side={side} className="size-6 text-xs" />
         <span className="text-muted-foreground text-xs font-medium uppercase">{SIDES[side].word}</span>
         <Pick label={side === "a" ? "Baseline" : "Candidate"} value={release != null ? String(release) : undefined} options={options} onChange={(v) => onPick(v ? Number(v) : undefined)} className="ml-auto max-w-56" />
       </div>
-      <div className="mt-2 text-lg font-semibold" style={{ color: SIDES[side].color }}>
-        {SIDES[side].letter} · release #{release ?? "?"}
+      <div className="mt-2 text-lg font-semibold">
+        {SIDES[side].letter}, release #{release ?? "?"}
         {r?.note && <span className="text-foreground block text-sm font-normal break-words">{r.note}</span>}
       </div>
       <dl className="text-muted-foreground mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
@@ -145,6 +146,7 @@ const ruleChangeTip = {
 
 function RulesTable({ d, filters }: { d: CompareResponse; filters: InsightFilters }) {
   const { ws } = useWs();
+  const go = useGo();
   const [show, setShow] = useState<Show>("all");
   const names = new Map(d.procedures.map((p) => [p.procedure_id, p.procedure_name]));
   const rules = d.rules.filter((r) => (show === "flagged" ? r.flag === "regressed" || r.flag === "improved" : show === "changed" ? !!r.rule_change : true));
@@ -152,7 +154,7 @@ function RulesTable({ d, filters }: { d: CompareResponse; filters: InsightFilter
   return (
     <WidgetCard
       title="Rules"
-      subtitle={`Pass rate per rule on A · #${d.a} and B · #${d.b}. A change shows only with ${d.min_n} or more results on each.`}
+      subtitle={`Pass rate per rule on A, #${d.a} and B, #${d.b}. A change shows only with ${d.min_n} or more results on each.`}
       help="Rules are matched across releases even when reworded, so read a reworded rule's text before trusting its change. Warning signs have no pass rate and aren't compared."
       action={<Segmented small label="Show" value={show} options={Object.entries(SHOW) as [Show, string][]} onChange={setShow} />}
       flush
@@ -195,9 +197,9 @@ function RulesTable({ d, filters }: { d: CompareResponse; filters: InsightFilter
                   const flag = r.flag as Flag;
                   const range = r.delta_points != null ? diffInterval(r.a.passes ?? 0, r.a.n, r.b.passes ?? 0, r.b.n) : null;
                   return (
-                    <tr key={`${r.procedure_id}/${r.rule_id}`} className="hover:bg-muted/60">
+                    <tr key={`${r.procedure_id}/${r.rule_id}`} className="hover:bg-muted cursor-pointer" onClick={() => go(insightsHref(ws, ["results", "procedures", r.procedure_id, "rules", r.rule_id], filters))}>
                       <td className={cn(td, "max-w-[420px]")}>
-                        <HrefLink href={insightsHref(ws, ["results", "procedures", r.procedure_id, "rules", r.rule_id], filters)} className="font-semibold">
+                        <HrefLink href={insightsHref(ws, ["results", "procedures", r.procedure_id, "rules", r.rule_id], filters)} className="text-foreground font-semibold" onClick={(e) => e.stopPropagation()}>
                           {ruleName(r.kind, r.index)}
                         </HrefLink>
                         {r.rule_change === "changed" ? (
@@ -209,17 +211,17 @@ function RulesTable({ d, filters }: { d: CompareResponse; filters: InsightFilter
                           />
                         ) : r.rule_change && (
                           <Hint focusable={false} tip={ruleChangeTip[r.rule_change as keyof typeof ruleChangeTip]}>
-                            <span className={cn("ml-2 rounded-full px-2 text-xs font-medium", r.rule_change === "removed" ? "bg-err-soft text-err" : "bg-warn-soft text-warn")}>
+                            <span className="text-muted-foreground ml-2 text-xs">
                               {ruleChangeLabel[r.rule_change as keyof typeof ruleChangeLabel] ?? r.rule_change}
                             </span>
                           </Hint>
                         )}
                         <div className="text-muted-foreground line-clamp-2 text-sm"><RuleText text={r.text} /></div>
                       </td>
-                      <td className={cn(td, "border-l-2")} style={{ borderLeftColor: SIDES.a.color }}>
+                      <td className={td}>
                         <RuleSide r={r.a} />
                       </td>
-                      <td className={cn(td, "border-l-2")} style={{ borderLeftColor: SIDES.b.color }}>
+                      <td className={td}>
                         <RuleSide r={r.b} />
                       </td>
                       <td className={cn(td, "text-right")}>
@@ -227,7 +229,7 @@ function RulesTable({ d, filters }: { d: CompareResponse; filters: InsightFilter
                           <Change compact delta={r.delta_points} range={range} flag={flag} minN={d.min_n} points={d.flag_points} an={r.a.n} bn={r.b.n} />
                         ) : (
                           <Hint tip={r.raw_delta_points != null ? `${fmtDelta(r.raw_delta_points, "pts")} on too few results to judge (needs ${d.min_n} on each release).` : "One release has no rate for this rule."} focusable={false}>
-                            <span className="text-muted-foreground">—</span>
+                            <span className="text-muted-foreground">-</span>
                           </Hint>
                         )}
                       </td>
@@ -247,6 +249,7 @@ function RulesTable({ d, filters }: { d: CompareResponse; filters: InsightFilter
 
 export function CompareView({ filters, onFilters, a, b, onPick }: { filters: InsightFilters; onFilters: (f: InsightFilters) => void; a?: number; b?: number; onPick: (a?: number, b?: number) => void }) {
   const { ws, releases } = useWs();
+  const go = useGo();
   const res = useQuery({ ...q.insightsCompare(ws, filters, a, b), ...LIVE });
   const d = res.data;
   const scope = d ? scopeOf(d.filters) : undefined;
@@ -316,20 +319,20 @@ export function CompareView({ filters, onFilters, a, b, onPick }: { filters: Ins
               <div className="bg-card grid gap-px overflow-hidden rounded-lg border md:grid-cols-[1fr_1.4fr_1fr]">
                 <div className="p-4">
                   <div className="text-muted-foreground text-xs">Sessions checked</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums">{d.sessions_a} <span className="text-muted-foreground text-sm font-normal">on A</span> · {d.sessions_b} <span className="text-muted-foreground text-sm font-normal">on B</span></div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{d.sessions_a} <span className="text-muted-foreground text-sm font-normal">on A</span>, {d.sessions_b} <span className="text-muted-foreground text-sm font-normal">on B</span></div>
                 </div>
                 <div className="bg-muted/30 p-4">
                   <div className="text-muted-foreground text-xs">Pass rate</div>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
                     <span className="text-xl font-semibold">{fmtPct(ta.rate)}</span>
                     <span className="text-muted-foreground">to</span>
-                    <span className="text-2xl font-semibold">{fmtPct(tb.rate)}</span>
+                    <span className="text-xl font-semibold">{fmtPct(tb.rate)}</span>
                     <Change delta={overallDelta} range={overallDelta != null ? diffInterval(ta.passes, ta.n, tb.passes, tb.n) : null} flag={overallFlag} minN={minN} points={points} an={ta.n} bn={tb.n} compact />
                   </div>
                 </div>
                 <div className="p-4">
                   <div className="text-muted-foreground text-xs">Rules that changed</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums"><span style={{ color: SIDES.a.color }}>{flagged.filter((r) => r.flag === "regressed").length} worse</span><span className="text-muted-foreground"> · </span><span style={{ color: SIDES.b.color }}>{flagged.filter((r) => r.flag === "improved").length} better</span></div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums"><span className="text-err">{flagged.filter((r) => r.flag === "regressed").length} worse</span><span className="text-muted-foreground">, </span><span className="text-ok">{flagged.filter((r) => r.flag === "improved").length} better</span></div>
                   <div className="text-muted-foreground text-xs">of {d.rules.length} rules compared</div>
                 </div>
               </div>
@@ -342,8 +345,8 @@ export function CompareView({ filters, onFilters, a, b, onPick }: { filters: Ins
                 d && ready ? (
                   <Legend
                     items={[
-                      { label: `A · #${d.a}`, color: SIDES.a.color, tip: "The baseline release." },
-                      { label: `B · #${d.b}`, color: SIDES.b.color, tip: "The candidate release." },
+                      { label: `A, #${d.a}`, color: SIDES.a.color, tip: "The baseline release." },
+                      { label: `B, #${d.b}`, color: SIDES.b.color, tip: "The candidate release." },
                       { label: "Other releases", color: "var(--o-none)" },
                     ]}
                   />
@@ -356,7 +359,7 @@ export function CompareView({ filters, onFilters, a, b, onPick }: { filters: Ins
             </WidgetCard>
             <WidgetCard
               title="Procedures"
-              subtitle={d && ready ? `Pass rate per procedure on A · #${d.a} and B · #${d.b}, with how the checks came out.` : undefined}
+              subtitle={d && ready ? `Pass rate per procedure on A, #${d.a} and B, #${d.b}, with how the checks came out.` : undefined}
               help={`Pass rate is followed checks out of measurable checks. The change is B minus A in percentage points, shown with ${minN} or more checks on each release.`}
               action={<OutcomeLegend />}
               {...shared}
@@ -387,19 +390,19 @@ export function CompareView({ filters, onFilters, a, b, onPick }: { filters: Ins
                     </thead>
                     <tbody>
                       {d.procedures.map((p) => (
-                        <tr key={p.procedure_id} className="hover:bg-muted/60">
+                        <tr key={p.procedure_id} className="hover:bg-muted cursor-pointer" onClick={() => go(insightsHref(ws, ["results", "procedures", p.procedure_id], filters))}>
                           <td className={td}>
-                            <HrefLink href={insightsHref(ws, ["results", "procedures", p.procedure_id], filters)} className="font-semibold">
+                            <HrefLink href={insightsHref(ws, ["results", "procedures", p.procedure_id], filters)} className="text-foreground font-semibold" onClick={(e) => e.stopPropagation()}>
                               {p.procedure_name}
                             </HrefLink>
                             <div className="text-xs">
-                              <HrefLink href={sessionsHref(ws, { procedure: p.procedure_id, release: d.b ?? undefined }, scope)}>sessions on B · #{d.b}</HrefLink>
+                              <HrefLink onClick={(e) => e.stopPropagation()} href={sessionsHref(ws, { procedure: p.procedure_id, release: d.b ?? undefined }, scope)}>sessions on B, #{d.b}</HrefLink>
                             </div>
                           </td>
-                          <td className={cn(td, "border-l-2")} style={{ borderLeftColor: SIDES.a.color }}>
+                          <td className={td}>
                             <ProcSide r={p.a} thin={p.a.n < minN} />
                           </td>
-                          <td className={cn(td, "border-l-2")} style={{ borderLeftColor: SIDES.b.color }}>
+                          <td className={td}>
                             <ProcSide r={p.b} thin={p.b.n < minN} />
                           </td>
                           <td className={cn(td, "text-right")}>
@@ -407,7 +410,7 @@ export function CompareView({ filters, onFilters, a, b, onPick }: { filters: Ins
                               <Change compact delta={p.delta_points} range={diffInterval(p.a.passes, p.a.n, p.b.passes, p.b.n)} flag={p.flag} minN={minN} points={points} an={p.a.n} bn={p.b.n} />
                             ) : (
                               <Hint focusable={false} tip={`Too few checks to compare (needs ${minN} on each release).`}>
-                                <span className="text-muted-foreground">—</span>
+                                <span className="text-muted-foreground">-</span>
                               </Hint>
                             )}
                           </td>

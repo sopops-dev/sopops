@@ -1,5 +1,6 @@
 // Insights helpers: URL filters, number formatting (whole %, points), and links into the sessions list.
 import { defaultStringifySearch } from "@tanstack/react-router";
+import { fmtDay } from "./format";
 import { type InsightFilters, type SessionFilters, WINDOWS } from "./api";
 import { wsHref } from "./workspace";
 
@@ -30,7 +31,7 @@ export const WINDOW_SHORT: Record<(typeof WINDOWS)[number], string> = { "24h": "
 /** "the last 7 days", or "Oct 3 to Oct 9" for a custom window. */
 export function windowPhrase(f: InsightFilters): string {
   if (f.start) {
-    const fmt = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const fmt = (d: string) => fmtDay(`${d}T00:00`);
     return `${fmt(f.start)} to ${f.end ? fmt(f.end) : "now"}`;
   }
   return `the last ${WINDOW_LABEL[f.window ?? "7d"]}`;
@@ -42,19 +43,19 @@ export function priorPhrase(start: string, end: string): string {
   return hours <= 48 ? `the ${hours} hours before` : `the ${Math.round(hours / 24)} days before`;
 }
 
-/** A whole percentage, or "—" when there's no denominator. */
-export const fmtPct = (v: number | null | undefined) => (v == null ? "—" : `${v}%`);
+/** A whole percentage, or "-" when there's no denominator. */
+export const fmtPct = (v: number | null | undefined) => (v == null ? "-" : `${v}%`);
 
 /** A delta in points ("+4 pts") or % ("+12%"). */
 export function fmtDelta(v: number | null | undefined, unit: "pts" | "%"): string {
-  if (v == null) return "—";
-  const sign = v > 0 ? "+" : v < 0 ? "−" : "±";
+  if (v == null) return "-";
+  const sign = v > 0 ? "+" : v < 0 ? "-" : "";
   return unit === "pts" ? `${sign}${Math.abs(v)} pts` : `${sign}${Math.abs(v)}%`;
 }
 
 /** 83.4 → "1m 23s" */
 export function fmtDuration(seconds: number | null | undefined): string {
-  if (seconds == null) return "—";
+  if (seconds == null) return "-";
   const s = Math.round(seconds);
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
@@ -206,8 +207,8 @@ export function compareFlag(aPass: number, aN: number, bPass: number, bN: number
   return "steady";
 }
 
-/** A signed whole number of points: "+4", "−3", "0". */
-export const signed = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "0");
+/** A signed whole number of points: "+4", "-3", "0". */
+export const signed = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `-${Math.abs(v)}` : "0");
 
 /** The two sides of a release comparison: one letter, one color, one word each, everywhere on the page. */
 export const SIDES = {

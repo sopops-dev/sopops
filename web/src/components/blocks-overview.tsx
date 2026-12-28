@@ -3,7 +3,7 @@
 // into one row, so with 50 stores on a handful of setups the differences stand out. Clicking a cell on an agent's row
 // adds the block at the end of its list or takes it out, as a draft.
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search, Check } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { call, issuesOf, refresh, sdk } from "@/lib/api";
@@ -23,7 +23,6 @@ type BlockKind = Exclude<ListKind, "agent">;
 type Use = "direct" | { via: string } | null;
 /** Past this many agents, agents with the same blocks start folded together. */
 const FOLD_FROM = 12;
-const KIND_TEXT: Record<BlockKind, string> = { group: "text-k-group", instruction: "text-k-instruction", procedure: "text-k-procedure" };
 
 export function OverviewView() {
   const { ws, cfg, model, href } = useWs();
@@ -111,7 +110,7 @@ export function OverviewView() {
         onClick={() => void toggle(agent, block, use)}
         className={cn("group text-primary hover:bg-muted flex size-full min-h-9 cursor-pointer items-center justify-center font-bold disabled:opacity-50", use === "direct" && "bg-brand-soft", use && use !== "direct" && "text-muted-foreground font-medium")}
       >
-        {use ? "✓" : <span className="text-muted-foreground invisible group-hover:visible">+</span>}
+        {use ? <Check className="size-4" aria-hidden /> : <span className="text-muted-foreground invisible group-hover:visible">+</span>}
       </button>
     );
   };
@@ -123,7 +122,7 @@ export function OverviewView() {
     const nm = model.blockName(block);
     return (
       <span title={direct ? `All ${ids.length} list ${nm}. Expand the row to edit one agent.` : `All ${ids.length} get ${nm}, some through a group.`} className={cn("flex min-h-9 items-center justify-center font-bold", direct ? "bg-brand-soft text-primary" : "text-muted-foreground font-medium")}>
-        ✓
+        <Check className="size-4" aria-hidden />
       </span>
     );
   };
@@ -137,8 +136,7 @@ export function OverviewView() {
     <Page wide>
       <PageTitle>Overview</PageTitle>
       <Sub>
-        Which agents use which blocks. Click a cell to add a block to an agent (it goes at the end of the agent's list) or take it out; each click saves a draft. How agents, blocks and
-        groups fit together is in the <a href="https://sopops.dev/docs/instructions-model" target="_blank" rel="noreferrer" className="text-primary underline-offset-2 hover:underline">docs</a>.
+        Click a cell to add a block to an agent or take it out. Each click saves a draft. See the <a href="https://sopops.dev/docs/instructions-model" target="_blank" rel="noreferrer" className="text-primary underline-offset-2 hover:underline">docs</a>.
       </Sub>
       {cfg.agents.length ? (
         <>
@@ -150,12 +148,12 @@ export function OverviewView() {
             <FilterSelect<BlockKind> label="Block" value={kind} options={(["group", "instruction", "procedure"] as BlockKind[]).map((k) => [k, KIND[k].many])} onChange={setKind} />
             <span className="text-muted-foreground ml-auto text-sm tabular-nums">
               {shownAgents === cfg.agents.length ? plural(cfg.agents.length, "agent", "agents") : `${shownAgents} of ${cfg.agents.length} agents`}
-              {fold === "same" && ` · ${plural(rows.length, "setup", "setups")}`}
+              {fold === "same" && `, ${plural(rows.length, "setup", "setups")}`}
             </span>
             <Segmented small label="Rows" value={fold} options={[["same", "Same blocks together"], ["each", "Every agent"]]} onChange={setFoldPref} />
           </div>
           <p className="text-muted-foreground mb-2 text-xs">
-            <span className="bg-brand-soft text-primary rounded px-1 font-bold">✓</span> listed by the agent · <span className="font-medium">✓</span> through a group · the number under a block is how many agents get it
+            <Check className="text-primary bg-brand-soft inline size-4" aria-hidden /> listed by the agent, <Check className="inline size-4" aria-hidden /> through a group. The number under a block is how many agents get it.
           </p>
           <div className="bg-card max-h-[75vh] overflow-auto rounded-lg border">
             <table className="w-full border-separate border-spacing-0">
@@ -165,7 +163,7 @@ export function OverviewView() {
                     Agent
                   </th>
                   {columns.map(([k, items]) => (
-                    <th key={k} colSpan={items.length} scope="colgroup" className={cn("bg-card sticky top-0 z-20 h-8 border-b border-l px-2 text-left text-xs font-semibold whitespace-nowrap", KIND_TEXT[k])}>
+                    <th key={k} colSpan={items.length} scope="colgroup" className={cn("bg-card sticky top-0 z-20 h-8 border-b border-l px-2 text-left text-xs font-semibold whitespace-nowrap")}>
                       {KIND[k].many}
                     </th>
                   ))}
@@ -202,7 +200,7 @@ export function OverviewView() {
                             >
                               <ChevronRight className={cn("text-muted-foreground size-4 shrink-0 transition-transform", expanded && "rotate-90")} />
                               <span className="font-semibold tabular-nums">{r.agents.length} agents</span>
-                              <span className="text-muted-foreground max-w-48 truncate">{r.agents.slice(0, 3).join(", ")}{r.agents.length > 3 ? ", …" : ""}</span>
+                              <span className="text-muted-foreground max-w-48 truncate">{r.agents.slice(0, 3).join(", ")}{r.agents.length > 3 ? ", ..." : ""}</span>
                             </button>
                           </th>
                           {blocks.map((b, i) => (
@@ -233,7 +231,7 @@ export function OverviewView() {
                 {!rows.length && (
                   <tr>
                     <td colSpan={blocks.length + 1} className="text-muted-foreground px-3 py-6 text-sm">
-                      No agent matches “{query}”.
+                      No agent matches "{query}".
                     </td>
                   </tr>
                 )}

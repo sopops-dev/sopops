@@ -31,7 +31,7 @@ function Examples({ p }: { p: PatternOut }) {
       {p.examples.slice(0, 3).map((e, i) => (
         <li key={i} className="text-sm">
           <HrefLink href={wsHref(ws, "sessions", e.session_id)} className="text-foreground">
-            “{e.quote}”
+            "{e.quote}"
           </HrefLink>
         </li>
       ))}
@@ -64,10 +64,10 @@ function PatternCard({ p, scope }: { p: RulePatternOut; scope: Scope }) {
         <h4 className="text-lg font-semibold">{subs.length === 1 && subs[0].kind === "sub" ? subs[0].name : p.name}</h4>
         <span className="text-muted-foreground text-sm tabular-nums">
           {plural(p.sessions, "session", "sessions")}
-          {p.need_attention_pct != null && ` · ${p.need_attention_pct}% of all deviated sessions`}
+          {p.need_attention_pct != null && `, ${p.need_attention_pct}% of all deviated sessions`}
         </span>
       </div>
-      {quote && <blockquote className="border-k-procedure/50 text-muted-foreground mt-2 border-l-2 pl-2 text-sm">{quote}</blockquote>}
+      {quote && <blockquote className="text-muted-foreground mt-2 text-sm">{quote}</blockquote>}
       {subs.length > 1 || (subs.length === 1 && subs[0].kind === "other") ? (
         <div className="mt-2 grid gap-3 pl-3">
           {subs.map((s) => (
@@ -76,7 +76,7 @@ function PatternCard({ p, scope }: { p: RulePatternOut; scope: Scope }) {
                 <span className={cn("font-semibold", s.kind === "other" && "text-muted-foreground")}>{s.name}</span>
                 <span className="text-muted-foreground text-sm tabular-nums">
                   {plural(s.sessions, "session", "sessions")}
-                  {s.need_attention_pct != null && ` · ${s.need_attention_pct}% of deviated`}
+                  {s.need_attention_pct != null && `, ${s.need_attention_pct}% of deviated`}
                 </span>
               </div>
               {s.description && <p className="text-muted-foreground text-sm">{s.description}</p>}
@@ -127,10 +127,10 @@ export function ReportView({ filters, onFilters }: { filters: InsightFilters; on
         {h && scope ? (
           <KpiGrid narrow>
             <Kpi label="Sessions checked" icon={ListChecks} value={h.sessions_checked} sub={`${h.not_measurable} not measurable`} href={link({ eligible: true })} help="Sessions judged against at least one procedure in this time range." />
-            <Kpi label="Followed end to end" icon={CheckCircle2} accent="ok" value={fmtPct(h.followed_pct)} sub={`${h.followed} of ${h.sessions_checked}`} href={link({ result: "followed" })} help="Sessions where every procedure check came out followed: every applicable step completed, any required sequence respected, and no never rule broken." />
-            <Kpi label="Deviated" icon={TriangleAlert} accent="err" value={fmtPct(h.need_attention_pct)} sub={`${h.need_attention} of ${h.sessions_checked}`} href={link({ result: "deviated" })} help="Sessions where at least one procedure check deviated: a step skipped or a never rule broken." />
-            <Kpi label="Partial" icon={ListChecks} accent="warn" value={h.partial} sub="out of order or not reached" href={link({ result: "partial" })} help="Sessions whose worst result was partial: a step out of order or not reached, and nothing worse." />
-            <Kpi label="More than one problem" icon={Layers} accent="procedure" value={h.multi_problem_sessions} sub="so some patterns below share sessions" help="Sessions with findings on more than one rule." />
+            <Kpi label="Followed end to end" icon={CheckCircle2} value={fmtPct(h.followed_pct)} sub={`${h.followed} of ${h.sessions_checked}`} href={link({ result: "followed" })} help="Sessions where every procedure check came out followed: every applicable step completed, any required sequence respected, and no never rule broken." />
+            <Kpi label="Deviated" icon={TriangleAlert} value={fmtPct(h.need_attention_pct)} sub={`${h.need_attention} of ${h.sessions_checked}`} href={link({ result: "deviated" })} help="Sessions where at least one procedure check deviated: a step skipped or a never rule broken." />
+            <Kpi label="Partial" icon={ListChecks} value={h.partial} sub="out of order or not reached" href={link({ result: "partial" })} help="Sessions whose worst result was partial: a step out of order or not reached, and nothing worse." />
+            <Kpi label="More than one problem" icon={Layers} value={h.multi_problem_sessions} sub="so some patterns below share sessions" help="Sessions with findings on more than one rule." />
             <Kpi label="Excluded" icon={LogOut} value={h.excluded} sub="ended before a procedure started or finished" href={link({ status: "excluded" })} help="Sessions that ended too early to judge. They're counted here and never rated." />
           </KpiGrid>
         ) : (
@@ -154,7 +154,7 @@ export function ReportView({ filters, onFilters }: { filters: InsightFilters; on
                       <h3 className="text-lg font-semibold">{t.name}</h3>
                       <span className="text-muted-foreground text-sm tabular-nums">
                         {plural(t.sessions, "session", "sessions")}
-                        {t.need_attention_pct != null ? ` · ${fmtPct(t.need_attention_pct)} of all deviated sessions` : ""}
+                        {t.need_attention_pct != null ? `, ${fmtPct(t.need_attention_pct)} of all deviated sessions` : ""}
                       </span>
                       {t.description && <p className="text-muted-foreground basis-full pl-7 text-sm">{t.description}</p>}
                     </summary>

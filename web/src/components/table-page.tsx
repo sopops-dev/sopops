@@ -33,7 +33,7 @@ export function useTablePage<T>(key: readonly unknown[], fetchPage: (params: Pag
     <Pagination aria-label="Table pages" className="my-3 flex-wrap items-center justify-end gap-1">
       {total != null && total > 0 && (
         <span className="text-muted-foreground mr-auto text-sm tabular-nums" aria-live="polite">
-          {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
+          {offset + 1} to {Math.min(offset + PAGE_SIZE, total)} of {total}
         </span>
       )}
       <PaginationContent className="max-w-full flex-wrap justify-end">
@@ -44,7 +44,7 @@ export function useTablePage<T>(key: readonly unknown[], fetchPage: (params: Pag
           <Fragment key={page}>
             {index > 0 && page > pages[index - 1] + 1 && <PaginationItem><PaginationEllipsis /></PaginationItem>}
             <PaginationItem>
-              <Button type="button" variant={page === current ? "default" : "outline"} size="sm" className="min-w-8 px-2 tabular-nums"
+              <Button type="button" variant={page === current ? "secondary" : "outline"} size="sm" className="min-w-8 px-2 tabular-nums"
                 aria-label={`Page ${page}`} aria-current={page === current ? "page" : undefined} onClick={() => move(page)}>
                 {page}
               </Button>

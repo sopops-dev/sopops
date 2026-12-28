@@ -56,7 +56,7 @@ function Invite() {
         </p>
       </Card>
     );
-  if (!info.data) return <Card title="Opening your invite…">{null}</Card>;
+  if (!info.data) return <Card title="Opening your invite">{null}</Card>;
   const inv = info.data;
 
   if (joined)
