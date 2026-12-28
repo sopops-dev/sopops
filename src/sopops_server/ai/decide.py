@@ -53,7 +53,7 @@ from ..pipeline.transcript import (
     verify_evidence,
 )
 from ..pipeline.types import Checked, Routed
-from . import calibration, spend, tracing
+from . import calibration, spend, system1, tracing
 from .lm import AI, DECIDE
 from .signatures import (
     VERSIONS,
@@ -519,10 +519,48 @@ def run_decisions(ai: AI, predictor: Any, brief: ProcedureBrief, lines: list[Lin
     return segs, combine(preds, predictor)
 
 
+def _pick_evidence(ai: AI, texts: dict[str, tuple[str, bool]], got: dict[str, Answer], segs: list[list[Line]], brief: ProcedureBrief,
+                   found: dict[str, Line]) -> None:
+    """Fill `found` with a Choice over utterance ids per question, in batches per segment and speaker."""
+    by_segment: dict[tuple[int, bool], list[str]] = {}
+    for n, (_, user) in texts.items():
+        by_segment.setdefault((got[n].segment, user), []).append(n)
+    for (si, user), names in by_segment.items():
+        ids = [x.id for x in segs[si] if x.speaker == ("user" if user else "agent")]
+        if not ids:
+            continue
+        by_id = {x.id: x for x in segs[si]}
+        for start in range(0, len(names), EVIDENCE_BATCH):
+            batch = names[start : start + EVIDENCE_BATCH]
+            qs = {f"{n}_ev": evidence_question(texts[n][0], "the user" if user else "the agent") for n in batch}
+            pred = ai.predict(DECIDE, decision_predict(evidence_signature(list(qs), ids), qs), procedure=brief, transcript=utterances(segs[si]))
+            for n in batch:
+                line = by_id.get(str(pred[f"{n}_ev"].value))
+                if line is not None:
+                    found[n] = line
+
+
+def _locate_evidence(ai: AI, items: list[Item], decisions: dict[str, Decision], texts: dict[str, str], segs: list[list[Line]],
+                     turns: list[dict], found: dict[str, Line]) -> None:
+    """Fill `found` for `texts` (question name -> what to find) with one `LocateEvidence` call."""
+    if not texts:
+        return
+    keys = {f"e{i}": n for i, n in enumerate(texts)}
+    rule_of = {n: it.rule.id for it in items for n in decisions[it.rule.id].find}
+    with tracing.context(rules={k: rule_of.get(n) for k, n in keys.items()}):
+        located = ai.predict("fast", LocateEvidence, transcript=render_transcript(turns, []), actions={k: texts[n] for k, n in keys.items()}).located
+    lines = {x.turn: x for s in segs for x in s}
+    for loc in located:
+        n = keys.get(loc.key)
+        if n is not None and isinstance(loc.turn, int) and loc.turn in lines:
+            found[n] = lines[loc.turn]
+
+
 def find_evidence(ai: AI, items: list[Item], decisions: dict[str, Decision], got: dict[str, Answer], segs: list[list[Line]],
                   brief: ProcedureBrief, variables: dict[str, str], turns: list[dict]) -> None:
     """Where each decided action (or warning-sign situation) happened: a Choice over utterance ids per segment on a
-    System One backend, else one `LocateEvidence` call on the fast model."""
+    System One backend, else (or when the gateway's classifier is unavailable) one `LocateEvidence` call on the fast model:
+    a chat model garbles a Choice over a long list of ids."""
     texts: dict[str, tuple[str, bool]] = {}  # question name -> (what to find, said by the user)
     for it in items:
         d = decisions[it.rule.id]
@@ -536,33 +574,16 @@ def find_evidence(ai: AI, items: list[Item], decisions: dict[str, Decision], got
     if not texts:
         return
     found: dict[str, Line] = {}
-    if ai.decision_native():
-        by_segment: dict[tuple[int, bool], list[str]] = {}
-        for n, (_, user) in texts.items():
-            by_segment.setdefault((got[n].segment, user), []).append(n)
-        for (si, user), names in by_segment.items():
-            ids = [x.id for x in segs[si] if x.speaker == ("user" if user else "agent")]
-            if not ids:
-                continue
-            by_id = {x.id: x for x in segs[si]}
-            for start in range(0, len(names), EVIDENCE_BATCH):
-                batch = names[start : start + EVIDENCE_BATCH]
-                qs = {f"{n}_ev": evidence_question(texts[n][0], "the user" if user else "the agent") for n in batch}
-                pred = ai.predict(DECIDE, decision_predict(evidence_signature(list(qs), ids), qs), procedure=brief, transcript=utterances(segs[si]))
-                for n in batch:
-                    line = by_id.get(str(pred[f"{n}_ev"].value))
-                    if line is not None:
-                        found[n] = line
-    else:
-        keys = {f"e{i}": n for i, n in enumerate(texts)}
-        rule_of = {n: it.rule.id for it in items for n in decisions[it.rule.id].find}
-        with tracing.context(rules={k: rule_of.get(n) for k, n in keys.items()}):
-            located = ai.predict("fast", LocateEvidence, transcript=render_transcript(turns, []), actions={k: texts[n][0] for k, n in keys.items()}).located
-        lines = {x.turn: x for s in segs for x in s}
-        for loc in located:
-            n = keys.get(loc.key)
-            if n is not None and isinstance(loc.turn, int) and loc.turn in lines:
-                found[n] = lines[loc.turn]
+    located_by_classifier = ai.decision_native()
+    if located_by_classifier:
+        try:
+            with system1.classifier_only():
+                _pick_evidence(ai, texts, got, segs, brief, found)
+        except system1.Unavailable as e:
+            log.warning("system-1 classifier unavailable, the fast model finds the evidence instead: %s", str(e)[:300])
+            located_by_classifier = False
+    if not located_by_classifier:
+        _locate_evidence(ai, items, decisions, {n: t for n, (t, _) in texts.items() if n not in found}, segs, turns, found)
     for it in items:
         d = decisions[it.rule.id]
         picked = sorted({found[n].turn: found[n] for n in d.find if n in found}.values(), key=lambda x: x.turn)

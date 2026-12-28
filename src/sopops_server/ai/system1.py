@@ -27,7 +27,9 @@ it as it priced Jev called directly.
 
 **Unavailable.** A gateway that can't be reached, times out or answers 5xx / 429 / 401 / 403 / 404 raises
 `Unavailable`; `lm.Models` then answers that decision with the decision model, as a deployment without a classifier
-would. A 400 or 422 is a bad request, raised as is.
+would. Questions only a classifier answers well (evidence: a Choice over every utterance) are asked inside
+`classifier_only()`, where `lm.Models` raises `Unavailable` instead, and the caller asks a chat model its own way. A 400 or
+422 is a bad request, raised as is.
 """
 
 from __future__ import annotations
@@ -36,7 +38,9 @@ import copy
 import json
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -55,6 +59,23 @@ UNAVAILABLE_STATUS = {401, 403, 404, 408, 409, 429}
 
 class Unavailable(RuntimeError):
     """The gateway's classifier gave no answer: the decision model should answer instead."""
+
+
+_classifier_only: ContextVar[bool] = ContextVar("sopops_classifier_only", default=False)
+
+
+@contextmanager
+def classifier_only() -> Iterator[None]:
+    """Decisions asked here go to the classifier or raise `Unavailable`; the decision model doesn't stand in."""
+    token = _classifier_only.set(True)
+    try:
+        yield
+    finally:
+        _classifier_only.reset(token)
+
+
+def may_fall_back() -> bool:
+    return not _classifier_only.get()
 
 
 @dataclass(frozen=True)

@@ -244,6 +244,19 @@ def test_a_check_through_the_gateway_matches_one_on_jev_directly(tmp_path, files
     assert via["model"].startswith("sopops-system1") and fake.requests
 
 
+def test_when_the_classifier_is_down_the_fast_model_finds_the_evidence(tmp_path, files, monkeypatch):
+    """The decision model answers the yes or no questions, but is never asked for a Choice over the utterances."""
+    gateway_env(monkeypatch)
+    ai = gateway_models()
+    engine = FakeEngine(lambda outputs, text: {n: {"noul": 0.02 if n.startswith(("never", "warning")) else 0.95} for n in outputs})
+    ai._clients["fake/fast"] = dspy.LM("fake/fast", engine=engine, cache=False)
+    with respx.mock:
+        respx.post(ENDPOINT).mock(return_value=httpx.Response(502, json={"error": "no credits"}))
+        got = rules_by_key(run_check(tmp_path, files, ai))
+    assert got["step_1"]["status"] == "done" and got["step_1"]["evidence"][0]["turn"] == 2  # LocateEvidence's turn
+    assert engine.requests and not any("_ev" in str(r) for r in engine.requests)
+
+
 # --- settings -----------------------------------------------------------------------------------------------------------
 
 

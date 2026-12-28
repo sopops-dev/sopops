@@ -248,6 +248,8 @@ class Models:
             try:
                 out = self._run(role, self._with_headers(self.client(role).copy(), model, trace), predictor, inputs)
             except system1.Unavailable as e:
+                if not system1.may_fall_back():
+                    raise
                 fallback = self.decision_fallback() if role == DECIDE else None
                 if not fallback:
                     raise AIError(f"{self.model(role)}: Unavailable: {str(e)[:500]}") from e
