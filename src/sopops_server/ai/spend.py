@@ -42,9 +42,11 @@ log = logging.getLogger("sopops_server.ai.spend")
 
 PURPOSES = ("route", "check", "review", "cluster", "theme", "suggestion", "calibrate", "onboarding")
 PRICES_ENV = "SOPOPS_MODEL_PRICES"
-# USD per million tokens (input, output). Jev: docs.typesafe.ai/models, output free.
+# USD per million tokens (input, output). Jev: docs.typesafe.ai/models; Clef: developers.cloudflare.com/workers-ai/platform/pricing. Output free.
 PRICES: dict[str, tuple[float, float]] = {
     "jev": (0.042, 0.0),
+    "clef": (0.24, 0.0),
+    "clef-flash": (0.038, 0.0),
     "claude-haiku-4-5": (1.0, 5.0),
     "claude-sonnet-4-6": (3.0, 15.0),
     "claude-sonnet-5": (2.0, 10.0),
