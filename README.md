@@ -2,7 +2,9 @@
 
 # 📋🗄️ sopops
 
-**Manage your agents' instructions, serve them when a call starts, and check every call against them.**
+**Open-source QA for voice agents. Manage your agents' instructions, serve them when a call starts, and check every call against them.**
+
+Works with LiveKit, ElevenLabs and Vapi. [Self-host it](#quickstart) under Apache-2.0, or use the [hosted version](https://sopops.dev).
 
 Instructions are what your platform may call the prompt or system prompt.
 

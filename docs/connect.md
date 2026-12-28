@@ -160,9 +160,46 @@ s = await elevenlabs_session(sopops, "agent_123", stream=True)                  
 
 ## Connect Vapi
 
-**Instructions:** push to the system message in `model.messages`. Or set the phone number's Server URL to `/v1/workspaces/{ws}/runtime/vapi/assistant-request?agent={id}`, with the secret as a Bearer Token credential.
+Connecting Vapi takes no code. One Server URL serves instructions to your agent and brings its calls back.
 
-**Sessions with no code:** on the assistant, under Server Messages, turn on `end-of-call-report` (with tool calls), `conversation-update` and `transcript` (live) beside `assistant-request`. Auth is the same.
+**1. Make a webhook secret.** In sopops, open Settings → Agents and platforms and find the Vapi card. It shows once an agent in the workspace is on Vapi.
+
+1. Click **Make a webhook secret** and copy it. It's shown only once.
+2. Copy the **Call-start webhook** address. It ends in `/v1/workspaces/{ws}/runtime/vapi/assistant-request`.
+
+**2. Point Vapi at sopops.** In Vapi:
+
+1. Set the phone number's **Server URL** to that address. With more than one Vapi agent, add `?agent={id}` to say which one the number runs.
+2. Add a **Bearer Token** credential with the webhook secret, and select it for that Server URL. The `X-Vapi-Secret` header or an HMAC credential also work.
+3. Check that the assistant has no Server URL of its own. Vapi sends each event to one URL, and the assistant's comes before the phone number's ([Vapi's docs](https://docs.vapi.ai/server-url/setting-server-urls)).
+
+**3. Turn on the messages that bring calls back.** In Vapi, under **Server Messages**, turn on:
+
+| Message | What it does |
+|---|---|
+| `end-of-call-report` | Sends each finished call, with its tool calls. |
+| `conversation-update` | Optional. Sends each turn while the call runs. |
+| `transcript` | Optional. Sends what's said while the call runs. |
+| `assistant-request` | Fetches the instructions when a call starts. Needed only for pull. |
+
+**4. Choose how the agent gets its instructions.** On the Vapi card, set **Delivery**:
+
+- **Pull at call start:** Vapi asks for the live release through `assistant-request`. Leave the phone number without an assistant, so that Vapi asks for one. Save a Vapi API key too, so sopops can read the assistant's model settings and replace only its system message.
+- **Push on publish:** publishing writes the instructions to the system message in `model.messages`. This needs a Vapi API key on the same card.
+- **Push and pull:** both.
+
+**5. Check the first call.**
+
+1. Call the number, say a few words, and hang up.
+2. Open **Sessions** in sopops. The call appears with its transcript and tool calls after Vapi sends the end-of-call report.
+3. If you use pull, check that the session shows the release it ran on.
+
+If the call doesn't appear:
+
+- Check that `end-of-call-report` is on.
+- Check that the Server URL has the right workspace id.
+- Check that the assistant doesn't have a different Server URL.
+- Check that the credential matches the webhook secret. A wrong one gets a `401`.
 
 ## Bring in calls from before you connected
 
