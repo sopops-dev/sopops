@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy.orm import aliased
 from sqlmodel import Session, delete, func, or_, select
 
 from . import merge
@@ -237,17 +238,25 @@ class Wording:
         return {"rule_id": self.rule_id, "text": self.text, "from_release": self.from_release}
 
 
+def with_text(grouped):
+    """`grouped` (a query over rule results, grouped by `rule_text_hash`, with `func.min(RuleResult.id).label("sample")`)
+    with each group's rule text in place of its sample. Grouping by the text itself makes the database read and sort every
+    copy of it. One statement, so a result replaced meanwhile can't go missing; a subquery, so it is one lookup per group."""
+    g, R = grouped.subquery(), aliased(RuleResult)
+    return select(*(select(R.rule_text).where(R.id == c).scalar_subquery().label("text") if c.name == "sample" else c for c in g.c))
+
+
 def wordings(db: Session, ws: str, procedure_id: str | None = None) -> dict[tuple[str, str], list[Wording]]:
     """{(procedure id, lineage id): its wordings seen in sessions, oldest first}. One per rule id: its text (sop's id
     follows it), its kind and index (and an option's place and step) at the last session that ran it, and `from_release`: the release that published
     it (its lineage row's), else the first release a session ran it on."""
     R, S, L = RuleResult, SessionRecord, RuleLineage
-    q = (select(R.procedure_id, R.rule_id, R.kind, R.index, R.rule_text, R.rule_text_hash, R.option, R.option_of, func.min(S.started_at), func.max(S.started_at), func.count(R.id),
+    q = (select(R.procedure_id, R.rule_id, R.kind, R.index, func.min(R.id).label("sample"), R.rule_text_hash, R.option, R.option_of, func.min(S.started_at), func.max(S.started_at), func.count(R.id),
                 func.min(S.release_id))
          .join(S, S.id == R.session_id).where(R.workspace_id == ws))
     if procedure_id:
         q = q.where(R.procedure_id == procedure_id)
-    rows = db.exec(q.group_by(R.procedure_id, R.rule_id, R.kind, R.index, R.rule_text, R.rule_text_hash, R.option, R.option_of)).all()
+    rows = db.exec(with_text(q.group_by(R.procedure_id, R.rule_id, R.kind, R.index, R.rule_text_hash, R.option, R.option_of))).all()
     lq = select(L.procedure_id, L.rule_id, L.lineage_id, L.release_id).where(L.workspace_id == ws)
     links = {(p, r): (lin, rel) for p, r, lin, rel in db.exec(lq.where(L.procedure_id == procedure_id) if procedure_id else lq).all()}
     by_rule: dict[tuple[str, str], Wording] = {}

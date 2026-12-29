@@ -322,13 +322,13 @@ class Insights:
         counts = Counter()
         labels = {}
         if capped:
-            q = f.sessions(select(R.procedure_id, R.rule_id, R.rule_text, R.kind, func.count(R.id)).join(S, S.id == R.session_id))
+            q = f.sessions(select(R.procedure_id, R.rule_id, func.min(R.id).label("sample"), R.kind, func.count(R.id)).join(S, S.id == R.session_id))
             q = q.where(R.grade_breach.is_(True), S.grade["capped"].as_boolean().is_(True))
             if f.procedure:
                 q = q.where(R.procedure_id == f.procedure)
             lineage_ids = _lineages(db, f.workspace, f.procedure)
             current = self._rule_texts(db, f, f.procedure)
-            for pid, rid, text, kind, count in db.exec(q.group_by(R.procedure_id, R.rule_id, R.rule_text, R.kind)):
+            for pid, rid, text, kind, count in db.exec(lineage.with_text(q.group_by(R.procedure_id, R.rule_id, R.rule_text_hash, R.kind))):
                 key = (pid, lineage_ids.get((pid, rid), rid))
                 counts[key] += count
                 labels[key] = (current.get(key, {}).get("text") or text, "Forbidden rule broken" if kind == "never" else "Required step skipped")
