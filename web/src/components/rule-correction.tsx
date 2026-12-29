@@ -111,6 +111,7 @@ export function RuleCallForm({
       void qc.invalidateQueries({ queryKey: ["ws", ws, "session"] });
       void qc.invalidateQueries({ queryKey: ["ws", ws, "sessions"] });
       void qc.invalidateQueries({ queryKey: ["ws", ws, "insights"] });
+      void qc.invalidateQueries({ queryKey: ["ws", ws, "nudges"] });
       void qc.invalidateQueries({ queryKey: ["ws", ws, "spot-checks"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));

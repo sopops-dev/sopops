@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import httpx
+import pytest
 import respx
 
 from sopops import SessionStream, SopOps
@@ -240,7 +242,7 @@ def test_stream_sends_turns_and_tool_calls_in_batches_then_the_full_session(tmp_
 
     full = json.loads(post.calls.last.request.content)  # the full history, as without streaming
     assert full["external_id"] == "AJ_1" and len(full["turns"]) == 4 and full["metadata"]["shutdown_reason"] == "user_left"
-    assert guidance == []  # reserved: never called yet
+    assert guidance == []  # legacy servers omit guidance
 
 
 @respx.mock
@@ -317,3 +319,344 @@ def test_record_session_takes_a_release_and_a_zero_pin_counts(tmp_path):
     asyncio.run(call())
     assert json.loads(post.calls.last.request.content)["release"] == 5
     assert pinned_release(ctx(job_metadata='{"sopops_release": 0}', room_metadata='{"sopops_release": 4}')) == 0
+
+
+NUDGE = {
+    "id": "n1", "session_id": "s1", "control_id": "control", "source_seq": 0,
+    "text": "Offer pickup.", "expires_at": "2099-01-01T00:00:00Z",
+}
+
+
+class Chat:
+    """Like LiveKit's ChatContext: copies share their items."""
+
+    def __init__(self, items=()):
+        self.items = list(items)
+
+    def copy(self):
+        return Chat(self.items)
+
+    def add_message(self, **kwargs):
+        self.items.append(kwargs)
+
+
+def nudged(request):
+    return any(isinstance(i, dict) and i["role"] == "system" and NUDGE["text"] in i["content"] for i in request.items)
+
+
+def speak(session, chat, text, interrupted=False):
+    """LiveKit adds a spoken reply to the context its LLM request was given, then emits it."""
+    event = said("assistant", text, 102.0, interrupted)
+    chat.items.append(event.item)
+    session.emit("conversation_item_added", event)
+
+
+def applied(events, stamp="applied_at"):
+    sent = [r for call in events.calls for r in json.loads(call.request.content).get("receipts", [])]
+    return [r["id"] for r in sent if stamp in r]
+
+
+async def with_nudge(tmp_path, events, scenario):
+    c, session = ctx(), StreamingSession()
+    agent = session.current_agent = SimpleNamespace(llm_node=lambda chat_ctx, tools, model_settings: chat_ctx)
+    await attach(c, session, client=SopOps(URL, "tok", cache_dir=tmp_path), nudges=True)
+    session.emit("conversation_item_added", said("user", "Delivery please.", 100.0))
+    await wait_for_call(events, 2)  # event batch and receipt
+    await scenario(session, lambda chat: agent.llm_node(chat, [], None))
+    await c.callbacks[0]("done")
+
+
+async def wait_for_call(route, count=1):
+    async def wait():
+        while route.call_count < count:
+            await asyncio.sleep(0.001)
+    await asyncio.wait_for(wait(), timeout=2)
+    await asyncio.sleep(0)
+
+
+@respx.mock
+def test_nudges_inject_once_into_next_inference_without_changing_history(tmp_path):
+    _, _, events, post = routes()
+    events.mock(return_value=httpx.Response(200, json={"guidance": [NUDGE]}))
+    c, session = ctx(), StreamingSession()
+    session.current_agent = SimpleNamespace(llm_node=lambda chat_ctx, tools, model_settings: chat_ctx)
+    chat = Chat()
+
+    async def call():
+        await attach(c, session, client=SopOps(URL, "tok", cache_dir=tmp_path), nudges=True)
+        session.emit("conversation_item_added", said("user", "Delivery please.", 100.0))
+        await wait_for_call(events, 2)  # event batch and receipt
+        agent = session.current_agent
+        result = agent.llm_node(chat, [], None)
+        assert result.items[-1]["role"] == "system"
+        assert result.items[-1]["content"].endswith(NUDGE["text"])
+        assert not chat.items
+        speak(session, chat, "Would pickup work?")
+        await wait_for_call(events, 4)  # applied receipt and second batch
+        assert agent.llm_node(chat, [], None) is chat
+        await c.callbacks[0]("done")
+
+    asyncio.run(call())
+    receipts = []
+    for call in events.calls:
+        assert call.request.headers["X-Sopops-Guidance"] == "1"
+        payload = json.loads(call.request.content)
+        if "receipts" in payload:
+            assert payload["events"] == []
+            receipts.extend(payload["receipts"])
+    received, applied = receipts
+    assert set(received) == {"id", "received_at"} and received["id"] == "n1"
+    assert applied == {**received, "applied_at": applied["applied_at"]}
+    assert datetime.fromisoformat(received["received_at"]) <= datetime.fromisoformat(applied["applied_at"])
+    assert NUDGE["text"] not in post.calls[0].request.content.decode()
+
+
+@respx.mock
+def test_a_discarded_draft_reply_does_not_use_up_the_nudge(tmp_path):
+    _, _, events, _ = routes()
+    events.mock(return_value=httpx.Response(200, json={"guidance": [NUDGE]}))
+
+    async def scenario(session, llm):
+        assert nudged(llm(Chat()))  # drafted before the caller finished, then discarded
+        await asyncio.sleep(0.02)
+        assert applied(events) == []
+        real = Chat()
+        assert nudged(llm(real))
+        speak(session, real, "Would pickup", interrupted=True)
+        await wait_for_call(events, 4)
+        assert not nudged(llm(Chat()))
+
+    asyncio.run(with_nudge(tmp_path, events, scenario))
+    assert applied(events) == ["n1"]
+
+
+@respx.mock
+def test_a_reply_generated_before_the_nudge_does_not_count_as_applied(tmp_path):
+    _, _, events, _ = routes()
+    events.mock(return_value=httpx.Response(200, json={"guidance": [NUDGE]}))
+
+    async def scenario(session, llm):
+        speak(session, Chat(), "One moment.")
+        await wait_for_call(events, 3)
+        assert nudged(llm(Chat()))  # drafted, never spoken
+
+    asyncio.run(with_nudge(tmp_path, events, scenario))
+    assert applied(events) == []
+
+
+@respx.mock
+@pytest.mark.parametrize("preamble", [True, False])
+def test_a_reply_that_calls_a_tool_keeps_the_nudge_until_it_answers(tmp_path, preamble):
+    _, _, events, _ = routes()
+    events.mock(return_value=httpx.Response(200, json={"guidance": [NUDGE]}))
+
+    async def scenario(session, llm):
+        first = Chat()
+        assert nudged(llm(first))
+        if preamble:
+            speak(session, first, "Let me check.")
+        session.emit("function_tools_executed", tools_ran("c1", "find_stores", "{}", "[]", 101.0))
+        first.items.append(SimpleNamespace(type="function_call_output", call_id="c1"))
+        second = first.copy()
+        assert nudged(llm(second))  # though the tool result is newer than the nudge
+        speak(session, second, "Would pickup work?")
+        assert not nudged(llm(second.copy()))
+
+    asyncio.run(with_nudge(tmp_path, events, scenario))
+    assert set(applied(events)) == {"n1"}
+
+
+@respx.mock
+def test_waiting_nudges_share_the_next_reply(tmp_path):
+    _, _, events, _ = routes()
+    both = [NUDGE, {**NUDGE, "id": "n2", "control_id": "other", "text": "Repeat the total."}]
+    events.mock(return_value=httpx.Response(200, json={"guidance": both}))
+
+    async def scenario(session, llm):
+        chat = Chat()
+        result = llm(chat)
+        note = result.items[-1]["content"]
+        assert len(result.items) == 1 and note.endswith("Offer pickup.\nRepeat the total.")
+        assert "already settles" in note
+        speak(session, chat, "Would pickup work? It's $20.")
+        assert not nudged(llm(Chat()))
+
+    asyncio.run(with_nudge(tmp_path, events, scenario))
+    assert sorted(set(applied(events))) == ["n1", "n2"]
+    assert applied(events, "dropped_at") == []
+
+
+@respx.mock
+@pytest.mark.parametrize("drafted", [False, True])
+def test_an_expired_nudge_is_reported_as_dropped(tmp_path, drafted):
+    _, _, events, _ = routes()
+    expires = (datetime.now(timezone.utc) + timedelta(seconds=0.4)).isoformat()
+    events.mock(return_value=httpx.Response(200, json={"guidance": [{**NUDGE, "expires_at": expires}]}))
+
+    async def scenario(session, llm):
+        if drafted:
+            assert nudged(llm(Chat()))
+        await asyncio.sleep(0.5)
+        # The drafted reply might still be the one being spoken, so only the next request settles it.
+        assert applied(events, "dropped_at") == ([] if drafted else ["n1"])
+        assert not nudged(llm(Chat()))
+
+    asyncio.run(with_nudge(tmp_path, events, scenario))
+    assert set(applied(events, "dropped_at")) == {"n1"}
+    assert applied(events) == []
+
+
+@respx.mock
+def test_nudges_resume_when_the_original_agent_is_back(tmp_path):
+    _, _, events, _ = routes()
+
+    def answer(request):
+        sent = json.loads(request.content)["events"]
+        seq = sent[-1]["seq"] if sent else None
+        return httpx.Response(200, json={"guidance": [{**NUDGE, "id": f"n{seq}", "source_seq": seq}] if sent else []})
+
+    events.mock(side_effect=answer)
+    c, session = ctx(), StreamingSession()
+    first, second = (SimpleNamespace(llm_node=lambda chat_ctx, tools, settings: chat_ctx) for _ in range(2))
+    session.current_agent = first
+
+    def handoff(old, new, agent):
+        session.current_agent = agent
+        session.emit("conversation_item_added", SimpleNamespace(item=SimpleNamespace(type="agent_handoff", old_agent_id=old, new_agent_id=new)))
+
+    async def say(text, at):
+        calls = len(events.calls)
+        session.emit("conversation_item_added", said("user", text, at))
+        await wait_for_call(events, calls + 1)
+        await asyncio.sleep(0.05)
+
+    async def call():
+        await attach(c, session, client=SopOps(URL, "tok", cache_dir=tmp_path), nudges=True)
+        handoff(None, "host", first)  # LiveKit announces the first agent too
+        await say("Delivery please.", 100.0)
+        handoff("host", "billing", second)
+        await say("What's my balance?", 101.0)
+        assert not nudged(second.llm_node(Chat(), [], None))
+        handoff("billing", "host", first)
+        await say("Back to my order.", 102.0)
+        assert len(first.llm_node(Chat(), [], None).items) == 1
+        await c.callbacks[0]("done")
+
+    asyncio.run(call())
+    received = set(applied(events, "received_at"))
+    assert received == {"n0", "n2"}  # the one decided while billing was talking stays unreceived, so it can match again
+
+
+@respx.mock
+def test_pending_guidance_polls_without_new_turn_and_isolates_custom_callback(tmp_path):
+    _, _, events, post = routes()
+    events.mock(side_effect=[
+        httpx.Response(200, json={"guidance_pending": True}),
+        httpx.Response(200, json={"guidance": [
+            {**NUDGE, "session_id": "wrong"}, {**NUDGE, "source_seq": 5},
+            {**NUDGE, "expires_at": "2020-01-01T00:00:00Z"}, {**NUDGE, "expires_at": "bad"},
+            NUDGE, NUDGE,
+        ]}),
+        httpx.Response(200, json={"guidance": [{**NUDGE, "id": "ignore-on-receipt"}]}),
+        httpx.Response(200, json={"guidance": [NUDGE]}),
+    ])
+    c, session = ctx(), StreamingSession()
+    received = []
+
+    async def override(item):
+        received.append(item)
+        raise RuntimeError("callback failed")
+
+    async def call():
+        await attach(c, session, client=SopOps(URL, "tok", cache_dir=tmp_path), nudges=True, on_guidance=override)
+        session.emit("conversation_item_added", said("user", "Delivery please.", 100.0))
+        await wait_for_call(events, 3)
+        session.emit("conversation_item_added", said("user", "Is anyone there?", 101.0))
+        await wait_for_call(events, 4)
+        await c.callbacks[0]("done")
+
+    asyncio.run(call())
+    assert json.loads(events.calls[1].request.content)["events"] == []
+    receipt, = json.loads(events.calls[2].request.content)["receipts"]
+    assert set(receipt) == {"id", "received_at"} and receipt["id"] == "n1"
+    assert received == [NUDGE] and post.called
+
+
+@respx.mock
+def test_newer_tool_result_and_handoff_cancel_queued_guidance(tmp_path):
+    _, _, events, _ = routes()
+    by_seq = {0: [NUDGE], 2: [{**NUDGE, "id": "n2", "source_seq": 2}]}
+
+    def answer(request):
+        sent = json.loads(request.content)["events"]
+        return httpx.Response(200, json={"guidance": by_seq.get(sent[-1]["seq"], []) if sent else []})
+
+    events.mock(side_effect=answer)
+    c, session = ctx(), StreamingSession()
+    original = lambda chat_ctx, tools, model_settings: chat_ctx
+    agent = session.current_agent = SimpleNamespace(llm_node=original)
+    chat = Chat()
+
+    async def call():
+        await attach(c, session, client=SopOps(URL, "tok", cache_dir=tmp_path), nudges=True)
+        session.emit("conversation_item_added", said("user", "Delivery please.", 100.0))
+        await wait_for_call(events)
+        assert agent.llm_node is not original
+        session.emit("function_tools_executed", tools_ran("c1", "check_delivery_zone", "{}", '{"in_zone": true}', 101.0))
+        assert agent.llm_node(chat, [], None) is chat
+        await wait_for_call(events, 5)  # each batch, each receipt, and the dropped nudge
+        assert agent.llm_node is not original
+        session.emit("conversation_item_added", SimpleNamespace(item=SimpleNamespace(type="agent_handoff", old_agent_id="a1")))
+        assert agent.llm_node(chat, [], None) is chat
+        await c.callbacks[0]("done")
+        assert agent.llm_node is original
+
+    asyncio.run(call())
+    assert applied(events, "dropped_at") == ["n1"]
+
+
+@respx.mock
+def test_receipt_outage_does_not_block_injection_and_retries_before_final_upload(tmp_path):
+    _, _, events, post = routes()
+    events.mock(side_effect=[
+        httpx.Response(200, json={"guidance": [NUDGE]}),
+        httpx.Response(500),
+        httpx.Response(500),
+        httpx.Response(200, json={}),
+        httpx.Response(200, json={}),
+    ])
+    c, session = ctx(), StreamingSession()
+    session.current_agent = SimpleNamespace(llm_node=lambda chat_ctx, tools, model_settings: chat_ctx)
+
+    async def call():
+        await attach(c, session, client=SopOps(URL, "tok", cache_dir=tmp_path), nudges=True)
+        session.emit("conversation_item_added", said("user", "Delivery please.", 100.0))
+        await wait_for_call(events, 2)
+        chat = Chat()
+        assert nudged(session.current_agent.llm_node(chat, [], None))
+        speak(session, chat, "Would pickup work?")
+        await c.callbacks[0]("done")
+
+    asyncio.run(call())
+    assert events.call_count == 5
+    receipts = [json.loads(e.request.content).get("receipts") for e in events.calls]
+    assert receipts[-1] and "applied_at" in receipts[-1][0]
+    assert respx.calls.last.request.url == post.calls.last.request.url
+
+
+@respx.mock
+def test_stream_without_guidance_ignores_unrequested_nudges(tmp_path):
+    _, _, events, post = routes()
+    events.mock(return_value=httpx.Response(200, json={"guidance": [NUDGE]}))
+    c, session = ctx(), StreamingSession()
+
+    async def call():
+        await attach(c, session, client=SopOps(URL, "tok", cache_dir=tmp_path), stream=True)
+        session.emit("conversation_item_added", said("user", "Delivery please.", 100.0))
+        await wait_for_call(events)
+        await c.callbacks[0]("done")
+
+    asyncio.run(call())
+    assert events.call_count == 1 and post.called
+    assert "X-Sopops-Guidance" not in events.calls[0].request.headers
+    assert "receipts" not in json.loads(events.calls[0].request.content)

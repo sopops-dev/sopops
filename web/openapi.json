@@ -7198,7 +7198,7 @@
           "sessions"
         ],
         "summary": "Append Session Events",
-        "description": "Append turns and tool calls to an open session. `seq` counts from 0 per session; a resent `seq` is ignored\nand events may arrive in any order. Events for a session that has closed are ignored.",
+        "description": "Append turns and tool calls to an open session. `seq` counts from 0 per session; a resent `seq` is ignored\nand events may arrive in any order. Events for a session that has closed are ignored.\nOpted-in LiveKit clients with ingest and runtime scopes may set X-Sopops-Guidance to 1,\npoll with an empty events array and report receipt and application of guidance.",
         "operationId": "append_session_events",
         "security": [
           {
@@ -22599,6 +22599,53 @@
         ],
         "title": "GroupIn"
       },
+      "GuidanceReceipt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "applied_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "dropped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropped At",
+            "description": "The client gave up on the guidance before any reply used it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "received_at"
+        ],
+        "title": "GuidanceReceipt",
+        "description": "Client observations only. An applied message can still be ignored by the model."
+      },
       "GuideOut": {
         "properties": {
           "guide": {
@@ -24762,6 +24809,49 @@
           "text"
         ],
         "title": "LintSource"
+      },
+      "LiveGuidance": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "control_id": {
+            "type": "string",
+            "title": "Control Id"
+          },
+          "source_seq": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Source Seq"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "session_id",
+          "control_id",
+          "source_seq",
+          "text",
+          "expires_at"
+        ],
+        "title": "LiveGuidance"
       },
       "LiveIn": {
         "properties": {
@@ -33357,6 +33447,14 @@
             "type": "array",
             "maxItems": 500,
             "title": "Events"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/GuidanceReceipt"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Receipts"
           }
         },
         "type": "object",
@@ -33370,6 +33468,31 @@
           "accepted": {
             "type": "integer",
             "title": "Accepted"
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LiveGuidance"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidance"
+          },
+          "guidance_pending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidance Pending"
           },
           "duplicates": {
             "type": "integer",

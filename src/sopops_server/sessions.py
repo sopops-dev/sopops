@@ -184,6 +184,12 @@ class Sessions:
     def append(self, workspace: str, platform: str, external_id: str, events: list[SessionEventIn]) -> tuple[SessionRef, int, int]:
         """Add events to an open session, in `seq` order; a `seq` already stored is ignored, and so is anything sent
         after the session closed (its final post wins). Returns the session and how many were accepted and ignored."""
+        ref, added, _ = self.append_batch(workspace, platform, external_id, events)
+        return ref, len(added), len(events) - len(added)
+
+    def append_batch(self, workspace: str, platform: str, external_id: str,
+                     events: list[SessionEventIn]) -> tuple[SessionRef, list[SessionEventIn], bool]:
+        """Return only committed events and whether the session was open, including for empty polls."""
         ws = workspace_id(workspace)
         with self._db() as db, db.begin():
             row = self._row(db, ws, platform, external_id)
@@ -191,22 +197,23 @@ class Sessions:
                 raise NotFound(f"no session '{platform}/{external_id}': open it first")
             ref = SessionRef(workspace_id=ws, session_id=row.id, revision=row.payload_hash)
             if row.status != "open":
-                return ref, 0, len(events)
+                return ref, [], False
             seen = {x.get("seq") for x in (*row.turns, *row.tool_calls)}
-            turns, calls, accepted = list(row.turns), list(row.tool_calls), 0
+            turns, calls = list(row.turns), list(row.tool_calls)
+            added = []
             for e in events:
                 item = e.turn if e.type == "turn" else e.tool_call
                 if e.seq in seen or item is None:
                     continue
                 seen.add(e.seq)
                 (turns if e.type == "turn" else calls).append({**item.model_dump(mode="json", exclude_none=True), "seq": e.seq})
-                accepted += 1
-            if accepted:
+                added.append(e)
+            if added:
                 row.turns = sorted(turns, key=lambda x: x["seq"])
                 row.tool_calls = sorted(calls, key=lambda x: x["seq"])
                 row.updated_at = _now()
                 db.add(row)
-            return ref, accepted, len(events) - accepted
+            return ref, added, True
 
     def replace_streamed(self, workspace: str, platform: str, external_id: str, turns: list[dict], tool_calls: list[dict]) -> tuple[SessionRef, bool]:
         """Set an open session's turns and tool calls to the whole conversation so far, for a platform that sends it

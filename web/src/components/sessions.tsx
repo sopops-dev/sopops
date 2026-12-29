@@ -1,4 +1,6 @@
 // Sessions: the live list with filters, and one session's transcript.
+import { Transcript } from "./nudges";
+import { nudgeHref, useControlsEnabled } from "@/lib/nudges";
 import { useTablePage } from "./table-page";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Maximize2, Radio, X } from "lucide-react";
@@ -158,6 +160,7 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
   const { ws, cfg } = useWs();
   const plats = usePlatforms();
   const go = useGo();
+  const controls = useControlsEnabled();
   const { connected, fresh } = useSessionStream(ws);
   const list = useTablePage(["ws", ws, "sessions", filters], (page) =>
     sdk.listSessions({ path: { workspace: ws }, query: { ...sessionQuery(filters), ...page } }));
@@ -176,9 +179,12 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
     <Page wide>
       <PageTitle
         aside={
+          <>
+          {controls && <HrefLink className="text-sm" href={nudgeHref(ws)}>Sessions with nudges</HrefLink>}
           <span className={cn("ml-1 flex items-center gap-2 text-sm", connected ? "text-ok" : "text-muted-foreground")} title={connected ? "New sessions appear as they arrive." : "Reconnecting"}>
             <Radio className="size-3.5" /> {connected ? "Live" : "Offline"}
           </span>
+          </>
         }
       >
         Sessions
@@ -388,11 +394,11 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
                 </span>
               </SheetDescription>
               <h3 className="mb-1 text-sm font-semibold">Transcript</h3>
-              <ol>
+              <Transcript session={s}>
                 {s.turns.map((t, i) => (
                   <Turn key={i} index={i} turn={t} marks={marks.get(i)} activeKey={activeKey} onSelect={(k) => select(k)} />
                 ))}
-              </ol>
+              </Transcript>
               <h3 className="mt-4 mb-2 text-sm font-semibold">Procedures</h3>
               <ChecksPanel key={s.id} initiallyCollapsed sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
             </>
@@ -533,15 +539,11 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
       {s.status_reason && <Banner tone={s.status === "failed" ? "err" : "warn"}>{s.status_reason}</Banner>}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(380px,2fr)]">
         <Panel title="Transcript" className="min-w-0">
-          {s.turns.length ? (
-            <ol>
+          <Transcript session={s}>
               {s.turns.map((t, i) => (
                 <Turn key={i} focused={at?.turn === i && !activeKey} index={i} turn={t} marks={marks.get(i)} activeKey={activeKey} onSelect={(k) => select(k)} />
               ))}
-            </ol>
-          ) : (
-            <Note>No turns.</Note>
-          )}
+            </Transcript>
         </Panel>
         <div className="min-w-0">
           <Panel title="Procedures" tour="session-checks">

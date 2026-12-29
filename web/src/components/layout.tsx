@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
 import {
   CircleAlert,
+  Workflow,
   Wrench,
   Bot,
   Boxes,
@@ -449,7 +450,8 @@ export function Rail() {
   const go = useGo();
   const { pathname } = useLocation();
   const needsReview = useNeedsReview(ws);
-  const fineTune = useQuery({ ...q.features(), retry: false }).data?.features.includes("fine_tune") ?? true; // no tag until it's known
+  const features = useQuery({ ...q.features(), retry: false }).data?.features;
+  const fineTune = features?.includes("fine_tune") ?? true; // no tag until it's known
   const proposed = useQuery({ ...rq.proposedCount(ws), retry: false, enabled: !legacy }).data ?? null;
   const collapsed = useRailCollapsed();
   useJumpKeys(ws);
@@ -490,6 +492,7 @@ export function Rail() {
           <RailItem collapsed={c} href={wsHref(ws, "patterns")} icon={CircleAlert} label="Patterns" count={needsReview} countTitle="Needs review" />
           <RailItem collapsed={c} href={wsHref(ws, "suggestions")} icon={Wrench} label="Fixes" count={proposed} countTitle="Fixes waiting for a decision" />
           <RailItem collapsed={c} href={wsHref(ws, "sessions")} icon={MessagesSquare} label="Sessions" />
+          {features?.includes("controls") && <RailItem collapsed={c} href={wsHref(ws, "controls")} icon={Workflow} label="Controls" />}
           <RailItem collapsed={c} href={wsHref(ws, "fine-tune")} icon={SlidersHorizontal} label="Fine tune" extra={fineTune ? undefined : <span className="text-muted-foreground">Hosted</span>} />
         </RailGroup>
         <RailGroup label="Results" collapsed={c}>

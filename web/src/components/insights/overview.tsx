@@ -28,6 +28,7 @@ import {
   problemsPeek,
   trendPeek,
 } from "./overview-sections";
+import { Recovery } from "./recovery";
 import { AsOf, InsightsShell } from "./scope";
 
 export const scopeOf = (f: { start: string; end: string; agent?: string | null; releases?: number[]; channel?: string | null; test?: string | null }): Scope => ({
@@ -261,6 +262,7 @@ export function OverviewView({ filters, onFilters }: { filters: InsightFilters; 
       ) : (
         <>
           <Headline d={d} scope={scope} period={period} />
+          {scope && <Recovery filters={filters} period={scope} />}
           {d && scope ? (
             <>
               <ProceduresTable rows={d.scoreboard} filters={filters} minN={minN} period={period} />

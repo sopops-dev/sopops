@@ -21,6 +21,7 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WWsRouteImport } from './routes/w.$ws'
 import { Route as WWsIndexRouteImport } from './routes/w.$ws.index'
 import { Route as WWsChangesRouteImport } from './routes/w.$ws.changes'
+import { Route as WWsControlsRouteImport } from './routes/w.$ws.controls'
 import { Route as WWsConvertRouteImport } from './routes/w.$ws.convert'
 import { Route as WWsFineTuneRouteImport } from './routes/w.$ws.fine-tune'
 import { Route as WWsFirstReviewRouteImport } from './routes/w.$ws.first-review'
@@ -130,6 +131,11 @@ const WWsIndexRoute = WWsIndexRouteImport.update({
 const WWsChangesRoute = WWsChangesRouteImport.update({
   id: '/changes',
   path: '/changes',
+  getParentRoute: () => WWsRoute,
+} as any)
+const WWsControlsRoute = WWsControlsRouteImport.update({
+  id: '/controls',
+  path: '/controls',
   getParentRoute: () => WWsRoute,
 } as any)
 const WWsConvertRoute = WWsConvertRouteImport.update({
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/w/$ws': typeof WWsRouteWithChildren
   '/w/$ws/changes': typeof WWsChangesRoute
+  '/w/$ws/controls': typeof WWsControlsRoute
   '/w/$ws/convert': typeof WWsConvertRoute
   '/w/$ws/fine-tune': typeof WWsFineTuneRoute
   '/w/$ws/first-review': typeof WWsFirstReviewRoute
@@ -461,6 +468,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/welcome': typeof WelcomeRoute
   '/w/$ws/changes': typeof WWsChangesRoute
+  '/w/$ws/controls': typeof WWsControlsRoute
   '/w/$ws/convert': typeof WWsConvertRoute
   '/w/$ws/fine-tune': typeof WWsFineTuneRoute
   '/w/$ws/first-review': typeof WWsFirstReviewRoute
@@ -525,6 +533,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/w/$ws': typeof WWsRouteWithChildren
   '/w/$ws/changes': typeof WWsChangesRoute
+  '/w/$ws/controls': typeof WWsControlsRoute
   '/w/$ws/convert': typeof WWsConvertRoute
   '/w/$ws/fine-tune': typeof WWsFineTuneRoute
   '/w/$ws/first-review': typeof WWsFirstReviewRoute
@@ -591,6 +600,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/w/$ws'
     | '/w/$ws/changes'
+    | '/w/$ws/controls'
     | '/w/$ws/convert'
     | '/w/$ws/fine-tune'
     | '/w/$ws/first-review'
@@ -654,6 +664,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/welcome'
     | '/w/$ws/changes'
+    | '/w/$ws/controls'
     | '/w/$ws/convert'
     | '/w/$ws/fine-tune'
     | '/w/$ws/first-review'
@@ -717,6 +728,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/w/$ws'
     | '/w/$ws/changes'
+    | '/w/$ws/controls'
     | '/w/$ws/convert'
     | '/w/$ws/fine-tune'
     | '/w/$ws/first-review'
@@ -867,6 +879,13 @@ declare module '@tanstack/react-router' {
       path: '/changes'
       fullPath: '/w/$ws/changes'
       preLoaderRoute: typeof WWsChangesRouteImport
+      parentRoute: typeof WWsRoute
+    }
+    '/w/$ws/controls': {
+      id: '/w/$ws/controls'
+      path: '/controls'
+      fullPath: '/w/$ws/controls'
+      preLoaderRoute: typeof WWsControlsRouteImport
       parentRoute: typeof WWsRoute
     }
     '/w/$ws/convert': {
@@ -1262,6 +1281,7 @@ const WWsSettingsRouteWithChildren = WWsSettingsRoute._addFileChildren(
 
 interface WWsRouteChildren {
   WWsChangesRoute: typeof WWsChangesRoute
+  WWsControlsRoute: typeof WWsControlsRoute
   WWsConvertRoute: typeof WWsConvertRoute
   WWsFineTuneRoute: typeof WWsFineTuneRoute
   WWsFirstReviewRoute: typeof WWsFirstReviewRoute
@@ -1303,6 +1323,7 @@ interface WWsRouteChildren {
 
 const WWsRouteChildren: WWsRouteChildren = {
   WWsChangesRoute: WWsChangesRoute,
+  WWsControlsRoute: WWsControlsRoute,
   WWsConvertRoute: WWsConvertRoute,
   WWsFineTuneRoute: WWsFineTuneRoute,
   WWsFirstReviewRoute: WWsFirstReviewRoute,
