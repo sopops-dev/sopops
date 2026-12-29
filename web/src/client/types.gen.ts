@@ -5199,6 +5199,18 @@ export type OverviewResponse = {
      * Callouts
      */
     callouts: Array<Callout>;
+    /**
+     * Computed At
+     *
+     * With `saved`: when these numbers were worked out.
+     */
+    computed_at: string | null;
+    /**
+     * Refreshing
+     *
+     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
+     */
+    refreshing: boolean;
 };
 
 /**
@@ -18654,6 +18666,12 @@ export type InsightsOverviewData = {
         workspace: string;
     };
     query?: {
+        /**
+         * Saved
+         *
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         */
+        saved?: boolean;
         /**
          * Window
          *

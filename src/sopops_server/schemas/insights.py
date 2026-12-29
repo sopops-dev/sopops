@@ -229,6 +229,8 @@ class OverviewResponse(BaseModel):
     problems: list[Problem]
     agents: list[AgentRow]
     callouts: list[Callout]
+    computed_at: datetime | None = Field(None, description="With `saved`: when these numbers were worked out.")
+    refreshing: bool = Field(False, description="With `saved`: newer numbers are being worked out. Ask again in a few seconds.")
 
 
 class LadderRow(BaseModel):

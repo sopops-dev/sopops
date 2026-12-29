@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 
+from .. import saved_insights
 from ..errors import workspace_id
 from ..insights import Filters
 from ..schemas import (
@@ -44,9 +45,16 @@ def router(store: Store) -> APIRouter:
             return store.insights.grade_summary(db, f)
 
     @r.get("/v1/workspaces/{workspace}/insights/overview", response_model=OverviewResponse, dependencies=OPEN, tags=["insights"])
-    def insights_overview(f: Filters = Depends(insight_filters)) -> dict:
+    def insights_overview(request: Request, background: BackgroundTasks, f: Filters = Depends(insight_filters),
+                          saved: bool = Query(False, description="Answer at once with the last result for these filters, if there is one, and work out a new one behind it.")) -> dict:
         """Tiles (current and prior window), the outcome trend with release markers, and the procedure scoreboard."""
-        return store.insights.overview(f)
+        if not saved:
+            return store.insights.overview(f)
+        key = saved_insights.key(f, start="start" in request.query_params, end="end" in request.query_params)
+        out, refresh = saved_insights.overview(store, f, key)
+        if refresh:
+            background.add_task(saved_insights.refresh_behind, store, f, key)
+        return out
 
     @r.get("/v1/workspaces/{workspace}/insights/procedures/{procedure_id}", response_model=ProcedureInsights, dependencies=OPEN, tags=["insights"])
     def insights_procedure(procedure_id: str, f: Filters = Depends(insight_filters)) -> dict:

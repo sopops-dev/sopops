@@ -11161,6 +11161,18 @@
             }
           },
           {
+            "name": "saved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "default": false,
+              "title": "Saved"
+            },
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
+          },
+          {
             "name": "window",
             "in": "query",
             "required": false,
@@ -26165,6 +26177,25 @@
             },
             "type": "array",
             "title": "Callouts"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At",
+            "description": "With `saved`: when these numbers were worked out."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
+            "default": false
           }
         },
         "type": "object",
@@ -26176,7 +26207,9 @@
           "scoreboard",
           "problems",
           "agents",
-          "callouts"
+          "callouts",
+          "computed_at",
+          "refreshing"
         ],
         "title": "OverviewResponse"
       },

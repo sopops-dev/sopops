@@ -6,7 +6,7 @@ import { type InsightFilters, WINDOWS } from "@/lib/api";
 import { WINDOW_LABEL, WINDOW_SHORT } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
-import { fmtTime } from "@/lib/format";
+import { fmtDateTime, fmtDay, fmtTime } from "@/lib/format";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -115,12 +115,13 @@ export function ScopeBar({ filters, onChange, procedure = true, release = true }
 
 export type View = "overview" | "releases" | "versions" | "report";
 
-/** "As of 14:02 · refresh": presets end at now, and the page refetches every minute and on focus. */
-export function AsOf({ at, fetching, onRefresh }: { at: number; fetching: boolean; onRefresh: () => void }) {
+/** "As of 14:02 · refresh": presets end at now, and the page refetches every minute and on focus. `updating`: these are the
+ * last saved numbers, and new ones are on their way. */
+export function AsOf({ at, fetching, updating, onRefresh }: { at: number; fetching: boolean; updating?: boolean; onRefresh: () => void }) {
   if (!at) return null;
   return (
     <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
-      As of {fmtTime(at)}
+      As of {fmtDay(at) === fmtDay(Date.now()) ? fmtTime(at) : fmtDateTime(at)}{updating && ", updating"}
       <Button variant="ghost" size="icon-xs" aria-label="Refresh" title="Refresh" onClick={onRefresh} disabled={fetching}>
         <RefreshCw className={cn(fetching && "animate-spin")} />
       </Button>

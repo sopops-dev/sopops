@@ -3,6 +3,7 @@ import { type QueryClient, infiniteQueryOptions, queryOptions } from "@tanstack/
 import { client } from "@/client/client.gen";
 import * as sdk from "@/client/sdk.gen";
 import type { ConfigResponse, IssueOut, RuleResultOut, SessionSummary } from "@/client/types.gen";
+import { DEMO } from "./demo";
 import { API_BASE, appPath, assignApp } from "./paths";
 
 client.setConfig({ baseUrl: API_BASE });
@@ -151,8 +152,14 @@ export const q = {
   tokens: (ws: string) => queryOptions({ queryKey: ["ws", ws, "tokens"], queryFn: () => allRows((query) => sdk.listTokens({ ...path(ws), query })) }),
   release: (ws: string, number: number) =>
     queryOptions({ queryKey: ["ws", ws, "release", number], queryFn: () => call(sdk.getRelease({ path: { workspace: ws, number } })), staleTime: Infinity }),
-  insightsOverview: (ws: string, f: InsightFilters) =>
-    queryOptions({ queryKey: ["ws", ws, "insights", "overview", f], queryFn: () => call(sdk.insightsOverview({ path: { workspace: ws }, query: insightQuery(f) })) }),
+  /** The last saved numbers at once; while the server works out new ones, asks again every few seconds. `every`: how often
+   * to ask otherwise. */
+  insightsOverview: (ws: string, f: InsightFilters, every: number | false = false) =>
+    queryOptions({
+      queryKey: ["ws", ws, "insights", "overview", f],
+      queryFn: () => call(sdk.insightsOverview({ path: { workspace: ws }, query: { ...insightQuery(f), saved: DEMO ? undefined : true } })),
+      refetchInterval: (query) => (query.state.data?.refreshing ? 3_000 : every),
+    }),
   insightsProcedure: (ws: string, id: string, f: InsightFilters) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "procedure", id, f],
