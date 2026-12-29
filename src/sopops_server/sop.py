@@ -98,6 +98,7 @@ class Sop:
         self._cache: OrderedDict[str, Compiled] = OrderedDict()
         self._cache_size = cache_size
         self._exports: OrderedDict[str, dict] = OrderedDict()
+        self._lints: OrderedDict[str, list[dict]] = OrderedDict()
         self._lock = threading.Lock()
 
     def validate(self, files: Files) -> list[Issue]:
@@ -170,10 +171,21 @@ class Sop:
         return result
 
     def lint(self, files: Files) -> list[dict]:
+        """`sop lint --json`. Cached by content: every page of the app asks for the draft, which lints head."""
+        key = _digest(files)
+        with self._lock:
+            if key in self._lints:
+                self._lints.move_to_end(key)
+                return self._lints[key]
         with self._prepared(files) as (root, issues):
             if not _ok(issues):
                 raise Invalid(issues)
-            return json.loads(self._run(root, "lint", "--json").stdout or "[]")
+            result = json.loads(self._run(root, "lint", "--json").stdout or "[]")
+        with self._lock:
+            self._lints[key] = result
+            while len(self._lints) > self._cache_size:
+                self._lints.popitem(last=False)
+        return result
 
     def compare(self, files: Files, originals: dict[str, str]) -> dict:
         """`sop compare --json`: each compiled agent against its original prompt, sentence by sentence:

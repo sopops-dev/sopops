@@ -1,20 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, useLocation } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
+import { Suspense, lazy, useEffect, useMemo } from "react";
 import { ErrorBanner } from "@/components/bits";
 import { Rail } from "@/components/layout";
 import { Notices } from "@/components/notices";
-import { SetupBar } from "@/components/setup";
-import { ConvertView } from "@/components/views";
+import { SetupBar } from "@/components/setup-bar";
 import { q } from "@/lib/api";
 import { rememberPage } from "@/lib/last-page";
+import { prefetchWorkspace } from "@/lib/prefetch";
 import { prefs } from "@/lib/prefs";
 import { railCols, useRailCollapsed } from "@/lib/rail";
 import { cn } from "@/lib/utils";
 import { WsContext, makeWs } from "@/lib/workspace";
 import { SkeletonRows } from "@/components/ui/skeleton";
 
-export const Route = createFileRoute("/w/$ws")({ component: WorkspaceLayout });
+const ConvertView = lazy(() => import("@/components/views").then((m) => ({ default: m.ConvertView })));
+
+export const Route = createFileRoute("/w/$ws")({
+  loader: ({ context, params }) => prefetchWorkspace(context.queryClient, params.ws),
+  component: WorkspaceLayout,
+});
 
 /** Loads the workspace (config, unpublished changes, releases) for every page under it. */
 function WorkspaceLayout() {
@@ -62,7 +67,7 @@ function WorkspaceLayout() {
         <Rail />
         <main className="min-w-0 px-4 pt-5 pb-10 md:px-8 md:pt-6">
           <SetupBar ws={ws} />
-          {convert ? <ConvertView /> : <Outlet />}
+          {convert ? <Suspense fallback={<SkeletonRows />}><ConvertView /></Suspense> : <Outlet />}
         </main>
       </div>
     </WsContext.Provider>

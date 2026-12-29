@@ -15,7 +15,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, retry: (n, e) => n < 1 && !(e as { status?: number }).status, refetchOnWindowFocus: true } },
 });
 
-const router = createRouter({ routeTree, basepath: BASEPATH, context: { queryClient }, defaultPreload: false, scrollRestoration: true });
+const router = createRouter({ routeTree, basepath: BASEPATH, context: { queryClient }, defaultPreload: "intent", scrollRestoration: true });
 
 declare module "@tanstack/react-router" {
   interface Register {

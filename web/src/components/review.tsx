@@ -3,7 +3,9 @@
 // "wrong?" control on a single finding.
 import { CreateWatch, PatternNav } from "./pattern-watches";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "./ui/dropdown-menu";
-import { SopReviewList, useSopSummary } from "./sop-review";
+import { SopReviewList } from "./sop-review";
+import { useSopSummary } from "@/lib/needs-review";
+import { typing } from "@/lib/typing";
 import { DEMO } from "@/lib/demo";
 import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -518,7 +520,7 @@ function ReviewCard({
 // --- the queue -----------------------------------------------------------------------------------------------------
 
 const UNDO_MS = 6000;
-export const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "combobox");
+
 
 function ReviewQueueSkeleton({ pageSize, expandedHeight }: { pageSize: number; expandedHeight?: number }) {
   return (
@@ -710,13 +712,6 @@ export type PatternsSearch = { tab?: PatternsTab; procedure?: string; theme?: st
 const matchesVerdict = (v: VerdictOut | null, f: PatternsSearch["verdict"]) => !f || f === "any" || (f === "none" ? !v : f === "has" ? !!v : v?.verdict === f);
 
 /** Patterns needing a look: no verdict yet, or a fix that didn't hold. */
-export function useNeedsReview(ws: string) {
-  const sop = useSopSummary(ws);
-  const res = useQuery({ ...rq.reviewCount(ws), enabled: DEMO || sop.isError || sop.data?.enabled === false, retry: false });
-  if (sop.data?.enabled) return sop.data.counts.review;
-  return res.data ? (res.data.total ?? res.data.items.length) : null;
-}
-
 const TABS: { tab: PatternsTab; label: string; help: string; badge: string }[] = [
   { tab: "review", label: "Needs review", help: "Patterns nobody has judged yet, and fixes that didn't hold.", badge: "Patterns waiting for a verdict, or that came back after a fix" },
   { tab: "open", label: "Open", help: "Real problems with no fix applied yet. Write a fix, or review the one proposed.", badge: "Real problems with no fix applied yet" },

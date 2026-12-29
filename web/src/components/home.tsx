@@ -3,7 +3,6 @@
 // only arithmetic is a before/after difference and the sessions it adds up to.
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useSopSummary } from "./sop-review";
 import { q, call, sdk } from "@/lib/api";
 import { fmtPct } from "@/lib/insights";
 import { KIND, when } from "@/lib/kinds";
@@ -16,7 +15,7 @@ import { ResultTag } from "./checks";
 import { HrefLink, useGo } from "./href-link";
 import { OutcomeBar } from "./insights/kit";
 import { Page } from "./item-shell";
-import { useNeedsReview } from "./review";
+import { useNeedsReview, useSopSummary } from "@/lib/needs-review";
 import { TourPrompt } from "./tour";
 
 const SHOWN = 2;

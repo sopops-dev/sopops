@@ -239,12 +239,27 @@ def _memo(db: Session, key: tuple, make: Callable[[], Any]) -> Any:
     return memo[key]
 
 
+def _part(db: Session, whole: tuple, key: tuple, pick: Callable[[Any], Any], make: Callable[[], Any]) -> Any:
+    """One procedure's share of what the view already loaded for every procedure (`whole`, `pick`ed), else `make()`: the
+    overview goes through each procedure, and a scan of the window's sessions for each one adds up."""
+    memo = db.info.setdefault("insights_memo", {})
+    return _memo(db, key, (lambda: pick(memo[whole])) if whole != key and whole in memo else make)
+
+
 def _lineages(db: Session, ws: str, procedure_id: str | None) -> dict[tuple[str, str], str]:
-    return _memo(db, ("lineages", ws, procedure_id), lambda: lineage.lineages(db, ws, procedure_id))
+    return _part(db, ("lineages", ws, None), ("lineages", ws, procedure_id), lambda every: {k: v for k, v in every.items() if k[0] == procedure_id},
+                 lambda: lineage.lineages(db, ws, procedure_id))
 
 
 def _wordings(db: Session, ws: str, procedure_id: str | None) -> dict[tuple[str, str], list]:
-    return _memo(db, ("wordings", ws, procedure_id), lambda: lineage.wordings(db, ws, procedure_id))
+    return _part(db, ("wordings", ws, None), ("wordings", ws, procedure_id), lambda every: {k: v for k, v in every.items() if k[0] == procedure_id},
+                 lambda: lineage.wordings(db, ws, procedure_id))
+
+
+def _workspace_patterns(db: Session, ws: str, procedure_id: str | None) -> list[Pattern]:
+    q = select(Pattern).where(Pattern.workspace_id == ws)
+    return _part(db, ("patterns", ws, None), ("patterns", ws, procedure_id), lambda every: [p for p in every if p.procedure_id == procedure_id],
+                 lambda: list(db.exec(q.where(Pattern.procedure_id == procedure_id) if procedure_id else q)))
 
 
 class Insights:
@@ -264,7 +279,7 @@ class Insights:
         q = f.sessions(q).where(ELIGIBLE, PC.result.is_not(None))
         if f.procedure:
             q = q.where(PC.procedure_id == f.procedure)
-        return _memo(db, ("checks", f), lambda: list(db.exec(q)))
+        return _part(db, ("checks", f.with_(procedure=None)), ("checks", f), lambda every: [c for c in every if c[1] == f.procedure], lambda: list(db.exec(q)))
 
     def _counts(self, db: Session, f: Filters) -> dict[str, int]:
         """Sessions by status in the window, with the procedure filter meaning "the router considered it"."""
@@ -401,7 +416,8 @@ class Insights:
         if pid:
             q = q.where(R.procedure_id == pid)
         lins = _lineages(db, f.workspace, pid)
-        return _memo(db, ("rule_rows", f, pid, by), lambda: [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:]) for r in db.exec(q.group_by(*cols[:-1])).all()])
+        return _part(db, ("rule_rows", f.with_(procedure=None), None, by), ("rule_rows", f.with_(procedure=None), pid, by), lambda every: [r for r in every if r[0] == pid],
+                     lambda: [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:]) for r in db.exec(q.group_by(*cols[:-1])).all()])
 
     @staticmethod
     def _rule_stats(rows: Iterable[tuple]) -> dict[str, Any]:
@@ -461,7 +477,8 @@ class Insights:
         pid = procedure_id or f.procedure
         if pid:
             q = q.where(F.procedure_id == pid)
-        return _memo(db, ("pattern_counts", f, pid, suppressed), lambda: {p: (n, s) for p, n, s in db.exec(q.group_by(F.pattern_id)).all()})
+        # a pattern is one procedure's, so every procedure's counts answer for one
+        return _part(db, ("pattern_counts", f.with_(procedure=None), None, suppressed), ("pattern_counts", f.with_(procedure=None), pid, suppressed), lambda every: every, lambda: {p: (n, s) for p, n, s in db.exec(q.group_by(F.pattern_id)).all()})
 
     def _patterns(self, db: Session, f: Filters, procedure_id: str | None, rule_id: str | None = None, ignored: bool = False, named_only: bool = False) -> list[dict[str, Any]]:
         """Rule patterns with their sub-patterns, counts in the window (all-time counts alongside), and `rule`: the rule
@@ -522,6 +539,9 @@ class Insights:
             problems = self._problems(db, f)
             agents = self._agents(db, f)
             callouts = []
+            if not f.procedure:  # what each procedure's callouts need and nothing above loaded, for all of them at once
+                self._warning_rows(db, f, None)
+                self._pattern_window_counts(db, f.prior())
             for row in board:
                 pf = f.with_(procedure=row["procedure_id"])
                 ladder = self._ladder(db, pf, row["procedure_id"])
@@ -661,7 +681,7 @@ class Insights:
                             "drill": {"procedure": procedure_id, "rule": w["rule_id"], "rule_status": list(WARNING_PRESENT)}})
         # Rising patterns use the same named, recurring issues as the review queue.
         now, before = self._pattern_window_counts(db, f, procedure_id), self._pattern_window_counts(db, f.prior(), procedure_id)
-        pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == f.workspace, Pattern.procedure_id == procedure_id)).all())
+        pats = _workspace_patterns(db, f.workspace, procedure_id)
         gone = ignored_ids(pats)
         rising = [(p, now.get(p.id, (0, 0))[0], before.get(p.id, (0, 0))[0]) for p in pats
                   if p.id not in gone and is_recurring_issue(p)]
@@ -752,7 +772,7 @@ class Insights:
         texts = self._rule_texts(db, f, f.procedure)
         counts = self._pattern_window_counts(db, f)
         hidden = self._pattern_window_counts(db, f, suppressed=True)
-        pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == f.workspace)))
+        pats = _workspace_patterns(db, f.workspace, None)
         visible_issues = [p for p in pats if is_recurring_issue(p)]
         excluded_ids = ignored_ids(pats)
         excluded = dict(db.exec(f.sessions(select(ProcedureCheck.procedure_id, func.count(ProcedureCheck.id)).join(SessionRecord, SessionRecord.id == ProcedureCheck.session_id))
@@ -822,7 +842,7 @@ class Insights:
         texts = self._rule_texts(db, f, procedure_id)
         counts = self._pattern_window_counts(db, f, procedure_id)
         hidden = self._pattern_window_counts(db, f, procedure_id, suppressed=True)
-        pats = list(db.exec(select(Pattern).where(Pattern.workspace_id == f.workspace, Pattern.procedure_id == procedure_id)))
+        pats = _workspace_patterns(db, f.workspace, procedure_id)
         excluded_ids = ignored_ids(pats)
         rows = []
         order = {"step": 0, "option": 0, "never": 1, "warning": 2}  # an OR option right after its step
@@ -870,17 +890,26 @@ class Insights:
                          "flag": compare_flag(sa["passes"] or 0, sa["n"], sb["passes"] or 0, sb["n"])})
         return {"a": a, "b": b, "min_n": MIN_N, "rules": rows}
 
+    def _warning_rows(self, db: Session, f: Filters, procedure_id: str | None) -> list[tuple]:
+        """(procedure_id, rule_id, status, procedure result, count) for the warning signs of measurable checks."""
+        S, R, PC = SessionRecord, RuleResult, ProcedureCheck
+        q = f.sessions(select(R.procedure_id, R.rule_id, R.status, PC.result, func.count(R.id)).join(S, S.id == R.session_id)
+                       .join(PC, and_(PC.session_id == R.session_id, PC.procedure_id == R.procedure_id)))
+        q = q.where(ELIGIBLE, UNSUPPRESSED, R.kind == "warning", PC.result.in_(MEASURABLE)).group_by(R.procedure_id, R.rule_id, R.status, PC.result)
+        if procedure_id:
+            q = q.where(R.procedure_id == procedure_id)
+        every = f.with_(procedure=None)
+        return _part(db, ("warning_rows", every, None), ("warning_rows", every, procedure_id), lambda rows: [r for r in rows if r[0] == procedure_id], lambda: list(db.exec(q)))
+
     def _warning_impact(self, db: Session, f: Filters, procedure_id: str, ladder: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Procedure pass rate with each warning sign present vs absent, over checks that judged the sign."""
-        S, R, PC = SessionRecord, RuleResult, ProcedureCheck
         warnings = [r for r in ladder if r["kind"] == "warning"]
         if not warnings:
             return []
-        q = f.sessions(select(R.rule_id, R.status, PC.result, func.count(R.id)).join(S, S.id == R.session_id).join(PC, and_(PC.session_id == R.session_id, PC.procedure_id == R.procedure_id)))
-        q = q.where(ELIGIBLE, UNSUPPRESSED, R.procedure_id == procedure_id, R.kind == "warning", PC.result.in_(MEASURABLE)).group_by(R.rule_id, R.status, PC.result)
+        rows = self._warning_rows(db, f, procedure_id)
         c: dict[str, Counter] = defaultdict(Counter)
         lins = _lineages(db, f.workspace, procedure_id)
-        for rid, status, result, n in db.exec(q).all():
+        for _pid, rid, status, result, n in rows:
             side = "present" if status in WARNING_PRESENT else "absent"
             lid = lins.get((procedure_id, rid), rid)
             c[lid][(side, "n")] += n

@@ -8,7 +8,7 @@ import { API_BASE, appPath, assignApp } from "./paths";
 client.setConfig({ baseUrl: API_BASE });
 
 /** Signed in, requests that change things carry the CSRF token: the sopops_csrf cookie's value, as a header. */
-const CSRF_COOKIE = "sopops_csrf";
+export const CSRF_COOKIE = "sopops_csrf";
 client.interceptors.request.use((request) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
     const csrf = document.cookie

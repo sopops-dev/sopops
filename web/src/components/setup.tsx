@@ -2,16 +2,16 @@
 // button), the platform cards, a join link to copy, and the steps that happen inside a team (people, platforms,
 // agents, publishing and connecting calls). The steps before the team exists (name, email and password, team name)
 // are on /welcome; joining a team is on /join.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
-import { ArrowLeft, Check, CircleHelp, Copy, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Check, CircleHelp, Copy } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { type JoinLinkCreated, allRows, call, sdk } from "@/lib/api";
+import { type JoinLinkCreated, call, sdk } from "@/lib/api";
 import { platformName, plural, when } from "@/lib/kinds";
 import { ALL_PLATFORMS, type PlatformPick, listNames, platformsOf, usePlatforms } from "@/lib/platforms";
 import { FLOWS, type Flow, STEP_TITLE, type StepKey, checklist, nextStep, prevStep, setupHref, setupProgress, stepNumber } from "@/lib/setup";
 import { useAuth } from "@/lib/auth";
+import { useCallsConnected } from "@/lib/connected";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { fmtDay } from "@/lib/format";
@@ -576,53 +576,5 @@ function ConnectStep({ flow }: { flow: Flow }) {
       )}
       <ConnectGuide />
     </StepShell>
-  );
-}
-
-/** Whether calls can reach sopops: a platform connected or a webhook secret made, or a session already in. */
-export function useCallsConnected(ws: string): boolean {
-  const capture = useQuery({ queryKey: ["ws", ws, "runtime", "capture"], queryFn: () => call(sdk.getCapture({ path: { workspace: ws } })) });
-  const creds = useQuery({ queryKey: ["ws", ws, "runtime", "platforms"], queryFn: () => allRows((query) => sdk.listPlatforms({ path: { workspace: ws }, query })) });
-  const sessions = useFirstSession(ws);
-  const c = capture.data;
-  return Boolean(
-    c?.livekit.connected || c?.elevenlabs.post_call_secret.set || c?.elevenlabs.last_post_call_at || creds.data?.some((p) => p.webhook_secret.set) || sessions,
-  );
-}
-
-export function useFirstSession(ws: string): boolean | undefined {
-  const q = useQuery({ queryKey: ["ws", ws, "sessions", "first"], queryFn: () => call(sdk.listSessions({ path: { workspace: ws }, query: { limit: 1 } })) });
-  return q.data ? q.data.items.length > 0 : undefined;
-}
-
-/** While setup is under way in this browser: which step is next, and a way back to it (or out of it). */
-export function SetupBar({ ws }: { ws: string }) {
-  const go = useGo();
-  const { pathname } = useLocation();
-  const [, closed] = useState(0);
-  const at = setupProgress.get(ws);
-  if (!at || pathname === wsHref(ws) || pathname === `${wsHref(ws)}/`) return null;
-  return (
-    <div className="bg-brand-soft mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-2 text-sm">
-      <span className="font-medium">
-        {/* After the call review the home checklist ("1 of 7 done") is the one count; this flow names its step only. */}
-        {at.flow === "review" ? "Setup" : `Setup, step ${stepNumber(at.flow, at.step)} of ${FLOWS[at.flow].length}`}: {STEP_TITLE[at.step]}
-      </span>
-      <span className="flex-1" />
-      <Button size="sm" variant="outline" className="h-7" onClick={() => void go(setupHref(ws, at.step, at.flow))}>
-        Back to setup
-      </Button>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        aria-label="Stop showing setup"
-        onClick={() => {
-          setupProgress.clear(ws);
-          closed((n) => n + 1);
-        }}
-      >
-        <X />
-      </Button>
-    </div>
   );
 }

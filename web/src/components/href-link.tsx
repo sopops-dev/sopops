@@ -4,12 +4,16 @@ import { cn } from "@/lib/utils";
 import { appHref } from "@/lib/paths";
 
 /** A link to an app path built at runtime (item pages). Navigates through the router, so unsaved-edit guards apply. */
-export function HrefLink({ href, className, onClick, ...props }: ComponentProps<"a"> & { href: string }) {
+export function HrefLink({ href, className, onClick, onPointerEnter, ...props }: ComponentProps<"a"> & { href: string }) {
   const router = useRouter();
   return (
     <a
       href={appHref(href)}
       className={cn("text-primary hover:underline underline-offset-2", className)}
+      onPointerEnter={(e) => {
+        onPointerEnter?.(e);
+        void router.preloadRoute({ href } as Parameters<typeof router.preloadRoute>[0]).catch(() => {}); // the page's code, before the click
+      }}
       onClick={(e) => {
         onClick?.(e);
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

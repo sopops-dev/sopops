@@ -4,18 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { ArrowRight, Check, X } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
-import { useAISettings } from "./ai-models";
 import { BlocksExample } from "./onboarding/blocks-diagram";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { call, sdk } from "@/lib/api";
+import { call, q, sdk } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useCallsConnected, useFirstSession } from "@/lib/connected";
 import { platformName } from "@/lib/kinds";
 import { listNames, usePlatforms } from "@/lib/platforms";
 import { checklist, setupHref, setupProgress, STEP_TITLE } from "@/lib/setup";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { HrefLink } from "./href-link";
-import { useCallsConnected, useFirstSession } from "./setup";
 import { Button } from "./ui/button";
 
 type Item = { key: string; title: string; text: string; href: string; done: boolean; explain?: boolean };
@@ -27,7 +26,7 @@ function useItems(): Item[] | null {
   const plats = usePlatforms();
   const connected = useCallsConnected(ws);
   const session = useFirstSession(ws);
-  const ai = useAISettings();
+  const ai = useQuery(q.ai(ws));
   const [, seen] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     window.addEventListener(BLOCKS_SEEN, seen);

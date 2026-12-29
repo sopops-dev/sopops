@@ -29,7 +29,7 @@ from .orm import (
 )
 from .patterns import hidden, ttl_cutoff, window_days
 from .review_cards import MAIN_MIN, QUIET_CALLS
-from .verdicts import _now, _utc, effective, refresh_findings
+from .verdicts import StateFacts, _now, _utc, effective, refresh_findings
 
 log = logging.getLogger(__name__)
 
@@ -98,6 +98,7 @@ def _page(db, store, ws, tab, procedure, theme, verdict, offset, limit, summary)
         base = dict(enabled=enabled, counts=dict.fromkeys(tabs, 0), pending=pending)
         return base if summary else dict(**base, items=[], total=0, next=None, procedures={}, themes=[])
     vs = effective(db, ws, pats)
+    facts = StateFacts.load(db, ws, vs.values())
     ver = versions(pats, members, vs)
     theme_names = (
         dict(db.exec(select(Theme.id, Theme.name).where(Theme.workspace_id == ws)).all()) if not summary or theme else {}
@@ -156,7 +157,7 @@ def _page(db, store, ws, tab, procedure, theme, verdict, offset, limit, summary)
         v = vs.get(p.id)
         if verdict not in (None, "any") and not (verdict == "none" and not v or v and verdict in ("has", v[0].verdict)):
             continue
-        info = store.verdicts.state(db, ws, p, v)
+        info = store.verdicts.state(db, ws, p, v, facts)
         state = info["review_state"]
         if state == "regressed" and (releases[p.id] is None or releases[p.id] < info["fix_release"]):
             state = "fixing"

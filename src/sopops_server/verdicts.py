@@ -46,11 +46,13 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 import dspy
 from sqlalchemy import update
+from sqlalchemy.orm import defer
 from sqlmodel import Session, and_, func, or_, select
 
 from . import lineage, merge
@@ -127,7 +129,8 @@ def release_with(db: Session, ws: str, s: Suggestion) -> Release | None:
         return None
     # a draft edit is in every release with the version it wrote or a later one, even once later edits reworded the
     # same lines; a pull request's edit may have gone out merged with others (`sopops_server.merge.contains`)
-    for rel in db.exec(select(Release).where(Release.workspace == ws, Release.created_at >= s.created_at).order_by(Release.number)):
+    # without `build`: every agent's compiled prompt, for each release
+    for rel in db.exec(select(Release).options(defer(Release.build)).where(Release.workspace == ws, Release.created_at >= s.created_at).order_by(Release.number)):
         version = rel.files.get(s.path)
         if version is None:
             continue
@@ -167,6 +170,32 @@ def effective(db: Session, ws: str, patterns: Iterable[Pattern]) -> dict[str, tu
         elif p.parent_id and p.parent_id in own:
             out[p.id] = (own[p.parent_id], True)
     return out
+
+
+@dataclass
+class StateFacts:
+    """What `Verdicts.state` reads that isn't about one pattern, loaded once for a list of them: a query or two per
+    pattern adds up to seconds on a workspace with hundreds."""
+
+    live: int | None
+    reworded: dict[str, datetime]  # procedure id: when the latest release that reworded one of its rules was made
+    fixes: dict[str, list[Suggestion]]  # verdict id: its suggestions whose edit can reach a release, latest first
+
+    @classmethod
+    def load(cls, db: Session, ws: str, verdicts: Iterable[tuple[Verdict, bool]]) -> StateFacts:
+        ids = {v.id for v, _inherited in verdicts}
+        if not ids:
+            return cls(None, {}, {})
+        live = db.exec(select(Workspace.current_release).where(Workspace.workspace == ws)).first()
+        L = RuleLineage
+        reworded = {pid: _utc(at) for pid, at in db.exec(
+            select(L.procedure_id, func.max(Release.created_at)).join(Release, and_(Release.workspace == L.workspace_id, Release.number == L.release_id))
+            .where(L.workspace_id == ws).group_by(L.procedure_id)).all()}
+        fixes: dict[str, list[Suggestion]] = {}
+        for s in db.exec(select(Suggestion).where(Suggestion.workspace_id == ws, Suggestion.verdict_id.in_(ids), Suggestion.status.in_(lineage.FIX_STATUSES))
+                         .order_by(Suggestion.updated_at.desc())):
+            fixes.setdefault(s.verdict_id, []).append(s)
+        return cls(live, reworded, fixes)
 
 
 def carry_over(db: Session, ws: str, pairs: list[tuple[str, str]], now: datetime) -> None:
@@ -411,9 +440,9 @@ class Verdicts:
         with self._db() as db:
             return _utc(db.exec(select(func.max(Pattern.clustered_at)).where(Pattern.workspace_id == ws, Pattern.kind == "rule")).one())
 
-    def state(self, db: Session, ws: str, p: Pattern, v: tuple[Verdict, bool] | None) -> dict[str, Any]:
+    def state(self, db: Session, ws: str, p: Pattern, v: tuple[Verdict, bool] | None, facts: StateFacts | None = None) -> dict[str, Any]:
         """{review_state, review_reason, review_note, fix_release, fix_sessions, fix_sessions_needed} (see the module
-        docstring)."""
+        docstring). `facts`: `StateFacts.load` for all the patterns, when reading many."""
         def out(state: str, note: str | None = None, release: int | None = None, sessions: int | None = None, reason: str | None = None) -> dict[str, Any]:
             return {"review_state": state, "review_reason": reason, "review_note": note, "fix_release": release, "fix_sessions": sessions,
                     "fix_sessions_needed": FIXED_MIN_N if sessions is not None else None}
@@ -425,23 +454,23 @@ class Verdicts:
             return out("needs_review", "Carried over from a failure mode a recluster retired; confirm it.", reason="carried_over")
         if p.kind != "rule" and p.clustered_at is not None and _utc(verdict.created_at) < _utc(p.clustered_at):
             return out("needs_review", "A recluster changed its findings since the verdict.", reason="reclustered")
+        facts = facts or StateFacts.load(db, ws, [v])
         if verdict.verdict in SUPPRESSING:
             L = RuleLineage
-            newer = db.exec(select(func.count(Finding.id)).join(L, and_(L.workspace_id == Finding.workspace_id, L.procedure_id == Finding.procedure_id, L.rule_id == Finding.rule_id))
+            reworded = facts.reworded.get(p.procedure_id)
+            newer = 0 if reworded is None or reworded <= _utc(verdict.created_at) else db.exec(select(func.count(Finding.id)).join(L, and_(L.workspace_id == Finding.workspace_id, L.procedure_id == Finding.procedure_id, L.rule_id == Finding.rule_id))
                             .join(Release, and_(Release.workspace == L.workspace_id, Release.number == L.release_id))
                             .where(self._members(p), Release.created_at > verdict.created_at)).one()
             if newer:
                 return out("needs_review", f"The rule was reworded after this verdict. Check it still applies: {newer} finding{'s' if newer != 1 else ''} on the new "
                                            f"wording {'count' if newer != 1 else 'counts'} until you give the verdict again, or another.", reason="reworded")
             return out("closed")
-        fix = db.exec(select(Suggestion).where(Suggestion.workspace_id == ws, Suggestion.pattern_id.in_([x for x in (p.id, p.parent_id) if x]),
-                                               Suggestion.verdict_id == verdict.id, Suggestion.status.in_(lineage.FIX_STATUSES))
-                      .order_by(Suggestion.updated_at.desc())).first()
+        fix = next((s for s in facts.fixes.get(verdict.id, []) if s.pattern_id in (p.id, p.parent_id)), None)
         if fix is None:
             return out("open")
         found = release_with(db, ws, fix)
         release = found.number if found else None
-        live = db.exec(select(Workspace.current_release).where(Workspace.workspace == ws)).first()
+        live = facts.live
         if release is None:
             wait = {"applied": "Waiting for a release with the edit.", "pr_open": "Waiting for the pull request to be merged.",
                     "merged": "Merged; waiting for a release with the change (pull the repo, then publish)."}
@@ -476,12 +505,13 @@ class Verdicts:
             if named_only:
                 leaves = [p for p in leaves if is_recurring_issue(p)]
             verdicts = effective(db, ws, leaves)
+            facts = StateFacts.load(db, ws, verdicts.values())
             counts = dict.fromkeys(REVIEW_STATES, 0)
             theme_ids = set(db.exec(select(Theme.id).where(Theme.workspace_id == ws, Theme.name == theme))) if theme else set()
             items = []
             for p in leaves:
                 v = verdicts.get(p.id)
-                state = self.state(db, ws, p, v)
+                state = self.state(db, ws, p, v, facts)
                 counts[state["review_state"]] += 1
                 if (procedure and p.procedure_id != procedure) or (theme and p.theme_id not in theme_ids):
                     continue

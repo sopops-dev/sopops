@@ -1,6 +1,6 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { SettingsNav } from "@/components/settings";
-import { SetupBar } from "@/components/setup";
+import { SetupBar } from "@/components/setup-bar";
 import { railCols, useRailCollapsed } from "@/lib/rail";
 import { cn } from "@/lib/utils";
 
