@@ -75,6 +75,7 @@ MEASURABLE = ("deviated", "partial", "followed")
 STEP_PASS, STEP_FAIL = ("done",), ("skipped", "out_of_order")
 NEVER_PASS, NEVER_FAIL = ("ok",), ("violated",)
 WARNING_PRESENT = ("present", "unheeded")
+PROBLEM_STATUSES = ("skipped", "out_of_order", "not_reached", "unheeded", *NEVER_FAIL)
 
 
 # --- small helpers -------------------------------------------------------------------------------------------------
@@ -291,13 +292,11 @@ class Insights:
 
     def _never_sessions(self, db: Session, f: Filters, by: str) -> dict[Any, int]:
         """Sessions with at least one forbidden (never) rule broken, per procedure (`by="procedure"`) or agent."""
-        S, R = SessionRecord, RuleResult
-        group = R.procedure_id if by == "procedure" else func.coalesce(S.agent_id, S.agent_ref)
-        q = f.sessions(select(group, func.count(func.distinct(R.session_id))).join(S, S.id == R.session_id))
-        q = q.where(ELIGIBLE, R.kind == "never", R.status.in_(NEVER_FAIL), UNSUPPRESSED)
-        if f.procedure:
-            q = q.where(R.procedure_id == f.procedure)
-        return dict(db.exec(q.group_by(group)).all())
+        seen: dict[Any, set[str]] = defaultdict(set)
+        for pid, _rid, kind, _index, status, agent, _release, _n, sids in self._outcomes(db, f):
+            if kind == "never" and status in NEVER_FAIL:
+                seen[pid if by == "procedure" else agent].update(sids)
+        return {k: len(v) for k, v in seen.items()}
 
     def _grade_scope(self, f, q):
         S, PC = SessionRecord, ProcedureCheck
@@ -354,18 +353,16 @@ class Insights:
             excluded = db.exec(f.sessions(select(func.count(func.distinct(PC.session_id))).join(S, S.id == PC.session_id)).where(PC.procedure_id == f.procedure, PC.excluded_reason.is_not(None))).one()
         checked = len(outcome)
         rule_passes = rule_n = nevers = 0
-        for _pid, _rid, kind, _index, st, n in self._rule_rows(db, f):
+        never_sessions: set[str] = set()
+        for _pid, _rid, kind, _index, st, _agent, _release, n, sids in self._outcomes(db, f):
             ok = rule_pass(kind, st)
             if ok is not None:
                 rule_n += n
                 rule_passes += n if ok else 0
             if kind == "never" and st in NEVER_FAIL:
                 nevers += n
-        S, R = SessionRecord, RuleResult
-        nq = f.sessions(select(func.count(func.distinct(R.session_id))).join(S, S.id == R.session_id)).where(ELIGIBLE, R.kind == "never", R.status.in_(NEVER_FAIL), UNSUPPRESSED)
-        if f.procedure:
-            nq = nq.where(R.procedure_id == f.procedure)
-        F = Finding
+                never_sessions.update(sids)
+        S, F = SessionRecord, Finding
         sq = f.sessions(select(func.count(F.id)).join(S, S.id == F.session_id)).where(ELIGIBLE, F.suppressed.is_(True))
         if f.procedure:
             sq = sq.where(F.procedure_id == f.procedure)
@@ -390,7 +387,7 @@ class Insights:
             "rule_passes": rule_passes,
             "rule_pass_rate": pct(rule_passes, rule_n),
             "never_violations": nevers,
-            "never_sessions": db.exec(nq).one(),
+            "never_sessions": len(never_sessions),
             "suppressed": db.exec(sq).one(),
         }
 
@@ -405,19 +402,36 @@ class Insights:
             "delta_pct": {k: delta_pct(cur[k], prior[k]) for k in counts},
         }
 
-    def _rule_rows(self, db: Session, f: Filters, procedure_id: str | None = None, by: str | None = None) -> list[tuple]:
-        """(procedure_id, lineage_id, kind, index, status, [group], count) for rule results of eligible sessions: a
-        reworded rule's rows come under its lineage id (one row per wording; sum them)."""
+    def _outcomes(self, db: Session, f: Filters, procedure_id: str | None = None) -> list[tuple]:
+        """(procedure_id, lineage_id, kind, index, status, agent, release, count, the session ids behind a problem) for
+        rule results of eligible sessions: a reworded rule's rows come under its lineage id (one row per wording; sum them).
+        One scan of the window's rule results, for every count a view makes from them."""
         S, R = SessionRecord, RuleResult
-        group = {"release": S.release_id, "agent": func.coalesce(S.agent_id, S.agent_ref)}.get(by or "")
-        cols = [R.procedure_id, R.rule_id, R.kind, R.index, R.status, *([group] if group is not None else []), func.count(R.id)]
-        q = f.sessions(select(*cols).join(S, S.id == R.session_id)).where(ELIGIBLE, UNSUPPRESSED)
+        cols = [R.procedure_id, R.rule_id, R.kind, R.index, R.status, func.coalesce(S.agent_id, S.agent_ref), S.release_id]
+        q = f.sessions(select(*cols, func.count(R.id), func.aggregate_strings(case((R.status.in_(PROBLEM_STATUSES), R.session_id)), ","))
+                       .join(S, S.id == R.session_id)).where(ELIGIBLE, UNSUPPRESSED)
         pid = procedure_id or f.procedure
         if pid:
             q = q.where(R.procedure_id == pid)
-        lins = _lineages(db, f.workspace, pid)
-        return _part(db, ("rule_rows", f.with_(procedure=None), None, by), ("rule_rows", f.with_(procedure=None), pid, by), lambda every: [r for r in every if r[0] == pid],
-                     lambda: [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:]) for r in db.exec(q.group_by(*cols[:-1])).all()])
+        every = f.with_(procedure=None)
+
+        def load() -> list[tuple]:
+            lins = _lineages(db, f.workspace, pid)
+            return [(r[0], lins.get((r[0], r[1]), r[1]), *r[2:8], r[8].split(",") if r[8] else []) for r in db.exec(q.group_by(*cols)).all()]
+
+        return _part(db, ("outcomes", every, None), ("outcomes", every, pid), lambda rows: [r for r in rows if r[0] == pid], load)
+
+    def _rule_rows(self, db: Session, f: Filters, procedure_id: str | None = None, by: str | None = None) -> list[tuple]:
+        """(procedure_id, lineage_id, kind, index, status, [agent or release], count): `_outcomes`, added up."""
+        at = {"agent": 5, "release": 6}.get(by or "")
+
+        def add_up() -> list[tuple]:
+            n: Counter = Counter()
+            for r in self._outcomes(db, f, procedure_id):
+                n[r[:5] if at is None else (*r[:5], r[at])] += r[7]
+            return [(*key, count) for key, count in n.items()]
+
+        return _memo(db, ("rule_rows", f, procedure_id, by), add_up)
 
     @staticmethod
     def _rule_stats(rows: Iterable[tuple]) -> dict[str, Any]:
@@ -561,18 +575,13 @@ class Insights:
 
     def _problems(self, db: Session, f: Filters) -> list[dict[str, Any]]:
         """Measurable procedure checks with each kind of problem; one check can have several, so they overlap."""
-        S, R, PC = SessionRecord, RuleResult, ProcedureCheck
-        q = f.sessions(select(R.session_id, R.procedure_id, R.kind, R.status).join(S, S.id == R.session_id)
-                       .join(PC, and_(PC.session_id == R.session_id, PC.procedure_id == R.procedure_id)))
-        q = q.where(ELIGIBLE, UNSUPPRESSED, PC.result.in_(MEASURABLE), R.status.in_(("skipped", "out_of_order", "not_reached", "unheeded", *NEVER_FAIL))).distinct()
-        if f.procedure:
-            q = q.where(R.procedure_id == f.procedure)
+        measurable = {(c[0], c[1]) for c in self._checks(db, f) if c[3] in MEASURABLE}
         hits: dict[str, set[tuple[str, str]]] = defaultdict(set)
-        for sid, pid, kind, status in db.exec(q).all():
+        for pid, _rid, kind, _index, status, _agent, _release, _n, sids in self._outcomes(db, f):
             for key, _label, statuses, k in self.PROBLEMS:
                 if kind == k and status in statuses:
-                    hits[key].add((sid, pid))
-        of = sum(1 for c in self._checks(db, f) if c[3] in MEASURABLE)
+                    hits[key].update((sid, pid) for sid in sids if (sid, pid) in measurable)
+        of = len(measurable)
         return [{"type": key, "label": label, "checks": len(hits[key]), "of": of, "pct": pct(len(hits[key]), of), "statuses": list(statuses), "kind": k}
                 for key, label, statuses, k in self.PROBLEMS]
 
@@ -899,6 +908,8 @@ class Insights:
         if procedure_id:
             q = q.where(R.procedure_id == procedure_id)
         every = f.with_(procedure=None)
+        if ("outcomes", every, None) in db.info.get("insights_memo", {}) and not any(r[2] == "warning" for r in self._outcomes(db, every)):
+            return []  # already loaded, and no warning sign was judged
         return _part(db, ("warning_rows", every, None), ("warning_rows", every, procedure_id), lambda rows: [r for r in rows if r[0] == procedure_id], lambda: list(db.exec(q)))
 
     def _warning_impact(self, db: Session, f: Filters, procedure_id: str, ladder: list[dict[str, Any]]) -> list[dict[str, Any]]:
