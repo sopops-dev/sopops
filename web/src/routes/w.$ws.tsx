@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, useLocation } from "@tanstack/react-router";
 import { Suspense, lazy, useEffect, useMemo } from "react";
 import { ErrorBanner } from "@/components/bits";
-import { Rail } from "@/components/layout";
+import { LoadingPage, Rail } from "@/components/layout";
 import { Notices } from "@/components/notices";
 import { SetupBar } from "@/components/setup-bar";
 import { q } from "@/lib/api";
@@ -42,7 +42,8 @@ function WorkspaceLayout() {
         <ErrorBanner error={error} />
       </main>
     );
-  if (!value) return <main className="px-8 py-6"><SkeletonRows /></main>;
+  if (!value)
+    return /^\/w\/[^/]+\/(?:setup|first-review|settings)(\/|$)/.test(pathname) ? <main className="px-8 py-6"><SkeletonRows /></main> : <LoadingPage ws={ws} />;
   // A workspace stored in an older sop format can only be converted (or its releases looked at).
   const convert = value.legacy && !pathname.includes("/releases");
   // Setup is a page of its own; Settings brings its own side menu in place of the mode's rail.

@@ -31,12 +31,13 @@ const NO_TEAM_PAGES = ["/support"];
 
 /**
  * With sign-in on: send people who aren't signed in to the sign-in page, and people in no org to "ask an owner".
- * With it off, every page shows as it always did.
+ * With it off, every page shows as it always did. `pending` shows until the server says who this is, so it can't hold
+ * anything of a team's.
  */
-export function AuthGate({ children }: { children: (auth: AuthState) => ReactNode }) {
+export function AuthGate({ pending, children }: { pending?: ReactNode; children: (auth: AuthState) => ReactNode }) {
   const auth = useAuth();
   const { pathname, searchStr } = useLocation();
-  if (auth.isPending) return <main className="px-8 py-6"><SkeletonRows /></main>;
+  if (auth.isPending) return pending ?? <main className="px-8 py-6"><SkeletonRows /></main>;
   if (auth.isError)
     return (
       <main className="px-8 py-6">
