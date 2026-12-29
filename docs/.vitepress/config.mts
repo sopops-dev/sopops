@@ -129,6 +129,11 @@ export default defineConfig({
         { text: "Import", link: "/api/import" },
         { text: "GitHub", link: "/api/github" },
       ] },
+      { text: "From the blog", items: [
+        { text: "Why voice agents skip steps", link: "https://sopops.dev/blog/why-voice-agents-skip-steps" },
+        { text: "SOP compliance tools compared", link: "https://sopops.dev/blog/best-voice-agent-sop-compliance-tools" },
+        { text: "sopops vs. Bluejay, Coval and Hamming", link: "https://sopops.dev/blog/how-to-choose-a-qa-tool-for-your-voice-agent" },
+      ] },
     ],
     socialLinks: [{ icon: "github", link: REPO }],
     search: { provider: "local" },

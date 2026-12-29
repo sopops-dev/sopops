@@ -37,3 +37,9 @@ curl -s -X POST -H "Content-Type: application/json" \
 `201` returns the new session's `id`. `401` means a missing or wrong token;
 `403`, a token without the `ingest` scope. The format is in
 [Sessions](api/sessions.md).
+
+## From the blog
+
+- [Why voice agents skip steps](https://sopops.dev/blog/why-voice-agents-skip-steps)
+- [SOP compliance tools compared](https://sopops.dev/blog/best-voice-agent-sop-compliance-tools)
+- [sopops vs. Bluejay, Coval and Hamming](https://sopops.dev/blog/how-to-choose-a-qa-tool-for-your-voice-agent)
