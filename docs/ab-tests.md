@@ -1,6 +1,6 @@
 # A/B tests
 
-Compare versions of an agent on your procedures: a different LLM, voice, speech model or release of your instructions. Results are under **Insights → A/B tests**.
+Compare versions of an agent on your procedures: a different LLM, voice, speech model or release of your instructions. Results are under **Insights > A/B tests**.
 
 ## How sopops tells versions apart
 
@@ -148,13 +148,13 @@ Values are strings. `sopops_*` keys in job or room metadata count too.
 
 ## ElevenLabs
 
-Add the API key under Settings → Platforms and set up the post-call webhook ([Connect](connect.md#connect-elevenlabs)). sopops reads each agent's LLM, temperature, TTS model, voice and speech-to-text provider, with a call's overrides on top. Two agents with different settings need nothing else.
+Add the API key under Settings > Platforms and set up the post-call webhook ([Connect](connect.md#connect-elevenlabs)). sopops reads each agent's LLM, temperature, TTS model, voice and speech-to-text provider, with a call's overrides on top. Two agents with different settings need nothing else.
 
 Send a test name or extra settings as dynamic variables: `sopops_test`, `sopops_version`, and so on. Both SDKs do this: `elevenlabs_session(sopops, agent, test=..., config=...)` in Python, `elevenLabsSession(sopops, { agent, test, config })` in TypeScript.
 
 ## Vapi
 
-With the end-of-call report on and the API key under Settings → Platforms, sopops reads the assistant's model, voice and transcriber, with the call's `assistantOverrides` on top. Put `sopops_test` and other settings in the call's or assistant's `metadata`.
+With the end-of-call report on and the API key under Settings > Platforms, sopops reads the assistant's model, voice and transcriber, with the call's `assistantOverrides` on top. Put `sopops_test` and other settings in the call's or assistant's `metadata`.
 
 ## Prompts built outside sopops
 

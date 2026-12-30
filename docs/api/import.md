@@ -21,7 +21,7 @@ Every way ends in a **proposal** you review and apply as drafts: agents, shared 
 | Endpoint | What it does |
 |---|---|
 | `GET /v1/onboarding/capabilities` | `{llm, model, platforms}`: whether sopops can extract with its own model. |
-| `POST /v1/onboarding/platform-agents` | `{platform: elevenlabs \| vapi, api_key}` → `[{id, name}]`: the agents the key can see. The key is used for this request only. |
+| `POST /v1/onboarding/platform-agents` | `{platform: elevenlabs \| vapi, api_key}` returns `[{id, name}]`: the agents the key can see. The key is used for this request only. |
 | `GET/POST /v1/workspaces/{ws}/imports` | List imports, or start one with sopops's model: `{sources: [{name, platform, platform_id?, prompt, tools}], platform?: {platform, api_key, agent_ids}, guidance?}`. `guidance` (up to 2000 characters) is how the user wants their instructions organized; the model follows it when splitting and structuring, and empty means the default choices. `503` if no model is configured. Runs in the background. |
 | `POST /v1/workspaces/{ws}/imports/agent` | `{mode: hosted \| repo, server_url?}`: start an import by Claude Code or Codex. Fields below. |
 | `POST /v1/workspaces/{ws}/imports/sop` | `{files?, from_repo?, originals?}`: import an existing sop project. Fields below. |
@@ -135,11 +135,11 @@ These take `Authorization: Bearer <onboarding token>`: scope `onboarding:write`,
 | `GET /v1/onboarding/session` | The workspace, import and mode the token is for: `{workspace, import_id, mode, repo, repo_branch, repo_path, repo_project, repo_auth, pr_url, scopes, expires_at}`. |
 | `GET /v1/onboarding/kickoff?server_url=` | `{instructions}`: the sopops-onboard skill and this session (what `get_kickoff` returns). |
 | `GET /v1/onboarding/guide` | `{guide, proposal_schema, finding_schema}`: the extraction rules and the JSON schemas. |
-| `POST /v1/onboarding/extraction` | `{prompts: [{name, platform, platform_id, prompt, tools}]}` → `{mode, instructions, inputs, originals, proposal_schema, next}`: each agent's instructions split into numbered units for the agent to classify. No model is called; nothing is stored. |
-| `POST /v1/onboarding/project` | `{proposal}` → `{files, issues, validation}`: the proposal as a sop project's files, written and checked with sop. Nothing is stored. |
+| `POST /v1/onboarding/extraction` | `{prompts: [{name, platform, platform_id, prompt, tools}]}` returns `{mode, instructions, inputs, originals, proposal_schema, next}`: each agent's instructions split into numbered units for the agent to classify. No model is called; nothing is stored. |
+| `POST /v1/onboarding/project` | `{proposal}` returns `{files, issues, validation}`: the proposal as a sop project's files, written and checked with sop. Nothing is stored. |
 | `POST /v1/onboarding/progress` | `{step, message}`: shown live on the import page. |
 | `PUT /v1/onboarding/proposal` | `{proposal, originals, findings?, notes?}`: replaces the import's proposal. Returns `{id, pushes, fidelity, issues}`. |
-| `POST /v1/onboarding/fidelity` | `{proposal, originals}` → `{fidelity, issues}`. Nothing is stored. |
+| `POST /v1/onboarding/fidelity` | `{proposal, originals}` returns `{fidelity, issues}`. Nothing is stored. |
 | `GET /v1/onboarding/skill` | `{name, text}`: SKILL.md, for `sopops-mcp install-skill`. No token. |
 | `POST /v1/onboarding/pull-request` | `{url}`: repo mode, the onboarding pull request the agent opened (`400` unless it's a pull request in the connected repository). sopops follows it from then on. |
 | `POST /v1/onboarding/pull-request/open` | `{description?}`: repo mode through the GitHub App (`repo_auth: "app"` in the session). sopops opens the onboarding pull request itself from the pushed proposal, and follows it. `POST /v1/workspaces/{ws}/imports/{id}/pull-request` does the same from the UI. |

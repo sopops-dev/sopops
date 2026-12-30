@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { type PatternsSearch, PatternsView } from "@/components/review";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { q } from "@/lib/api";
+import { prefs } from "@/lib/prefs";
 import { WatchesView } from "@/components/pattern-watches";
 import { VERDICTS } from "@/lib/review";
 
@@ -35,8 +37,13 @@ export const Route = createFileRoute("/w/$ws/patterns/")({
 function Patterns() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const hostedWatches =
-    useQuery(q.features()).data?.features.includes("pattern_watches") ?? false;
+  const features = useQuery(q.features());
+  const watches = features.data?.features.includes("pattern_watches");
+  // Until the server has said, what it said last time, so the tabs don't push the page down when they come.
+  const hostedWatches = watches ?? (features.isPending && prefs.get("patterns.watches") === "1");
+  useEffect(() => {
+    if (watches !== undefined) prefs.set("patterns.watches", watches ? "1" : "0");
+  }, [watches]);
   if (hostedWatches && search.view === "watches")
     return <WatchesView id={search.watch} />;
   if (!DEMO && search.view === "grouped") return <CorrectionQueueView hostedWatches={hostedWatches} />;

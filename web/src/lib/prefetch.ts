@@ -16,6 +16,7 @@ export function prefetchWorkspace(qc: QueryClient, ws: string) {
   quiet(qc.ensureQueryData(q.config(ws)));
   quiet(qc.ensureQueryData(q.draft(ws)));
   quiet(qc.ensureQueryData(q.releases(ws)));
+  quiet(qc.ensureQueryData(q.features())); // Patterns has a row of tabs only where the server has watches
   // Home shows nothing until it has these two, and the queues wait on the third.
   quiet(qc.ensureQueryData(q.ai(ws)));
   quiet(qc.ensureQueryData(firstSessionQuery(ws)));

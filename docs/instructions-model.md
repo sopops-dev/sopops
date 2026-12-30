@@ -101,7 +101,7 @@ variables:
 | `platform_id` | string | required | The agent's id on that platform: LiveKit `agent_name`, Vapi assistant id, ElevenLabs or Retell `agent_id`. Two agents can't point at the same platform agent. Together they form the agent's **platform ref**, e.g. `livekit:copper-wok-eastside`. |
 | `context` | string | `""` | Text only this agent gets. It goes first in its prompt. |
 | `blocks` | list of ids | `[]` | Shared instructions, procedures and groups, in prompt order. |
-| `variables` | map of string → string | `{}` | Values for <code v-pre>{{placeholders}}</code> in any block this agent uses. They override the workspace defaults. |
+| `variables` | map of string to string | `{}` | Values for <code v-pre>{{placeholders}}</code> in any block this agent uses. They override the workspace defaults. |
 
 ## Shared instructions
 
@@ -235,7 +235,7 @@ sops_heading: "## Procedures"
 
 | Field | Type | Default | Meaning | In the file |
 |---|---|---|---|---|
-| `variables` | map of string → string | `{}` | Default values for <code v-pre>{{placeholders}}</code>, for every agent. An agent's own `variables` win. | `variables` |
+| `variables` | map of string to string | `{}` | Default values for <code v-pre>{{placeholders}}</code>, for every agent. An agent's own `variables` win. | `variables` |
 | `procedures_heading` | string | `"## Procedures"` | Placed once, before the first procedure in each prompt. `""` for none. | `sops_heading` |
 
 ## Placeholders

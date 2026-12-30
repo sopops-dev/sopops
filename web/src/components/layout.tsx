@@ -34,13 +34,14 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import { type AuthState, q } from "@/lib/api";
 import { rq } from "@/lib/review";
 import { KIND, type ListKind } from "@/lib/kinds";
+import { lastHeight, useKeepHeight } from "@/lib/last-height";
 import { prefs } from "@/lib/prefs";
 import { railCols, setRailCollapsed, useRailCollapsed } from "@/lib/rail";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { type Ws, itemHref, settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { UserMenu } from "./account";
-import { RailSetUp } from "./checklist";
+import { RailSetUp, RailSetUpSpace } from "./checklist";
 import { HrefLink, useGo } from "./href-link";
 import { Logo } from "./logo";
 import { PublishButton } from "./publish";
@@ -51,7 +52,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
-import { SkeletonRows } from "./ui/skeleton";
+import { Skeleton, SkeletonRows } from "./ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /** Workspace-wide settings (tokens, GitHub repository, platforms, defaults), behind a gear. */
@@ -397,6 +398,21 @@ function useJumpKeys(ws: string) {
 
 const RAIL_SHOWN = 5;
 
+const railClosed = (ws: string, kind: ListKind) => prefs.get(`rail.${ws}.${kind}.collapsed`) !== "0"; // closed until someone opens it
+
+/** An open list's space while the workspace loads, as tall as the list was last time. */
+function RailListSpace({ ws, kind }: { ws: string; kind: ListKind }) {
+  const height = railClosed(ws, kind) ? 0 : lastHeight(`rail.${ws}.${kind}`);
+  if (!height) return null;
+  return (
+    <div aria-hidden className="flex flex-col justify-around overflow-hidden pr-2 pl-8" style={{ height }}>
+      {Array.from({ length: Math.max(1, Math.round(height / 28)) }, (_, i) => (
+        <Skeleton key={i} className={cn("h-3", ["w-3/4", "w-1/2", "w-2/3"][i % 3])} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * One of the team's lists under Instructions: its heading (a link to the list page) with a collapse chevron and + New,
  * then up to five items, with "Show all N" for the rest. The item for the page you're on always shows. Whether the
@@ -418,12 +434,13 @@ function RailList({
   items: { id: string; label: string; href: string; change?: string }[];
 }) {
   const pref = `rail.${ws}.${kind}.collapsed`;
-  const [closed, setClosed] = useState(() => prefs.get(pref) !== "0"); // closed until someone opens it
+  const [closed, setClosed] = useState(() => railClosed(ws, kind));
   const [all, setAll] = useState(false);
   const here = decodeURIComponent(useLocation().pathname);
   const isHere = (h: string) => here === decodeURIComponent(h) || here.startsWith(decodeURIComponent(h) + "/");
   const shown = all ? items : items.filter((it, i) => i < RAIL_SHOWN || isHere(it.href));
   const listId = `rail-${kind}`;
+  const list = useKeepHeight<HTMLDivElement>(`rail.${ws}.${kind}`, !all); // a load starts with the short list
   return (
     <div>
       <div className="hover:bg-muted has-[>div>[aria-current]]:bg-brand-soft flex items-center rounded-md">
@@ -453,7 +470,7 @@ function RailList({
         </Button>
       </div>
       {!closed && (
-        <div id={listId}>
+        <div id={listId} ref={list}>
           {shown.map((it) => (
             <RailLink key={it.id} href={it.href} change={it.change}>
               {it.label}
@@ -514,13 +531,21 @@ function RailPages({ ws, w, collapsed: c, needsReview, proposed, fineTune = true
   const list = (kind: ListKind, name: string, items: { id: string; label: string }[] = [], active?: boolean) => {
     const KindIcon = KIND_ICON[kind];
     const href = (id?: string) => itemHref(ws, kind, id);
-    if (c || !w) return <RailItem key={kind} collapsed={c} href={href()} icon={KindIcon} label={name} active={active} />;
+    const heading = <RailItem href={href()} icon={KindIcon} label={name} active={active} />;
+    if (c) return <RailItem key={kind} collapsed href={href()} icon={KindIcon} label={name} active={active} />;
+    if (!w)
+      return (
+        <div key={kind}>
+          {heading}
+          <RailListSpace ws={ws} kind={kind} />
+        </div>
+      );
     return (
       <RailList
         key={kind}
         ws={ws}
         kind={kind}
-        heading={<RailItem href={href()} icon={KindIcon} label={name} active={active} />}
+        heading={heading}
         count={items.length}
         onNew={() => go(href("new"))}
         items={items.map((it) => ({ ...it, href: href(it.id), change: w.changeOf(kind, it.id)?.change }))}
@@ -533,7 +558,7 @@ function RailPages({ ws, w, collapsed: c, needsReview, proposed, fineTune = true
   if (w?.legacy) return <RailGroup collapsed={c}>{releases}</RailGroup>;
   return (
     <>
-      {!c && w && <RailSetUp />}
+      {!c && (w ? <RailSetUp /> : <RailSetUpSpace ws={ws} />)}
       <RailGroup collapsed={c}>
         <RailItem collapsed={c} href={wsHref(ws)} icon={House} label="Home" active={home} />
       </RailGroup>

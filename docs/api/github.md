@@ -102,7 +102,7 @@ Repository events go to the sessions stream (`/v1/workspaces/{ws}/sessions/strea
 | `GET /v1/workspaces/{ws}/github/install?return_to=` | `{url}`: GitHub's install page with a signed `state`. GitHub returns to `/v1/github/setup`, which lets the workspace use the installation and redirects to `return_to?github_installation=<id>`. |
 | `GET /v1/workspaces/{ws}/github/installations` | `[{installation_id, account}]`: the installations this workspace may use. |
 | `GET /v1/workspaces/{ws}/github/installations/{id}/repositories` | `[{owner, repo, full_name, default_branch, private}]`. |
-| `POST /v1/github/app/manifest` | `{public_url, return_to, organization?, webhook_url?}` → `{action, manifest}`: the form to post to GitHub to create an App, with permissions and events filled in. GitHub returns to `/v1/github/app/manifest/callback`, which stores its id, key and webhook secret (encrypted). |
+| `POST /v1/github/app/manifest` | `{public_url, return_to, organization?, webhook_url?}` returns `{action, manifest}`: the form to post to GitHub to create an App, with permissions and events filled in. GitHub returns to `/v1/github/app/manifest/callback`, which stores its id, key and webhook secret (encrypted). |
 | `POST /v1/github/webhook` | GitHub's webhooks. |
 
 ```sh

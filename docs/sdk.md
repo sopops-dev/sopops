@@ -280,7 +280,7 @@ In Python `agent` is the third positional argument and the rest are keyword-only
 
 ## The ElevenLabs adapter
 
-`elevenlabs_session(client, agent, ...)` and `elevenLabsSession(sopops, input)` fetch the instructions and build the overrides that carry them, so the conversation runs the live release. `agent` is the raw ElevenLabs agent id, scoped to the `elevenlabs` platform, the way `attach` scopes a LiveKit name. The agent has to allow overriding its system prompt under Security → Overrides, or ElevenLabs refuses the session.
+`elevenlabs_session(client, agent, ...)` and `elevenLabsSession(sopops, input)` fetch the instructions and build the overrides that carry them, so the conversation runs the live release. `agent` is the raw ElevenLabs agent id, scoped to the `elevenlabs` platform, the way `attach` scopes a LiveKit name. The agent has to allow overriding its system prompt under Security > Overrides, or ElevenLabs refuses the session.
 
 ```python
 from sopops.elevenlabs import elevenlabs_session
