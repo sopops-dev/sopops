@@ -121,6 +121,11 @@ export const EMPTY_CONFIG = (workspace: string): ConfigResponse => ({
 
 const path = (workspace: string) => ({ path: { workspace } });
 
+/** Insights pages show the last saved numbers at once; while the server works out new ones, they ask again every few
+ * seconds, and otherwise `every` so often. */
+const SAVED = { saved: DEMO ? undefined : true };
+const again = (every: number | false) => (query: { state: { data?: { refreshing?: boolean } } }) => (query.state.data?.refreshing ? 3_000 : every);
+
 export const q = {
   auth: () => queryOptions({ queryKey: ["auth"], queryFn: () => call(sdk.authSession()), staleTime: 60_000 }),
   workspaces: () => queryOptions({ queryKey: ["workspaces"], queryFn: () => allRows((query) => sdk.listWorkspaces({ query })) }),
@@ -152,28 +157,29 @@ export const q = {
   tokens: (ws: string) => queryOptions({ queryKey: ["ws", ws, "tokens"], queryFn: () => allRows((query) => sdk.listTokens({ ...path(ws), query })) }),
   release: (ws: string, number: number) =>
     queryOptions({ queryKey: ["ws", ws, "release", number], queryFn: () => call(sdk.getRelease({ path: { workspace: ws, number } })), staleTime: Infinity }),
-  /** The last saved numbers at once; while the server works out new ones, asks again every few seconds. `every`: how often
-   * to ask otherwise. */
   insightsOverview: (ws: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "overview", f],
-      queryFn: () => call(sdk.insightsOverview({ path: { workspace: ws }, query: { ...insightQuery(f), saved: DEMO ? undefined : true } })),
-      refetchInterval: (query) => (query.state.data?.refreshing ? 3_000 : every),
+      queryFn: () => call(sdk.insightsOverview({ path: { workspace: ws }, query: { ...insightQuery(f), ...SAVED } })),
+      refetchInterval: again(every),
     }),
-  insightsProcedure: (ws: string, id: string, f: InsightFilters) =>
+  insightsProcedure: (ws: string, id: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "procedure", id, f],
-      queryFn: () => call(sdk.insightsProcedure({ path: { workspace: ws, procedure_id: id }, query: insightQuery({ ...f, procedure: undefined }) })),
+      queryFn: () => call(sdk.insightsProcedure({ path: { workspace: ws, procedure_id: id }, query: { ...insightQuery({ ...f, procedure: undefined }), ...SAVED } })),
+      refetchInterval: again(every),
     }),
-  insightsRule: (ws: string, procedureId: string, ruleId: string, f: InsightFilters) =>
+  insightsRule: (ws: string, procedureId: string, ruleId: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "rule", procedureId, ruleId, f],
-      queryFn: () => call(sdk.insightsRule({ path: { workspace: ws, procedure_id: procedureId, rule_id: ruleId }, query: insightQuery({ ...f, procedure: undefined }) })),
+      queryFn: () => call(sdk.insightsRule({ path: { workspace: ws, procedure_id: procedureId, rule_id: ruleId }, query: { ...insightQuery({ ...f, procedure: undefined }), ...SAVED } })),
+      refetchInterval: again(every),
     }),
-  insightsCompare: (ws: string, f: InsightFilters, a?: number, b?: number) =>
+  insightsCompare: (ws: string, f: InsightFilters, a?: number, b?: number, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "compare", f, a, b],
-      queryFn: () => call(sdk.insightsCompare({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), a, b } })),
+      queryFn: () => call(sdk.insightsCompare({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), a, b, ...SAVED } })),
+      refetchInterval: again(every),
     }),
   insightsVersions: (ws: string, f: InsightFilters, test?: string, v?: string[]) =>
     queryOptions({
@@ -196,8 +202,12 @@ export const q = {
   prices: (ws: string) => queryOptions({ queryKey: ["ws", ws, "model-prices"], queryFn: () => call(sdk.modelPrices({ query: { workspace: ws } })) }),
   ai: (ws: string) => queryOptions({ queryKey: ["ws", ws, "ai"], queryFn: () => call(sdk.getAiSettings({ path: { workspace: ws } })) }),
   analysis: (ws: string) => queryOptions({ queryKey: ["ws", ws, "analysis"], queryFn: () => call(sdk.getAnalysis({ path: { workspace: ws } })) }),
-  insightsReport: (ws: string, f: InsightFilters) =>
-    queryOptions({ queryKey: ["ws", ws, "insights", "report", f], queryFn: () => call(sdk.insightsReport({ path: { workspace: ws }, query: insightQuery(f) })) }),
+  insightsReport: (ws: string, f: InsightFilters, every: number | false = false) =>
+    queryOptions({
+      queryKey: ["ws", ws, "insights", "report", f],
+      queryFn: () => call(sdk.insightsReport({ path: { workspace: ws }, query: { ...insightQuery(f), ...SAVED } })),
+      refetchInterval: again(every),
+    }),
   patterns: (ws: string, procedure?: string) =>
     queryOptions({ queryKey: ["ws", ws, "patterns", procedure], queryFn: () => allPages((page) => sdk.listPatterns({ path: { workspace: ws }, query: { ...page, procedure } }), (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) })) }),
   pattern: (ws: string, id: string) =>

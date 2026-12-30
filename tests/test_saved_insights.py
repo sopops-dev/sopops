@@ -1,4 +1,4 @@
-"""The saved Insights overview: shown at once, refreshed behind the response, one refresh at a time."""
+"""Saved Insights results: shown at once, refreshed behind the response, one refresh at a time."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -73,15 +73,15 @@ def test_one_refresh_at_a_time_and_a_failed_one_waits(client, runs, monkeypatch)
     k = saved_insights.key(f, False, False)
     client.get(URL, params={"saved": True})
     age(client, timedelta(minutes=5))
-    assert saved_insights.overview(store, f, k)[1] is True
-    out, claimed = saved_insights.overview(store, f, k)
+    assert saved_insights.load(store, f, k)[1] is True
+    out, claimed = saved_insights.load(store, f, k)
     assert out["refreshing"] and claimed is False  # someone else has it
 
     monkeypatch.setattr(Insights, "overview", lambda self, f: 1 / 0)
     saved_insights.refresh_behind(store, f, k)  # logged, not raised
-    assert saved_insights.overview(store, f, k)[1] is False
+    assert saved_insights.load(store, f, k)[1] is False
     age(client, saved_insights.LEASE)
-    assert saved_insights.overview(store, f, k)[1] is True
+    assert saved_insights.load(store, f, k)[1] is True
 
 
 def test_old_results_are_not_shown_or_kept(client, runs):
@@ -105,7 +105,7 @@ def test_the_common_views_are_saved_before_anyone_asks(client, runs):
 
     assert saved_insights.warm(store) == 0  # still new enough
     age(client, saved_insights.WARM_EVERY)
-    assert saved_insights.overview(store, *view("7d"))[1] is True  # a page is refreshing this one
+    assert saved_insights.load(store, *view("7d"))[1] is True  # a page is refreshing this one
     assert saved_insights.warm(store) == 1 and runs[-1].end - runs[-1].start == timedelta(days=30)
 
 
@@ -129,3 +129,34 @@ def ingest(client, ws):
                                             "turns": [{"role": "user", "text": "Hello"}]},
                     headers={"Authorization": f"Bearer {client.post(f'{ws}/tokens').json()['token']}"})
     assert r.status_code < 300, r.text
+
+
+PAGES = {"procedure": "procedures/allergen-check", "rule": "procedures/allergen-check/rules/abc", "compare": "releases/compare", "report": "report"}
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_the_other_pages_are_saved_too(client, files, monkeypatch, name):
+    client.put(f"{WS}/files", json={"files": files})
+    ingest(client, WS)
+    now = datetime.now(timezone.utc)
+    window = {"start": (now - timedelta(days=7)).isoformat(), "end": now.isoformat()}
+    url, calls, real = f"{WS}/insights/{PAGES[name]}", [], getattr(Insights, name)
+    monkeypatch.setattr(Insights, name, lambda self, f, *args: (calls.append(args), real(self, f, *args))[1])
+    fresh = client.get(url, params=window).json()
+    assert fresh["computed_at"] is None and len(calls) == 1
+    first = client.get(url, params={"saved": True, **window}).json()
+    assert first["computed_at"] and not first["refreshing"]
+    assert {**first, "computed_at": None} == fresh
+    assert client.get(url, params={"saved": True, **window}).json() == first and len(calls) == 2
+    age(client, timedelta(minutes=5))
+    assert client.get(url, params={"saved": True, **window}).json()["refreshing"] and len(calls) == 3
+    assert not client.get(url, params={"saved": True, **window}).json()["refreshing"]
+
+
+def test_pages_do_not_share_results(client, runs):
+    for path in ("overview", *PAGES.values(), "procedures/other", "procedures/allergen-check/rules/def", "procedures/other/rules/abc"):
+        assert client.get(f"{WS}/insights/{path}", params={"saved": True}).status_code == 200
+    for a, b in ((1, 2), (2, 1), (1, None), (None, 1)):
+        client.get(f"{WS}/insights/releases/compare", params={"saved": True} | {k: v for k, v in (("a", a), ("b", b)) if v})
+    with Session(client.app.state.store.engine) as db:
+        assert len(db.exec(select(InsightResult)).all()) == 12

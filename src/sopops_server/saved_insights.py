@@ -1,11 +1,11 @@
-"""The last Insights overview per workspace and set of filters: shown at once, while a new one is worked out behind it.
+"""The last Insights results per workspace, page and set of filters: shown at once, while new ones are worked out behind them.
 
-A window of a busy workspace takes seconds to add up. `overview` answers with the saved result when there is one, and says
+A window of a busy workspace takes seconds to add up. `load` answers with the saved result when there is one, and says
 whether a newer one is on its way (`refreshing`); the caller then runs `refresh`. One refresh runs at a time per result,
 in any process: it claims the row first. A claim lapses after LEASE, so a refresh that failed or whose process stopped
 is tried again, though not on every request.
 
-`warm`, on a schedule, keeps the common views (WARM, no other filter) saved for every workspace with recent sessions, so
+`warm`, on a schedule, keeps the common overviews (WARM, no other filter) saved for every workspace with recent sessions, so
 that they are there the first time someone opens Insights."""
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import cache
 from typing import TYPE_CHECKING, Any
@@ -23,7 +24,8 @@ from sqlmodel import Session, delete, or_, select, update
 
 from .insights import WINDOWS, Filters
 from .orm import InsightResult, SessionRecord, Workspace
-from .schemas import OverviewResponse
+from .schemas import CompareResponse, OverviewResponse, ProcedureInsights, ReportResponse, RuleInsights
+from .schemas.insights import SavedResponse
 
 if TYPE_CHECKING:
     from .store import Store
@@ -33,7 +35,7 @@ log = logging.getLogger("sopops.insights")
 FRESH = timedelta(seconds=10)  # a result this new is shown as it is: longer than a page waits between looks (3 s)
 LEASE = timedelta(minutes=3)
 KEEP = timedelta(days=7)  # older results are neither shown nor kept
-WARM = ("7d", "30d")  # the windows `warm` keeps saved
+WARM = ("7d", "30d")  # the overview windows `warm` keeps saved
 WARM_EVERY = timedelta(hours=1)  # it leaves a newer result alone, so it can run more often to fill in missing ones
 
 
@@ -45,25 +47,41 @@ def _utc(at: datetime) -> datetime:
     return at.astimezone(timezone.utc) if at.tzinfo else at.replace(tzinfo=timezone.utc)  # SQLite drops the zone
 
 
+@dataclass(frozen=True)
+class View:
+    """One Insights page: a method of `Insights`, with what it takes besides the filters."""
+
+    name: str
+    args: tuple[Any, ...] = ()
+
+
+OVERVIEW = View("overview")
+MODELS: dict[str, type[SavedResponse]] = {"overview": OverviewResponse, "procedure": ProcedureInsights, "rule": RuleInsights,
+                                          "compare": CompareResponse, "report": ReportResponse}
+
+
 @cache
-def _shape() -> str:
-    return json.dumps(OverviewResponse.model_json_schema(), sort_keys=True)
+def _shape(name: str) -> str:
+    return json.dumps(MODELS[name].model_json_schema(), sort_keys=True)
 
 
-def key(f: Filters, start: bool, end: bool) -> str:
+def key(f: Filters, start: bool, end: bool, view: View = OVERVIEW) -> str:
     """The same view asked for again has the same key: a window ending now by its length, a given `start` or `end` as it
     is. The response's shape is part of it, so a release that changes the shape starts over."""
     window = [f.start.isoformat() if start else (f.end - f.start).total_seconds(), f.end.isoformat() if end else None]
-    return hashlib.sha256(json.dumps([window, f.agent, f.procedure, f.releases, f.channel, f.test, _shape()]).encode()).hexdigest()
+    parts: list[Any] = [window, f.agent, f.procedure, f.releases, f.channel, f.test, _shape(view.name)]
+    if view != OVERVIEW:
+        parts += [view.name, view.args]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def overview(store: Store, f: Filters, k: str) -> tuple[dict[str, Any], bool]:
-    """(the overview, whether the caller must now run `refresh`). Computes and saves it when nothing is saved."""
+def load(store: Store, f: Filters, k: str, view: View = OVERVIEW) -> tuple[dict[str, Any], bool]:
+    """(the results, whether the caller must now run `refresh`). Computes and saves it when nothing is saved."""
     I, now = InsightResult, _now()
     with Session(store.engine) as db:
         row = db.exec(select(I).where(I.workspace_id == f.workspace, I.key == k, I.computed_at > now - KEEP)).first()
         if row is None:
-            return refresh(store, f, k), False
+            return refresh(store, f, k, view), False
         out, at = row.result, _utc(row.computed_at)
         claimed = now - at > FRESH and _claim(db, row, now)
     return {**out, "computed_at": at, "refreshing": now - at > FRESH}, claimed
@@ -98,22 +116,22 @@ def warm(store: Store) -> int:
     return done
 
 
-def refresh(store: Store, f: Filters, k: str) -> dict[str, Any]:
-    out = OverviewResponse.model_validate(store.insights.overview(f)).model_dump(mode="json")
+def refresh(store: Store, f: Filters, k: str, view: View = OVERVIEW) -> dict[str, Any]:
+    out = MODELS[view.name].model_validate(getattr(store.insights, view.name)(f, *view.args)).model_dump(mode="json")
     now = _now()
     try:
         _save(store, f.workspace, k, out, now)
     except Exception:  # the numbers are still good to show
-        log.exception("couldn't save the Insights overview of %s", f.workspace)
+        log.exception("couldn't save the Insights %s of %s", view.name, f.workspace)
     return {**out, "computed_at": now, "refreshing": False}
 
 
-def refresh_behind(store: Store, f: Filters, k: str) -> bool:
+def refresh_behind(store: Store, f: Filters, k: str, view: View = OVERVIEW) -> bool:
     """`refresh` with nobody waiting for it; False if it failed. On a failure the claim stands, so the next try waits for LEASE."""
     try:
-        refresh(store, f, k)
+        refresh(store, f, k, view)
     except Exception:
-        log.exception("couldn't refresh the Insights overview of %s", f.workspace)
+        log.exception("couldn't refresh the Insights %s of %s", view.name, f.workspace)
         return False
     return True
 

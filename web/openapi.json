@@ -11372,6 +11372,18 @@
             }
           },
           {
+            "name": "saved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "default": false,
+              "title": "Saved"
+            },
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
+          },
+          {
             "name": "window",
             "in": "query",
             "required": false,
@@ -11578,6 +11590,18 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "saved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "default": false,
+              "title": "Saved"
+            },
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
           },
           {
             "name": "window",
@@ -11804,6 +11828,18 @@
               "title": "B"
             },
             "description": "Candidate release (default: the latest with sessions in the window)."
+          },
+          {
+            "name": "saved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "default": false,
+              "title": "Saved"
+            },
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
           },
           {
             "name": "window",
@@ -12205,6 +12241,18 @@
               "type": "string",
               "title": "Workspace"
             }
+          },
+          {
+            "name": "saved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "default": false,
+              "title": "Saved"
+            },
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
           },
           {
             "name": "window",
@@ -20159,6 +20207,25 @@
       },
       "CompareResponse": {
         "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At",
+            "description": "With `saved`: when these numbers were worked out."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
+            "default": false
+          },
           "filters": {
             "$ref": "#/components/schemas/FiltersOut"
           },
@@ -20235,6 +20302,8 @@
         },
         "type": "object",
         "required": [
+          "computed_at",
+          "refreshing",
           "filters",
           "thresholds",
           "a",
@@ -26138,6 +26207,25 @@
       },
       "OverviewResponse": {
         "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At",
+            "description": "With `saved`: when these numbers were worked out."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
+            "default": false
+          },
           "filters": {
             "$ref": "#/components/schemas/FiltersOut"
           },
@@ -26177,29 +26265,12 @@
             },
             "type": "array",
             "title": "Callouts"
-          },
-          "computed_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Computed At",
-            "description": "With `saved`: when these numbers were worked out."
-          },
-          "refreshing": {
-            "type": "boolean",
-            "title": "Refreshing",
-            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
-            "default": false
           }
         },
         "type": "object",
         "required": [
+          "computed_at",
+          "refreshing",
           "filters",
           "thresholds",
           "tiles",
@@ -26207,9 +26278,7 @@
           "scoreboard",
           "problems",
           "agents",
-          "callouts",
-          "computed_at",
-          "refreshing"
+          "callouts"
         ],
         "title": "OverviewResponse"
       },
@@ -28056,6 +28125,25 @@
       },
       "ProcedureInsights": {
         "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At",
+            "description": "With `saved`: when these numbers were worked out."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
+            "default": false
+          },
           "filters": {
             "$ref": "#/components/schemas/FiltersOut"
           },
@@ -28131,6 +28219,8 @@
         },
         "type": "object",
         "required": [
+          "computed_at",
+          "refreshing",
           "filters",
           "thresholds",
           "procedure_id",
@@ -30629,6 +30719,25 @@
       },
       "ReportResponse": {
         "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At",
+            "description": "With `saved`: when these numbers were worked out."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
+            "default": false
+          },
           "filters": {
             "$ref": "#/components/schemas/FiltersOut"
           },
@@ -30645,6 +30754,8 @@
         },
         "type": "object",
         "required": [
+          "computed_at",
+          "refreshing",
           "filters",
           "headline",
           "procedures"
@@ -31605,6 +31716,25 @@
       },
       "RuleInsights": {
         "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At",
+            "description": "With `saved`: when these numbers were worked out."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
+            "default": false
+          },
           "filters": {
             "$ref": "#/components/schemas/FiltersOut"
           },
@@ -31710,6 +31840,8 @@
         },
         "type": "object",
         "required": [
+          "computed_at",
+          "refreshing",
           "filters",
           "thresholds",
           "procedure_id",

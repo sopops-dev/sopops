@@ -16,7 +16,7 @@ import { Kpi, KpiGrid, RewordedTag, StatusBar, WidgetCard } from "./kit";
 import { LineageCard } from "./lineage";
 import { LIVE, scopeOf } from "./overview";
 import { BackBar, failFilter } from "./procedure";
-import { AsOf } from "./scope";
+import { SavedAsOf } from "./scope";
 
 const mergeCounts = (rs: RateOut[]) => rs.reduce<Record<string, number>>((acc, r) => {
   for (const [k, v] of Object.entries(r.counts)) acc[k] = (acc[k] ?? 0) + v;
@@ -25,7 +25,7 @@ const mergeCounts = (rs: RateOut[]) => rs.reduce<Record<string, number>>((acc, r
 
 export function RuleInsightsView({ procedureId, ruleId, filters, onFilters }: { procedureId: string; ruleId: string; filters: InsightFilters; onFilters: (f: InsightFilters) => void }) {
   const { ws, cfg } = useWs();
-  const res = useQuery({ ...q.insightsRule(ws, procedureId, ruleId, filters), ...LIVE });
+  const res = useQuery(q.insightsRule(ws, procedureId, ruleId, filters, LIVE.refetchInterval));
   const d = res.data;
   const { index } = usePatternIndex(ws);
   const reviewOf = (p: PatternOut) => {
@@ -40,7 +40,7 @@ export function RuleInsightsView({ procedureId, ruleId, filters, onFilters }: { 
   const warn = d?.kind === "warning";
   return (
     <div className="w-full min-w-0">
-      <BackBar href={insightsHref(ws, ["results", "procedures", procedureId], filters)} label={procName} filters={filters} onFilters={onFilters} status={<AsOf at={res.dataUpdatedAt} fetching={res.isFetching} onRefresh={() => void res.refetch()} />} />
+      <BackBar href={insightsHref(ws, ["results", "procedures", procedureId], filters)} label={procName} filters={filters} onFilters={onFilters} status={<SavedAsOf res={res} />} />
       <div className="grid gap-4">
         <section className="bg-card rounded-lg border px-4 py-4">
           <div className="text-muted-foreground text-xs">

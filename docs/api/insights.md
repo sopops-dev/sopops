@@ -38,7 +38,7 @@ All take the window filters plus `agent`, `procedure`, `release` (repeatable), `
 | `GET /v1/workspaces/{ws}/insights/versions?v=` | A/B tests. Fields below. |
 | `GET /v1/workspaces/{ws}/insights/report` | The review report: headline numbers (plus sessions with problems on more than one rule), then per procedure its themes, each with its patterns: the rule they're about, failure modes, example phrasings and the sessions. |
 
-The overview of a long window can take many seconds. With `saved=true` it answers at once with the last result for the same filters (up to 7 days old) and works out a new one behind it: `computed_at` says when the numbers are from, and while `refreshing` is true, asking again in a few seconds gets the new ones. The first request for a set of filters still waits, except the 7-day and 30-day windows with no other filter: those are saved ahead of time, about once an hour.
+Long windows can take many seconds. With `saved=true`, the overview, procedure, rule, compare and report endpoints answer at once with the last result for the same request (up to 7 days old) and work out a new one behind it: `computed_at` says when the numbers are from, and while `refreshing` is true, asking again in a few seconds gets the new ones. The first request for a page and set of filters still waits, except the overview for the 7-day and 30-day windows with no other filter: those are saved ahead of time, about once an hour.
 
 ```sh
 curl -s -H "Authorization: Bearer $SOPOPS_TOKEN" \

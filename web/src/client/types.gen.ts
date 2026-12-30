@@ -1695,6 +1695,18 @@ export type CompareRate = {
  * CompareResponse
  */
 export type CompareResponse = {
+    /**
+     * Computed At
+     *
+     * With `saved`: when these numbers were worked out.
+     */
+    computed_at: string | null;
+    /**
+     * Refreshing
+     *
+     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
+     */
+    refreshing: boolean;
     filters: FiltersOut;
     thresholds: Thresholds;
     /**
@@ -5179,6 +5191,18 @@ export type OverrideOut = {
  * OverviewResponse
  */
 export type OverviewResponse = {
+    /**
+     * Computed At
+     *
+     * With `saved`: when these numbers were worked out.
+     */
+    computed_at: string | null;
+    /**
+     * Refreshing
+     *
+     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
+     */
+    refreshing: boolean;
     filters: FiltersOut;
     thresholds: Thresholds;
     tiles: Tiles;
@@ -5199,18 +5223,6 @@ export type OverviewResponse = {
      * Callouts
      */
     callouts: Array<Callout>;
-    /**
-     * Computed At
-     *
-     * With `saved`: when these numbers were worked out.
-     */
-    computed_at: string | null;
-    /**
-     * Refreshing
-     *
-     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
-     */
-    refreshing: boolean;
 };
 
 /**
@@ -6190,6 +6202,18 @@ export type ProcedureIn = {
  * ProcedureInsights
  */
 export type ProcedureInsights = {
+    /**
+     * Computed At
+     *
+     * With `saved`: when these numbers were worked out.
+     */
+    computed_at: string | null;
+    /**
+     * Refreshing
+     *
+     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
+     */
+    refreshing: boolean;
     filters: FiltersOut;
     thresholds: Thresholds;
     /**
@@ -7803,6 +7827,18 @@ export type ReportProcedure = {
  * ReportResponse
  */
 export type ReportResponse = {
+    /**
+     * Computed At
+     *
+     * With `saved`: when these numbers were worked out.
+     */
+    computed_at: string | null;
+    /**
+     * Refreshing
+     *
+     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
+     */
+    refreshing: boolean;
     filters: FiltersOut;
     headline: ReportHeadline;
     /**
@@ -8304,6 +8340,18 @@ export type RuleDot = {
  * RuleInsights
  */
 export type RuleInsights = {
+    /**
+     * Computed At
+     *
+     * With `saved`: when these numbers were worked out.
+     */
+    computed_at: string | null;
+    /**
+     * Refreshing
+     *
+     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
+     */
+    refreshing: boolean;
     filters: FiltersOut;
     thresholds: Thresholds;
     /**
@@ -18750,6 +18798,12 @@ export type InsightsProcedureData = {
     };
     query?: {
         /**
+         * Saved
+         *
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         */
+        saved?: boolean;
+        /**
          * Window
          *
          * 24h, 7d, 30d, 90d or 365d, ending now (default 7d). Ignored when `start` is given.
@@ -18830,6 +18884,12 @@ export type InsightsRuleData = {
         workspace: string;
     };
     query?: {
+        /**
+         * Saved
+         *
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         */
+        saved?: boolean;
         /**
          * Window
          *
@@ -18915,6 +18975,12 @@ export type InsightsCompareData = {
          * Candidate release (default: the latest with sessions in the window).
          */
         b?: number | null;
+        /**
+         * Saved
+         *
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         */
+        saved?: boolean;
         /**
          * Window
          *
@@ -19067,6 +19133,12 @@ export type InsightsReportData = {
         workspace: string;
     };
     query?: {
+        /**
+         * Saved
+         *
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         */
+        saved?: boolean;
         /**
          * Window
          *

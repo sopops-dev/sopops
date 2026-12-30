@@ -28,7 +28,7 @@ import {
   problemsPeek,
   trendPeek,
 } from "./overview-sections";
-import { AsOf, InsightsShell } from "./scope";
+import { InsightsShell, SavedAsOf } from "./scope";
 
 export const scopeOf = (f: { start: string; end: string; agent?: string | null; releases?: number[]; channel?: string | null; test?: string | null }): Scope => ({
   start: f.start,
@@ -254,7 +254,7 @@ export function OverviewView({ filters, onFilters }: { filters: InsightFilters; 
       subtitle={<>How sessions went against your procedures over {windowPhrase(filters)}.</>}
       filters={filters}
       onFilters={onFilters}
-      status={<AsOf at={d?.computed_at ? Date.parse(d.computed_at) : res.dataUpdatedAt} fetching={res.isFetching || !!d?.refreshing} updating={d?.refreshing} onRefresh={() => void res.refetch()} />}
+      status={<SavedAsOf res={res} />}
     >
       {res.error && !d ? (
         <WidgetCard title="Results" error={res.error} onRetry={() => void res.refetch()} />
