@@ -1,6 +1,6 @@
 """The saved Insights overview: shown at once, refreshed behind the response, one refresh at a time."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from conftest import WS
@@ -91,3 +91,41 @@ def test_old_results_are_not_shown_or_kept(client, runs):
     assert not client.get(URL, params={"saved": True}).json()["refreshing"] and len(runs) == 3
     with Session(client.app.state.store.engine) as db:
         assert len(db.exec(select(InsightResult)).all()) == 1
+
+
+def test_the_common_views_are_saved_before_anyone_asks(client, runs):
+    store = client.app.state.store
+    assert saved_insights.warm(store) == 0  # no sessions yet
+    ingest(client, WS)
+    assert saved_insights.warm(store) == 2 and len(runs) == 2
+    for params in ({}, {"window": "7d"}, {"window": "30d"}):
+        out = client.get(URL, params={"saved": True, **params}).json()
+        assert not out["refreshing"] and out["tiles"]
+    assert len(runs) == 2
+
+    assert saved_insights.warm(store) == 0  # still new enough
+    age(client, saved_insights.WARM_EVERY)
+    assert saved_insights.overview(store, *view("7d"))[1] is True  # a page is refreshing this one
+    assert saved_insights.warm(store) == 1 and runs[-1].end - runs[-1].start == timedelta(days=30)
+
+
+def test_one_workspace_failing_does_not_stop_the_others(client, runs, monkeypatch):
+    client.put("/v1/workspaces/other/files", json={"files": {}})
+    ingest(client, WS)
+    ingest(client, "/v1/workspaces/other")
+    real = Insights.overview
+    monkeypatch.setattr(Insights, "overview", lambda self, f: 1 / 0 if f.workspace == "demo" else real(self, f))
+    assert saved_insights.warm(client.app.state.store) == 2 and {f.workspace for f in runs} == {"other"}
+
+
+def view(window):
+    f = Filters.make("demo", window)
+    return f, saved_insights.key(f, False, False)
+
+
+def ingest(client, ws):
+    at = datetime.now(timezone.utc) - timedelta(days=1)
+    r = client.post(f"{ws}/sessions", json={"platform": "livekit", "external_id": "s1", "agent": "tonys-pizza", "started_at": at.isoformat(),
+                                            "turns": [{"role": "user", "text": "Hello"}]},
+                    headers={"Authorization": f"Bearer {client.post(f'{ws}/tokens').json()['token']}"})
+    assert r.status_code < 300, r.text

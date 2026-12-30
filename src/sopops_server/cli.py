@@ -5,6 +5,7 @@ sopops grade-backfill [--batch-size N] [--database-url URL]
 sopops recluster [--workspace WS] [--procedure P] [--rule R] [--force] [--database-url URL]
 sopops calibrate --workspace WS [--procedure P] [--dry-run] [--database-url URL]
 sopops pr-status [--workspace WS] [--database-url URL]
+sopops warm-insights [--database-url URL]
 sopops lineage rebuild [--workspace WS] [--database-url URL]
 sopops patterns rename [--workspace WS] [--all] [--database-url URL]
 sopops reset-password EMAIL [--url URL] [--database-url URL]
@@ -24,7 +25,7 @@ import sys
 import uvicorn
 from pydantic import ValidationError
 
-from . import repo_sync
+from . import repo_sync, saved_insights
 from .app import create_app
 from .auth.service import Accounts
 from .db import database_url
@@ -35,13 +36,13 @@ from .schemas import SessionIn
 from .sop import Sop
 from .store import Store
 
-COMMANDS = ("grade-backfill", "serve", "import", "worker", "recluster", "calibrate", "pr-status", "lineage", "patterns", "reset-password")
+COMMANDS = ("grade-backfill", "serve", "import", "worker", "recluster", "calibrate", "pr-status", "warm-insights", "lineage", "patterns", "reset-password")
 
 
 def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     command = argv.pop(0) if argv and argv[0] in COMMANDS else "serve"
-    {"grade-backfill": grade_backfill, "serve": serve, "import": import_sessions, "worker": worker, "recluster": recluster, "calibrate": calibrate, "pr-status": pr_status,
+    {"grade-backfill": grade_backfill, "serve": serve, "import": import_sessions, "worker": worker, "recluster": recluster, "calibrate": calibrate, "pr-status": pr_status, "warm-insights": warm_insights,
      "lineage": lineage, "patterns": patterns, "reset-password": reset_password}[command](argv)
 
 
@@ -194,6 +195,15 @@ def pr_status(argv: list[str]) -> None:
     print("onboarding: " + ", ".join(f"{v} {k}" for k, v in out.items()))
     out = repo_sync.poll(store, args.workspace, force=True)
     print("repositories: " + ", ".join(f"{v} {k}" for k, v in out.items()))
+
+
+def warm_insights(argv: list[str]) -> None:
+    """Keep the common Insights views saved (what the Hatchet cron runs; without Hatchet, run it from cron)."""
+    parser = argparse.ArgumentParser(prog="sopops warm-insights", description="Work out the 7-day and 30-day Insights overview of every workspace with recent "
+                                     "sessions, unless one from the last hour is saved, so the page opens at once.")
+    parser.add_argument("--database-url", default=database_url())
+    args = parser.parse_args(argv)
+    print(f"{saved_insights.warm(Store(args.database_url, Sop()))} views refreshed")
 
 
 def lineage(argv: list[str]) -> None:
