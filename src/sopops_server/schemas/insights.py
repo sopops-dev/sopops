@@ -511,7 +511,7 @@ class ABTestOut(BaseModel):
     versions: int
 
 
-class VersionsResponse(BaseModel):
+class VersionsResponse(SavedResponse):
     filters: FiltersOut
     thresholds: Thresholds
     max_versions: int

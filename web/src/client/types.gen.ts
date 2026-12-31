@@ -12495,6 +12495,18 @@ export type VersionRuleCell = {
  * VersionsResponse
  */
 export type VersionsResponse = {
+    /**
+     * Computed At
+     *
+     * With `saved`: when these numbers were worked out.
+     */
+    computed_at: string | null;
+    /**
+     * Refreshing
+     *
+     * With `saved`: newer numbers are being worked out. Ask again in a few seconds.
+     */
+    refreshing: boolean;
     filters: FiltersOut;
     thresholds: Thresholds;
     /**
@@ -19084,6 +19096,24 @@ export type InsightsVersionsData = {
          * Version ids to compare, the baseline first (default: the most-run, oldest first; at most 5).
          */
         v?: Array<string> | null;
+        /**
+         * List Only
+         *
+         * List versions and tests without calculating a comparison.
+         */
+        list_only?: boolean;
+        /**
+         * Saved
+         *
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.
+         */
+        saved?: boolean;
+        /**
+         * Refresh
+         *
+         * With `saved`: work out a new one even if the last is under a minute old.
+         */
+        refresh?: boolean;
         /**
          * Window
          *

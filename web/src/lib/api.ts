@@ -182,10 +182,11 @@ export const q = {
       queryFn: (ctx) => call(sdk.insightsCompare({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), a, b, ...saved(ctx) } })),
       refetchInterval: again(every),
     }),
-  insightsVersions: (ws: string, f: InsightFilters, test?: string, v?: string[]) =>
+  insightsVersions: (ws: string, f: InsightFilters, test?: string, v?: string[], every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "versions", f, test, v],
-      queryFn: () => call(sdk.insightsVersions({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), test, v: v?.length ? v : undefined } })),
+      queryFn: (ctx) => call(sdk.insightsVersions({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), test, v, list_only: !DEMO && v === undefined ? true : undefined, ...saved(ctx) } })),
+      refetchInterval: again(every),
     }),
   usage: (ws: string, f: InsightFilters) => {
     const w = insightQuery(f);
@@ -236,7 +237,9 @@ const dayIso = (day: string, days = 0) => {
 };
 
 function insightQuery(f: InsightFilters) {
-  const custom = f.start ? { start: dayIso(f.start), end: f.end ? new Date(Math.min(Date.parse(dayIso(f.end, 1)) - 1, Date.now())).toISOString() : undefined } : null;
+  const last = f.end ? Date.parse(dayIso(f.end, 1)) - 1 : Infinity;
+  // Leaving the end open for a range through today keeps its saved result reusable as "now" moves.
+  const custom = f.start ? { start: dayIso(f.start), end: last <= Date.now() ? new Date(last).toISOString() : undefined } : null;
   return { window: custom ? undefined : (f.window ?? "7d"), ...custom, agent: f.agent, procedure: f.procedure, release: f.release?.length ? f.release : undefined, channel: f.channel };
 }
 

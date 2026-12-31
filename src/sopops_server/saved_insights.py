@@ -24,7 +24,7 @@ from sqlmodel import Session, delete, or_, select, update
 
 from .insights import WINDOWS, Filters
 from .orm import InsightResult, SessionRecord, Workspace
-from .schemas import CompareResponse, OverviewResponse, ProcedureInsights, ReportResponse, RuleInsights
+from .schemas import CompareResponse, OverviewResponse, ProcedureInsights, ReportResponse, RuleInsights, VersionsResponse
 from .schemas.insights import SavedResponse
 
 if TYPE_CHECKING:
@@ -57,7 +57,7 @@ class View:
 
 OVERVIEW = View("overview")
 MODELS: dict[str, type[SavedResponse]] = {"overview": OverviewResponse, "procedure": ProcedureInsights, "rule": RuleInsights,
-                                          "compare": CompareResponse, "report": ReportResponse}
+                                          "compare": CompareResponse, "report": ReportResponse, "versions": VersionsResponse}
 
 
 @cache

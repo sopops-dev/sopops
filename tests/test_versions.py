@@ -176,6 +176,47 @@ def test_without_a_test_every_version_in_the_window_counts(env):
     assert get(env, test="nope")["versions"] == []
 
 
+def test_picker_skips_comparison_queries(env, monkeypatch):
+    expected = get(env, test="haiku-vs-gpt")
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("The picker ran a comparison query")
+
+    for name in ("_checks", "_rule_rows", "_rule_texts"):
+        monkeypatch.setattr(type(env.store.insights), name, unexpected)
+    picker = get(env, test="haiku-vs-gpt", list_only=True)
+    for name in ("versions", "tests", "untagged"):
+        assert picker[name] == expected[name]
+    assert picker["baseline"] is None
+    assert picker["selected"] == picker["procedures"] == picker["rules"] == []
+
+
+def test_saved_versions_distinguish_the_picker_and_baseline_order(env, monkeypatch):
+    test = "haiku-vs-gpt"
+    picker = get(env, test=test, list_only=True, saved=True)
+    ids = [v["id"] for v in picker["versions"]]
+    first = get(env, test=test, v=ids, saved=True)
+    flipped = get(env, test=test, v=ids[::-1], saved=True)
+    assert first["baseline"] == ids[0] and flipped["baseline"] == ids[1]
+    assert all(x["computed_at"] and not x["refreshing"] for x in (picker, first, flipped))
+
+    cls = type(env.store.insights)
+    real, calls = cls.versions, []
+
+    def versions(self, *args):
+        calls.append(args)
+        return real(self, *args)
+
+    monkeypatch.setattr(cls, "versions", versions)
+    assert get(env, test=test, list_only=True, saved=True) == picker
+    assert get(env, test=test, v=ids, saved=True) == first
+    assert get(env, test=test, v=ids[::-1], saved=True) == flipped
+    assert not calls
+    assert get(env, test=test, v=ids, saved=True, refresh=True)["refreshing"]
+    assert len(calls) == 1
+    assert not get(env, test=test, v=ids, saved=True)["refreshing"]
+
+
 def test_a_prompt_is_stored_once_and_a_close_adds_settings(env):
     out = env.send(T0 + timedelta(hours=3), test="prompts", config={"prompt": "You are Tony's host.", "llm": "a/b"})
     again = env.send(T0 + timedelta(hours=3, minutes=1), test="prompts", config={"prompt": "You are Tony's host.", "llm": "a/b"})

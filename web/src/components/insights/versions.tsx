@@ -19,7 +19,7 @@ import { Button } from "../ui/button";
 import { Hint, OutcomeBar, OutcomeLegend, RateN, Skel, StatusBar, WidgetCard } from "./kit";
 import { LIVE } from "./overview";
 import { FlagTag } from "./procedure";
-import { AsOf, InsightsShell, Pick } from "./scope";
+import { InsightsShell, Pick, SavedAsOf } from "./scope";
 
 export const AB_DOCS = "https://github.com/sopops-dev/sopops/blob/main/docs/ab-tests.md";
 
@@ -514,7 +514,7 @@ function HowToRead({ minN, points }: { minN: number; points: number }) {
 export function VersionsView({ filters, onFilters, test, v, onTest, onPick }: { filters: InsightFilters; onFilters: (f: InsightFilters) => void; test?: string; v?: string[]; onTest: (t?: string) => void; onPick: (v: string[]) => void }) {
   const { ws } = useWs();
   const comparing = (v?.length ?? 0) >= 2;
-  const res = useQuery({ ...q.insightsVersions(ws, filters, test, comparing ? v : undefined), ...LIVE });
+  const res = useQuery(q.insightsVersions(ws, filters, test, comparing ? v : undefined, LIVE.refetchInterval));
   const d = res.data;
   const ready = d && d.versions.length >= 2;
   const t = d?.thresholds;
@@ -534,7 +534,7 @@ export function VersionsView({ filters, onFilters, test, v, onTest, onPick }: { 
       filters={filters}
       onFilters={onFilters}
       scope={{ release: false }}
-      status={<AsOf at={res.dataUpdatedAt} fetching={res.isFetching} onRefresh={() => void res.refetch()} />}
+      status={<SavedAsOf res={res} />}
     >
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-3">
