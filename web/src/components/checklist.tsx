@@ -9,13 +9,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { call, q, sdk } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCallsConnected, useFirstSession } from "@/lib/connected";
-import { platformName } from "@/lib/kinds";
 import { forgetHeight, lastHeight, useKeepHeight } from "@/lib/last-height";
-import { listNames, usePlatforms } from "@/lib/platforms";
+import { primaryPlatformLabel, usePlatforms } from "@/lib/platforms";
 import { checklist, setupHref, setupProgress, STEP_TITLE } from "@/lib/setup";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { HrefLink } from "./href-link";
+import { otelSettingsHref } from "./otel-capture";
 import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
 
@@ -38,7 +38,13 @@ function useItems(): Item[] | null {
   const members = useQuery({ queryKey: ["org", "members", "first-two"], queryFn: () => call(sdk.listMembers({ query: { limit: 2 } })), enabled: Boolean(auth?.required && auth.org) });
   const link = useQuery({ queryKey: ["org", "join-link"], queryFn: () => call(sdk.getJoinLink()), enabled: Boolean(auth?.required && manager) });
   if (session === undefined || !ai.data) return null;
-  const names = listNames(plats.shown.map(platformName));
+  const connectTitle =
+    plats.primary === "otel"
+      ? "Connect calls via OpenTelemetry"
+      : plats.primary
+        ? `Connect calls from ${primaryPlatformLabel(plats.primary)}`
+        : "Connect your calls";
+  const connectHref = plats.primary === "otel" ? otelSettingsHref(ws) : `${settingsHref(ws, "platforms")}?from=qa`;
   const items: Item[] = [
     { key: "blocks", title: "Learn how blocks work", text: "How sopops shares instructions across your agents.", href: "#", done: checklist.blocksSeen(ws), explain: true },
     { key: "models", title: "Connect your AI models", text: "sopops uses them to check every call.", href: settingsHref(ws, "checks"), done: ai.data.ready },
@@ -46,9 +52,9 @@ function useItems(): Item[] | null {
     { key: "publish", title: "Publish your first release", text: "Agents get their instructions from it.", href: wsHref(ws, "changes"), done: releases.length > 0 },
     {
       key: "connect",
-      title: `Connect calls from ${names}`,
+      title: connectTitle,
       text: "So each call comes back to be checked.",
-      href: `${settingsHref(ws, "platforms")}?from=qa`,
+      href: connectHref,
       done: connected,
     },
     { key: "session", title: "See your first session", text: "A call or chat, checked against your procedures.", href: wsHref(ws, "sessions"), done: session },

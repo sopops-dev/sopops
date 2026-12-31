@@ -3,6 +3,7 @@
 // brand colour. ElevenLabs ships only a wordmark, so its mark is the wordmark's two bars.
 
 import type { ReactNode } from "react";
+import { Activity } from "lucide-react";
 
 import { platformName } from "@/lib/kinds";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,7 @@ const PLATFORM_ICONS: Record<string, (p: IconProps) => ReactNode> = {
   livekit: (p) => <LiveKitIcon {...p} />,
   elevenlabs: (p) => <ElevenLabsIcon {...p} />,
   vapi: (p) => <VapiIcon {...p} />,
+  otel: ({ size, className }) => <Activity size={size} className={cn("shrink-0", className)} aria-hidden="true" />,
 };
 
 /** The platform's logo, or nothing for a platform without one. */

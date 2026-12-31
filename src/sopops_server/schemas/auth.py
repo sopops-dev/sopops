@@ -5,13 +5,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .base import BaseModel
 
 Role = Literal["owner", "admin", "member"]
 Platform = Literal["livekit", "elevenlabs", "vapi"]
-PlatformPick = Literal["livekit", "elevenlabs", "vapi", "other"]
+PrimaryPlatform = Literal["livekit", "elevenlabs", "vapi", "otel"]
+PlatformPick = Literal["livekit", "elevenlabs", "vapi", "otel", "other"]
 
 
 class ProviderOut(BaseModel):
@@ -42,13 +43,44 @@ class OrgSummary(BaseModel):
 
 
 class PlatformsOut(BaseModel):
-    selected: list[PlatformPick] | None = Field(description="What the team picked. `other`: something else, or not sure yet. None: nobody has "
-                                                "picked yet.")
-    shown: list[Platform] = Field(description="The platforms the app shows: the ones picked, or all of them when none of them was picked.")
+    primary: PrimaryPlatform | None = Field(
+        description="The team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`). None until picked, or unset after migrating a legacy multi-platform selection."
+    )
+    selected: list[PrimaryPlatform] | None = Field(
+        description="Compatibility array mirror of `primary`: None when never picked, `[primary]` when set, or `[]` when a legacy multi-platform selection is unset."
+    )
+    shown: list[Platform] = Field(
+        description="Native platforms shown by the app. Always returns all native platforms (`livekit`, `elevenlabs`, `vapi`)."
+    )
 
 
 class PlatformsIn(BaseModel):
-    platforms: list[PlatformPick] = Field(min_length=1, max_length=4)
+    primary: PrimaryPlatform | None = Field(
+        None,
+        description="The team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`).",
+    )
+    platforms: list[PlatformPick] | None = Field(
+        None,
+        description="Compatibility single-element list (`livekit`, `elevenlabs`, `vapi`, `otel`, or legacy `other`). Multi-value writes are rejected.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_choice(self) -> PlatformsIn:
+        if self.primary is None and self.platforms is None:
+            raise ValueError("pick a primary platform")
+        if self.platforms is not None:
+            if len(self.platforms) != 1:
+                raise ValueError("pick exactly one primary platform")
+            mapped: PrimaryPlatform = "otel" if self.platforms[0] == "other" else self.platforms[0]
+            if self.primary is not None and self.primary != mapped:
+                raise ValueError("primary and platforms must agree")
+            self.primary = mapped
+        return self
+
+    @property
+    def chosen(self) -> PrimaryPlatform:
+        assert self.primary is not None
+        return self.primary
 
 
 class AuthState(BaseModel):
@@ -62,7 +94,7 @@ class AuthState(BaseModel):
                                                  "password and a new team they own.")
     demo_workspace: str | None = Field(None, description="SOPOPS_DEMO_WORKSPACE: a workspace anyone signed in can look at (and take the tour in), and "
                                                          "nobody outside its org can change. None: there's no demo.")
-    platforms: PlatformsOut | None = Field(None, description="The platforms the org you're working in uses (with sign-in off, the first org's). "
+    platforms: PlatformsOut | None = Field(None, description="The primary call platform for the org you're working in (with sign-in off, the first org's). "
                                            "None when you're not signed in, or in no org.")
 
 
@@ -237,7 +269,7 @@ class JoinInfo(BaseModel):
     role: Role = Field(description="The role people join with.")
     expires_at: datetime
     member: bool = Field(description="You're in this team already.")
-    needs_platforms: bool = Field(description="Nobody in the team has picked its platforms yet: whoever joins next is asked.")
+    needs_platforms: bool = Field(description="Nobody in the team has picked its primary call platform yet: whoever joins next is asked.")
 
 
 class JoinIn(BaseModel):

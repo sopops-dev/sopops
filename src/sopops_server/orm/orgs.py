@@ -9,10 +9,12 @@ from sqlmodel import JSON, Boolean, Column, DateTime, Field, SQLModel, String, t
 
 class Org(SQLModel, table=True):
     """A team: it owns workspaces, and people join it as members. `allowed_domains`: email domains (`example.com`)
-    whose verified addresses may join as members without an invite. `platforms`: the voice platforms the team said it
-    uses (`livekit`, `elevenlabs`, `vapi`, `other`), so the app shows only those; None until someone picks, which shows
-    them all. `support_access`: whether this sopops's own support staff may open a support session on the
-    org's workspace (on by default; an owner or admin turns it off, and then starting one is refused).
+    whose verified addresses may join as members without an invite. `platforms`: the team's primary call platform
+    (`livekit`, `elevenlabs`, `vapi`, or `otel`), stored as a single-element list for compatibility; None until
+    someone picks; `[]` when a legacy multi-platform selection was migrated to unset so existing work continues and
+    an owner or admin picks one in Settings. `support_access`: whether this sopops's own support staff may open a
+    support session on the org's workspace (on by default; an owner or admin turns it off, and then starting one is
+    refused).
 
     `external_id`: the team this one mirrors at a login provider that owns the teams, as
     `<provider>:<their org id>`, so two providers can't collide. NULL for every team made here, and that is

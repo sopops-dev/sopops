@@ -14,6 +14,8 @@ import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { apiOrigin } from "@/lib/paths";
+import { HrefLink } from "./href-link";
+import { otelSettingsHref } from "./otel-capture";
 
 type Scope = "ingest" | "runtime" | "config";
 
@@ -80,7 +82,8 @@ export function TokensPanel() {
         </p>
         <ul className="grid list-disc gap-1 pl-5">
           <li>
-            <b className="text-foreground">ingest</b> sends sessions to <code className="break-all">{url}/sessions</code>.
+            <b className="text-foreground">ingest</b> sends finished sessions to <code className="break-all">{url}/sessions</code> or captures calls through{" "}
+            <HrefLink href={otelSettingsHref(ws)}>OpenTelemetry</HrefLink>.
           </li>
           <li>
             <b className="text-foreground">runtime</b> fetches instructions (<code>…/agents/&lt;agent&gt;</code>) and answers call-start webhooks. Once your
@@ -138,7 +141,13 @@ export function TokensPanel() {
           <Label htmlFor="tok-name" className="text-sm">
             Name
           </Label>
-          <Input id="tok-name" className="h-8 w-[200px]" placeholder={`e.g. ${platformName(plats.first)} agents`} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id="tok-name"
+            className="h-8 w-[200px]"
+            placeholder={plats.primary === "otel" ? "e.g. OpenTelemetry exporter" : `e.g. ${platformName(plats.defaultAgentPlatform)} agents`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
         <fieldset className="flex flex-wrap h-8 items-center gap-3">
           <legend className="sr-only">Scopes</legend>

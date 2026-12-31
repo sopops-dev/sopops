@@ -1,6 +1,6 @@
 // Runtime delivery: each platform's card (delivery mode, credentials, capture) in Settings, and push results (a release).
 import { useTablePage } from "./table-page";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Cable, Copy, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { PlatformIcon, PlatformLabel } from "./brand-icon";
 import { Backfill } from "./backfill";
 import { LiveKitCapture, SessionsBack } from "./capture";
 import { ConnectGuide } from "./connect-guide";
+import { OtelCapture } from "./otel-capture";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -58,52 +59,59 @@ export function RuntimePanels() {
       <Panel
         title={
           <span className="flex items-center gap-2">
-            <Cable className="size-4" /> What each platform needs
+            <Cable className="size-4" /> What each integration supports
           </span>
         }
       >
-        <ConnectGuide />
+        <ConnectGuide showOtel={false} />
       </Panel>
     </>
   );
 }
 
-/** One card per platform the team uses, and per other platform that has something saved already: its keys and capture. */
+/** Every integration stays visible; the team's primary platform is highlighted and shown first. */
 function PlatformsPanels() {
   const { ws } = useWs();
   const plats = usePlatforms();
   const creds = useTablePage(keyOf(ws, "platforms"), (query) => sdk.listPlatforms({ path: { workspace: ws }, query }));
-  const capture = useQuery({ queryKey: keyOf(ws, "capture"), queryFn: () => call(sdk.getCapture({ path: { workspace: ws } })) });
-  const livekit = plats.has("livekit") || Boolean(capture.data?.livekit.connected);
-  const saved = (p: Platform) => (p === "elevenlabs" ? Boolean(capture.data?.elevenlabs.post_call_secret.set || capture.data?.elevenlabs.last_post_call_at) : false);
-  const rows = (creds.data ?? []).filter((c) => plats.has(c.platform) || c.api_key.set || c.webhook_secret.set || saved(c.platform));
+  const byPlatform = new Map((creds.data ?? []).map((c) => [c.platform, c]));
+  const order = (["livekit", "elevenlabs", "vapi", "otel"] as const).slice().sort((a, b) => (a === plats.primary ? -1 : b === plats.primary ? 1 : 0));
   return (
     <>
       {creds.isError && <ErrorBanner error={creds.error} />}
-      {livekit && (
-        <PlatformPanel platform="livekit">
-          <div className="text-muted-foreground mb-4 flex flex-wrap items-center gap-2 text-sm opacity-70">
-            <span className="w-48">Delivery</span>
-            <span>Always pulled at call start, by <code>attach</code> in your agent. LiveKit has nothing to push to.</span>
-          </div>
-          <LiveKitCapture />
-        </PlatformPanel>
-      )}
-      {rows.map((c) => (
-        <PlatformPanel key={c.platform} platform={c.platform}>
-          <PlatformRow creds={c} />
-        </PlatformPanel>
-      ))}
+      {order.map((p) => {
+        const isPrimary = plats.primary === p;
+        if (p === "otel") return <OtelCapture key="otel" primary={isPrimary} />;
+        if (p === "livekit") {
+          return (
+            <PlatformPanel key="livekit" platform="livekit" primary={isPrimary}>
+              <div className="text-muted-foreground mb-4 flex flex-wrap items-center gap-2 text-sm opacity-70">
+                <span className="w-48">Delivery</span>
+                <span>Always pulled at call start, by <code>attach</code> in your agent. LiveKit has nothing to push to.</span>
+              </div>
+              <LiveKitCapture />
+            </PlatformPanel>
+          );
+        }
+        const row = byPlatform.get(p);
+        if (!row) return null;
+        return (
+          <PlatformPanel key={p} platform={p} primary={isPrimary}>
+            <PlatformRow creds={row} />
+          </PlatformPanel>
+        );
+      })}
     </>
   );
 }
 
-function PlatformPanel({ platform, children }: { platform: Platform | "livekit"; children: ReactNode }) {
+function PlatformPanel({ platform, primary, children }: { platform: Platform | "livekit"; primary?: boolean; children: ReactNode }) {
   return (
     <Panel
       title={
         <span className="flex items-center gap-2">
           <PlatformIcon platform={platform} size={16} /> {platformName(platform)}
+          {primary && <Tag className="bg-brand-soft text-primary border-transparent">Primary</Tag>}
         </span>
       }
     >

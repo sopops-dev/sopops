@@ -151,6 +151,28 @@ import { attach } from "sopops/livekit";
 const ins = await attach(ctx, session, { agent: "tonys-pizza" });
 ```
 
+### OpenTelemetry
+
+Send OTLP/HTTP to the workspace with `Authorization: Bearer <token>` and the `ingest` scope.
+
+- `POST /v1/workspaces/{ws}/otel/v1/traces` accepts `ExportTraceServiceRequest`.
+- `POST /v1/workspaces/{ws}/otel/v1/logs` accepts `ExportLogsServiceRequest`.
+- Both accept `application/x-protobuf` or `application/json`. Gzip is optional. The body limit is 10 MiB before and after decompression.
+- Success is `200` with an empty OTLP export response in the same format. Unrelated telemetry is acknowledged without creating a session.
+
+The receiver groups recognized spans and logs into sessions with `platform: "otel"`.
+
+- Set `sopops.session_id` on each record or its resource for a stable ID across traces, logs, and post-call delivery.
+- Otherwise, the receiver uses the first populated attribute in this order: `session.id`, `gen_ai.conversation.id`, `conversation.id`, `conversation_id`, `vapi.call.id`, `elevenlabs.conversation_id`, `call.id`, `telephony.call_id`, `lk.room_sid`, `room_id`, `room.sid`, `job_id`. It falls back to the trace ID. A conversation ID found on a parent span can be applied to related spans in the same export. Across exports, stamp the ID on each record.
+- Pipecat defaults to the trace ID because its speech spans do not all carry `conversation.id`. The conversation ID is kept in `metadata.otel_conversation_id` once it arrives.
+- Set `sopops.agent` to the SOP agent ID or its qualified platform ref, such as `livekit:front-desk`. Optional attributes include `sopops.release`, `sopops.channel`, `sopops.test` and `sopops.config.<key>`.
+
+The receiver reads LiveKit turn and function-tool fields, Pipecat speech and tool spans, GenAI messages and tool attributes, and OpenInference message attributes. For a custom source, emit a log with `sopops.role` and a text body. Use `user`, `agent`, `tool`, or `system` for the role.
+
+A completed `conversation`, `agent_session`, or root `call` span closes the session. A log named `session.ended` or `conversation.ended` can also close it. Send the end marker after the final turns and tool results, or include them in the same export. Span and log retries do not append the same event twice. If the sender cannot deliver an end marker, the existing idle timeout closes the session as incomplete.
+
+To send a complete transcript after hangup, use `POST /v1/workspaces/{ws}/sessions` with `platform: "otel"` and the same `external_id`. That replaces any streamed copy, even after it was closed. See the [OpenTelemetry guide](../opentelemetry.md) for exporter setup and a smoke test.
+
 ### Backfill from ElevenLabs or Vapi
 
 Brings in the last 7 days of calls from a platform's API, using the API key stored under `runtime/platforms`, for each agent at head on that platform. An owner or admin can use these. `platform` is `elevenlabs` or `vapi`.

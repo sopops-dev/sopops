@@ -1,0 +1,194 @@
+{
+  "description": "Sanitized synthetic Retell AI webhook fixtures for Maple Returns. Contains zero secrets or real customer data.",
+  "calls": {
+    "live_followed": {
+      "call_id": "retell_call_live_001",
+      "expected_result": "followed",
+      "events": [
+        {
+          "event": "transcript_updated",
+          "call": {
+            "call_id": "retell_call_live_001",
+            "agent_id": "returns-line",
+            "call_type": "phone_call",
+            "start_timestamp": 1763222400000,
+            "metadata": {
+              "sopops_release": 1,
+              "channel": "voice"
+            },
+            "transcript_with_tool_calls": [
+              {
+                "role": "user",
+                "content": "Hi, I need to return a jacket from order MR-7104.",
+                "words": [{"start": 0.4, "end": 3.1}]
+              },
+              {
+                "role": "agent",
+                "content": "I can help with that. Let me verify order MR-7104 for return eligibility.",
+                "words": [{"start": 3.4, "end": 6.8}]
+              },
+              {
+                "role": "tool_call_invocation",
+                "tool_call_id": "tc_mr_7104",
+                "name": "check_return_eligibility",
+                "arguments": "{\"order_id\":\"MR-7104\",\"item\":\"jacket\"}",
+                "time_sec": 7.0
+              }
+            ]
+          }
+        },
+        {
+          "event": "transcript_updated",
+          "call": {
+            "call_id": "retell_call_live_001",
+            "agent_id": "returns-line",
+            "call_type": "phone_call",
+            "start_timestamp": 1763222400000,
+            "metadata": {
+              "sopops_release": 1,
+              "channel": "voice"
+            },
+            "transcript_with_tool_calls": [
+              {
+                "role": "user",
+                "content": "Hi, I need to return a jacket from order MR-7104.",
+                "words": [{"start": 0.4, "end": 3.1}]
+              },
+              {
+                "role": "agent",
+                "content": "I can help with that. Let me verify order MR-7104 for return eligibility.",
+                "words": [{"start": 3.4, "end": 6.8}]
+              },
+              {
+                "role": "tool_call_invocation",
+                "tool_call_id": "tc_mr_7104",
+                "name": "check_return_eligibility",
+                "arguments": "{\"order_id\":\"MR-7104\",\"item\":\"jacket\"}",
+                "time_sec": 7.0
+              },
+              {
+                "role": "tool_call_result",
+                "tool_call_id": "tc_mr_7104",
+                "name": "check_return_eligibility",
+                "content": "{\"eligible\":true,\"return_window_days\":30,\"refund_method\":\"original payment method after inspection\"}",
+                "time_sec": 8.1
+              },
+              {
+                "role": "agent",
+                "content": "Your jacket is eligible under our 30-day return window. Once our warehouse inspects it, your refund goes back to your original payment method.",
+                "words": [{"start": 8.5, "end": 14.2}]
+              }
+            ]
+          }
+        },
+        {
+          "event": "call_ended",
+          "call": {
+            "call_id": "retell_call_live_001",
+            "agent_id": "returns-line",
+            "call_type": "phone_call",
+            "start_timestamp": 1763222400000,
+            "end_timestamp": 1763222424000,
+            "disconnection_reason": "user_hangup",
+            "metadata": {
+              "sopops_release": 1,
+              "channel": "voice"
+            },
+            "transcript_with_tool_calls": [
+              {
+                "role": "user",
+                "content": "Hi, I need to return a jacket from order MR-7104.",
+                "words": [{"start": 0.4, "end": 3.1}]
+              },
+              {
+                "role": "agent",
+                "content": "I can help with that. Let me verify order MR-7104 for return eligibility.",
+                "words": [{"start": 3.4, "end": 6.8}]
+              },
+              {
+                "role": "tool_call_invocation",
+                "tool_call_id": "tc_mr_7104",
+                "name": "check_return_eligibility",
+                "arguments": "{\"order_id\":\"MR-7104\",\"item\":\"jacket\"}",
+                "time_sec": 7.0
+              },
+              {
+                "role": "tool_call_result",
+                "tool_call_id": "tc_mr_7104",
+                "name": "check_return_eligibility",
+                "content": "{\"eligible\":true,\"return_window_days\":30,\"refund_method\":\"original payment method after inspection\"}",
+                "time_sec": 8.1
+              },
+              {
+                "role": "agent",
+                "content": "Your jacket is eligible under our 30-day return window. Once our warehouse inspects it, your refund goes back to your original payment method.",
+                "words": [{"start": 8.5, "end": 14.2}]
+              },
+              {
+                "role": "user",
+                "content": "Great, where will the return label go?",
+                "words": [{"start": 15.0, "end": 17.5}]
+              },
+              {
+                "role": "agent",
+                "content": "Your prepaid return label is on its way to your account email. Refunds process to your original payment method after warehouse inspection.",
+                "words": [{"start": 18.0, "end": 23.4}]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "postonly_deviated": {
+      "call_id": "retell_call_postonly_002",
+      "expected_result": "deviated",
+      "events": [
+        {
+          "event": "call_analyzed",
+          "call": {
+            "call_id": "retell_call_postonly_002",
+            "agent_id": "returns-line",
+            "call_type": "phone_call",
+            "start_timestamp": 1763222500000,
+            "end_timestamp": 1763222518000,
+            "disconnection_reason": "agent_hangup",
+            "metadata": {
+              "sopops_release": 1,
+              "channel": "voice"
+            },
+            "call_analysis": {
+              "call_successful": true,
+              "user_sentiment": "Positive"
+            },
+            "transcript_with_tool_calls": [
+              {
+                "role": "user",
+                "content": "I want to return a wool sweater from order MR-8832 and get my refund.",
+                "words": [{"start": 0.5, "end": 4.2}]
+              },
+              {
+                "role": "tool_call_invocation",
+                "tool_call_id": "tc_mr_8832",
+                "name": "check_return_eligibility",
+                "arguments": "{\"order_id\":\"MR-8832\",\"item\":\"wool sweater\"}",
+                "time_sec": 4.8
+              },
+              {
+                "role": "tool_call_result",
+                "tool_call_id": "tc_mr_8832",
+                "name": "check_return_eligibility",
+                "content": "{\"eligible\":true,\"return_window_days\":30,\"refund_method\":\"original payment method after inspection\"}",
+                "time_sec": 5.9
+              },
+              {
+                "role": "agent",
+                "content": "You are inside the 30-day return window, and I can give you an instant refund right now before inspection back to your original payment method.",
+                "words": [{"start": 6.4, "end": 13.5}]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

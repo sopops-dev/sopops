@@ -3,12 +3,12 @@
 // agents, publishing and connecting calls). The steps before the team exists (name, email and password, team name)
 // are on /welcome; joining a team is on /join.
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, CircleHelp, Copy } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ArrowLeft, Check, Copy } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { type JoinLinkCreated, call, sdk } from "@/lib/api";
-import { platformName, plural, when } from "@/lib/kinds";
-import { ALL_PLATFORMS, type PlatformPick, listNames, platformsOf, usePlatforms } from "@/lib/platforms";
+import { plural, when } from "@/lib/kinds";
+import { type PrimaryPlatform, platformsOf, primaryPlatformLabel, usePlatforms } from "@/lib/platforms";
 import { FLOWS, type Flow, STEP_TITLE, type StepKey, checklist, nextStep, prevStep, setupHref, setupProgress, stepNumber } from "@/lib/setup";
 import { useAuth } from "@/lib/auth";
 import { useCallsConnected } from "@/lib/connected";
@@ -16,12 +16,13 @@ import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { fmtDay } from "@/lib/format";
 import { AIModelsForm, useAISettings } from "./ai-models";
-import { Banner } from "./bits";
+import { Banner, Tag } from "./bits";
 import { PlatformIcon } from "./brand-icon";
 import { ConnectGuide } from "./connect-guide";
 import { useGo } from "./href-link";
 import { Logo } from "./logo";
 import { BlocksExample } from "./onboarding/blocks-diagram";
+import { otelSettingsHref } from "./otel-capture";
 import { Button } from "./ui/button";
 import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -138,43 +139,73 @@ export function StepShell({
   );
 }
 
-// --- platforms -------------------------------------------------------------------------------------------
+// --- primary call platform -------------------------------------------------------------------------------
 
-const PICKS: { value: PlatformPick; label: string; text: string }[] = [
-  { value: "livekit", label: "LiveKit", text: "LiveKit agents" },
-  { value: "elevenlabs", label: "ElevenLabs", text: "ElevenLabs agents" },
-  { value: "vapi", label: "Vapi", text: "Vapi assistants" },
-  { value: "other", label: "Something else", text: "Or not sure yet" },
+const PICKS: { value: PrimaryPlatform; label: string; badge: string; text: string }[] = [
+  {
+    value: "livekit",
+    label: "LiveKit",
+    badge: "Native",
+    text: "SDK attachment or Cloud webhook capture, plus instruction delivery.",
+  },
+  {
+    value: "elevenlabs",
+    label: "ElevenLabs",
+    badge: "Native",
+    text: "Instruction delivery, post-call capture, backfill, and live monitoring.",
+  },
+  {
+    value: "vapi",
+    label: "Vapi",
+    badge: "Native",
+    text: "Server URL, instruction delivery, end-of-call reports, and live updates.",
+  },
+  {
+    value: "otel",
+    label: "Other or custom stack",
+    badge: "OpenTelemetry",
+    text: "Using Pipecat, Retell AI, or your own voice stack? Send calls through OpenTelemetry or post the full transcript after hangup. Some platforms need a small bridge.",
+  },
 ];
 
-/** A card per platform, with its logo. Pick any number. */
-export function PlatformPicker({ value, onChange, compact }: { value: PlatformPick[]; onChange: (v: PlatformPick[]) => void; compact?: boolean }) {
-  const toggle = (p: PlatformPick) => onChange(value.includes(p) ? value.filter((x) => x !== p) : PICKS.map((x) => x.value).filter((x) => x === p || value.includes(x)));
+/** Four single-choice cards: three native integrations and OpenTelemetry for other stacks. */
+export function PlatformPicker({
+  value,
+  onChange,
+  compact,
+}: {
+  value: PrimaryPlatform | null;
+  onChange: (v: PrimaryPlatform) => void;
+  compact?: boolean;
+}) {
   return (
-    <div role="group" aria-label="Platforms" className={cn("grid gap-2", compact ? "sm:grid-cols-4" : "sm:grid-cols-2")}>
+    <div role="radiogroup" aria-label="Primary call platform" className={cn("grid gap-2", compact ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2")}>
       {PICKS.map((p) => {
-        const on = value.includes(p.value);
+        const on = value === p.value;
         return (
           <button
             key={p.value}
             type="button"
-            role="checkbox"
+            role="radio"
             aria-checked={on}
-            onClick={() => toggle(p.value)}
+            onClick={() => onChange(p.value)}
             className={cn(
-              "bg-card flex cursor-pointer items-center gap-3 rounded-xl border text-left hover:bg-muted",
-              compact ? "px-3 py-2" : "px-4 py-4",
+              "bg-card flex cursor-pointer items-start gap-3 rounded-xl border text-left hover:bg-muted",
+              compact ? "px-3 py-2.5" : "px-4 py-4",
               on && "border-primary bg-brand-soft hover:bg-brand-soft",
             )}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center">
-              {p.value === "other" ? <CircleHelp className="text-muted-foreground size-5" /> : <PlatformIcon platform={p.value} size={compact ? 18 : 22} />}
+            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center">
+              <PlatformIcon platform={p.value} size={compact ? 18 : 20} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{p.label}</span>
-              {!compact && <span className="text-muted-foreground block text-sm">{p.text}</span>}
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{p.label}</span>
+                <Tag className={cn("text-xs", p.value !== "otel" && "bg-brand-soft text-primary border-transparent")}>{p.badge}</Tag>
+              </span>
+              {!compact && <span className="text-muted-foreground mt-1 block text-sm leading-relaxed">{p.text}</span>}
             </span>
-            <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border", on && "border-primary bg-primary text-primary-foreground")}>
+            <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border", on && "border-primary bg-primary text-primary-foreground")}>
               {on && <Check className="size-3.5" />}
             </span>
           </button>
@@ -184,30 +215,34 @@ export function PlatformPicker({ value, onChange, compact }: { value: PlatformPi
   );
 }
 
-/** Save the team's platforms, and refresh everything that shows them. */
+/** Save the team's primary call platform, and refresh auth state. */
 export function useSavePlatforms() {
   const qc = useQueryClient();
-  return async (platforms: PlatformPick[]) => {
-    await call(sdk.setOrgPlatforms({ body: { platforms } }));
+  return async (primary: PrimaryPlatform) => {
+    await call(sdk.setOrgPlatforms({ body: { primary } }));
     await qc.invalidateQueries({ queryKey: ["auth"] });
   };
 }
 
-/** Settings → Agents and platforms: add or take away platforms. Nothing about one is lost when it's taken away. */
-export function PlatformsYouUse() {
+/** Settings → Platforms: choose the org's single primary call platform. All integrations stay visible. */
+export function PrimaryCallPlatform() {
   const auth = useAuth().data;
   const plats = platformsOf(auth?.platforms);
   const save = useSavePlatforms();
   const role = auth?.org?.role;
   const canChange = !auth?.required || role === "owner" || role === "admin" || plats.selected === null;
-  const [value, setValue] = useState<PlatformPick[]>(plats.selected ?? ALL_PLATFORMS);
+  const [value, setValue] = useState<PrimaryPlatform | null>(plats.primary);
   const [busy, setBusy] = useState(false);
-  const changed = [...value].sort().join() !== [...(plats.selected ?? ALL_PLATFORMS)].sort().join();
+  useEffect(() => {
+    setValue(plats.primary);
+  }, [plats.primary]);
+  const changed = value !== plats.primary;
   const submit = async () => {
+    if (!value) return;
     setBusy(true);
     try {
       await save(value);
-      toast.success("Saved. sopops shows only these platforms.");
+      toast.success(`Saved. ${primaryPlatformLabel(value)} is your primary call platform.`);
     } catch (e) {
       toast.error(message(e));
     } finally {
@@ -216,28 +251,36 @@ export function PlatformsYouUse() {
   };
   return (
     <section className="bg-card mb-4 rounded-xl border px-4 py-4">
-      <h2 className="mb-1 text-base font-semibold">Platforms you use</h2>
+      <h2 className="mb-1 text-base font-semibold">Primary call platform</h2>
       <p className="text-muted-foreground mb-3 text-sm leading-relaxed">
-        sopops shows only these. Taking one away hides it and keeps everything already set up for it.
+        Sets the recommended setup during onboarding. Every integration below stays available and changing this keeps existing keys, agents and sessions.
       </p>
+      {plats.legacyUnresolved && (
+        <Banner className="mb-3">
+          Your team previously picked more than one platform. Choose one primary platform below. All integrations remain active.
+        </Banner>
+      )}
       {canChange ? (
         <>
           <PlatformPicker value={value} onChange={setValue} compact />
           <div className="mt-3 flex items-center gap-2">
-            <Button size="sm" disabled={busy || !changed || value.length === 0} onClick={() => void submit()}>
-              Save platforms
+            <Button size="sm" disabled={busy || !changed || !value} onClick={() => void submit()}>
+              Save primary platform
             </Button>
-            {value.length === 0 && <span className="text-muted-foreground text-sm">Pick at least one.</span>}
+            {!value && <span className="text-muted-foreground text-sm">Choose one primary platform.</span>}
           </div>
         </>
       ) : (
         <p className="text-sm">
-          {listNames(plats.shown.map(platformName), "and")}. <span className="text-muted-foreground">Owners and admins change these.</span>
+          {plats.primary ? primaryPlatformLabel(plats.primary) : "Not set yet"}.{" "}
+          <span className="text-muted-foreground">Owners and admins change this.</span>
         </p>
       )}
     </section>
   );
 }
+
+export const PlatformsYouUse = PrimaryCallPlatform;
 
 // --- a link to copy ----------------------------------------------------------------------------------------
 
@@ -434,20 +477,22 @@ function PlatformsStep({ flow }: { flow: Flow }) {
   const s = useSteps(flow, "platforms");
   const plats = usePlatforms();
   const save = useSavePlatforms();
-  const [value, setValue] = useState<PlatformPick[]>(plats.selected ?? []);
+  const [value, setValue] = useState<PrimaryPlatform | null>(plats.primary);
   const [error, setError] = useState<string | null>(null);
   return (
     <StepShell
       flow={flow}
       step="platforms"
-      sub="Pick every one your agents run on. sopops shows only these, and you can change them in Settings."
+      wide
+      sub="Choose your primary call platform to highlight the recommended setup. All integrations stay available in Settings."
       back={s.back}
-      exit={plats.selected ? s.exit : undefined} // home asks again until someone picks
+      exit={plats.selected !== null ? s.exit : undefined} // home asks again until someone picks
       error={error}
       primary={{
         label: "Continue",
-        disabled: value.length === 0,
+        disabled: !value,
         run: async () => {
+          if (!value) return;
           setError(null);
           try {
             await save(value);
@@ -551,22 +596,32 @@ function ConnectStep({ flow }: { flow: Flow }) {
   const s = useSteps(flow, "connect");
   const plats = usePlatforms();
   const done = useCallsConnected(s.ws);
+  const setupUrl = plats.primary === "otel" ? `${otelSettingsHref(s.ws)}` : `${settingsHref(s.ws, "platforms")}?from=qa`;
+  const primaryLabel = plats.primary === "otel" ? "Set up OpenTelemetry" : "Set up call capture";
   return (
     <StepShell
       flow={flow}
       step="connect"
       wide
       sub={
-        <>
-          Each agent gets its instructions from sopops and sends its calls back to be checked. The two are set up separately, and calls can come back with no
-          code even while the instructions stay in your agent's code. Here's what {listNames(plats.shown.map(platformName), "and")}{" "}
-          {plats.shown.length === 1 ? "needs" : "need"}.
-        </>
+        plats.primary === "otel" ? (
+          <>
+            Send calls through OpenTelemetry or post finished transcripts after hangup. Native integrations for LiveKit, ElevenLabs and Vapi remain available
+            below too.
+          </>
+        ) : plats.primary ? (
+          <>
+            Recommended next step: connect calls from <b>{primaryPlatformLabel(plats.primary)}</b>. Every other integration, including OpenTelemetry for custom
+            stacks, stays available in Settings.
+          </>
+        ) : (
+          <>Connect calls to start checking them. Your agents can keep their existing instructions while you set up native capture or OpenTelemetry.</>
+        )
       }
       back={s.back}
       exit={s.exit}
       aside={!done && s.skip("Finish for now")}
-      primary={done ? { label: "Finish", run: s.next } : { label: "Add keys and webhooks", run: () => s.leave(`${settingsHref(s.ws, "platforms")}?from=qa`) }}
+      primary={done ? { label: "Finish", run: s.next } : { label: primaryLabel, run: () => s.leave(setupUrl) }}
     >
       {done && (
         <Banner tone="ok">

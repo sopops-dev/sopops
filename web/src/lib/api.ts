@@ -256,6 +256,7 @@ export type SessionFilters = {
   through?: string;
   agent?: string;
   channel?: "voice" | "text";
+  platform?: SessionSummary["platform"];
   status?: SessionSummary["status"];
   result?: NonNullable<SessionSummary["result"]>;
   since?: string;
@@ -279,6 +280,7 @@ export function sessionQuery(f: SessionFilters) {
   return {
     agent: f.agent,
     channel: f.channel,
+    platform: f.platform,
     status: f.status,
     result: f.result,
     since: iso(f.since),

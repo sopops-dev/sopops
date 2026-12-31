@@ -14,6 +14,7 @@ from sqlmodel import Session, select
 
 from sopops_server import Sop, Store, create_app
 from sopops_server.auth import access
+from sopops_server.auth.service import Accounts, platforms_out
 from sopops_server.db import upgrade
 from sopops_server.orm import FileVersion, JoinLink, LoginAttempt, Membership, Org, User, Workspace
 
@@ -231,38 +232,103 @@ def test_joins_are_rate_limited(fresh):
 
 def test_platforms_get_and_set(fresh):
     c = first_run(fresh)
-    assert c.get("/v1/auth/session").json()["platforms"] == {"selected": None, "shown": ALL}  # nobody picked: all of them
-    res = c.patch("/v1/org/platforms", json={"platforms": ["vapi", "livekit", "vapi"]})
-    assert res.status_code == 200 and res.json() == {"selected": ["livekit", "vapi"], "shown": ["livekit", "vapi"]}
-    assert c.get("/v1/auth/session").json()["platforms"]["shown"] == ["livekit", "vapi"]
-    assert c.patch("/v1/org/platforms", json={"platforms": ["other"]}).json() == {"selected": ["other"], "shown": ALL}  # not sure yet: all
-    assert c.patch("/v1/org/platforms", json={"platforms": ["retell"]}).status_code == 422
-    assert c.patch("/v1/org/platforms", json={"platforms": []}).status_code == 422
+    assert c.get("/v1/auth/session").json()["platforms"] == {"primary": None, "selected": None, "shown": ALL}
+
+    # Setting each of the four primary choices via {"primary": ...}
+    for choice in ("livekit", "elevenlabs", "vapi", "otel"):
+        res = c.patch("/v1/org/platforms", json={"primary": choice})
+        expected = {"primary": choice, "selected": [choice], "shown": ALL}
+        assert res.status_code == 200 and res.json() == expected
+        assert c.get("/v1/auth/session").json()["platforms"] == expected
+
+    # Backward-compatible single-element {"platforms": [...]} writes, including legacy "other" -> "otel"
+    for raw, canonical in (("livekit", "livekit"), ("elevenlabs", "elevenlabs"), ("vapi", "vapi"), ("otel", "otel"), ("other", "otel")):
+        res = c.patch("/v1/org/platforms", json={"platforms": [raw]})
+        expected = {"primary": canonical, "selected": [canonical], "shown": ALL}
+        assert res.status_code == 200 and res.json() == expected
+
+    # Matching primary + platforms is accepted
+    assert c.patch("/v1/org/platforms", json={"primary": "otel", "platforms": ["other"]}).json() == {"primary": "otel", "selected": ["otel"], "shown": ALL}
+    assert c.patch("/v1/org/platforms", json={"primary": "vapi", "platforms": ["vapi"]}).json() == {"primary": "vapi", "selected": ["vapi"], "shown": ALL}
+
+    # Multi-value, empty, unknown, missing, and conflicting payloads are rejected with 422
+    for bad in (
+        {"platforms": ["livekit", "vapi"]},
+        {"platforms": ["vapi", "vapi"]},
+        {"platforms": ["livekit", "other"]},
+        {"platforms": []},
+        {"platforms": ["retell"]},
+        {"primary": "retell"},
+        {"primary": "other"},
+        {},
+        {"primary": None, "platforms": None},
+        {"primary": "livekit", "platforms": ["vapi"]},
+        {"primary": "livekit", "platforms": ["other"]},
+    ):
+        assert c.patch("/v1/org/platforms", json=bad).status_code == 422, bad
+
     assert TestClient(fresh).get("/v1/auth/session").json()["platforms"] is None  # not signed in: nothing about the team
 
 
 def test_anyone_makes_the_first_pick_then_owners_and_admins(fresh):
     c = first_run(fresh)
-    bo = join(fresh, c.post("/v1/org/join-link", json={}).json()["link"], "bo@example.com")
-    assert bo.patch("/v1/org/platforms", json={"platforms": ["elevenlabs"]}).status_code == 200
-    res = bo.patch("/v1/org/platforms", json={"platforms": ["vapi"]})
+    member_link = c.post("/v1/org/join-link", json={"role": "member"}).json()["link"]
+    bo = join(fresh, member_link, "bo@example.com")
+    admin_link = c.post("/v1/org/join-link", json={"role": "admin"}).json()["link"]
+    ada = join(fresh, admin_link, "ada@example.com")
+
+    # Never selected (None): needs_platforms is True and a member can make the first pick
+    assert TestClient(fresh).post("/v1/auth/join/lookup", json={"token": admin_link.split("#")[1]}).json()["needs_platforms"] is True
+    assert bo.patch("/v1/org/platforms", json={"primary": "elevenlabs"}).status_code == 200
+    assert TestClient(fresh).post("/v1/auth/join/lookup", json={"token": admin_link.split("#")[1]}).json()["needs_platforms"] is False
+
+    # Once picked, a member cannot change it; admins and owners can
+    res = bo.patch("/v1/org/platforms", json={"primary": "vapi"})
     assert res.status_code == 403 and "owners and admins" in res.json()["detail"]
-    assert c.patch("/v1/org/platforms", json={"platforms": ["vapi"]}).status_code == 200
+    assert ada.patch("/v1/org/platforms", json={"primary": "otel"}).json() == {"primary": "otel", "selected": ["otel"], "shown": ALL}
+    assert c.patch("/v1/org/platforms", json={"primary": "vapi"}).json() == {"primary": "vapi", "selected": ["vapi"], "shown": ALL}
+
+    # Legacy multi-platform org migrated to []: needs_platforms is False, members get 403, admins/owners can resolve
+    org_id = c.get("/v1/auth/session").json()["org"]["id"]
+    with db(c) as d, d.begin():
+        org = d.get(Org, org_id)
+        org.platforms = []
+        d.add(org)
+    assert c.get("/v1/auth/session").json()["platforms"] == {"primary": None, "selected": [], "shown": ALL}
+    assert TestClient(fresh).post("/v1/auth/join/lookup", json={"token": admin_link.split("#")[1]}).json()["needs_platforms"] is False
+    res = bo.patch("/v1/org/platforms", json={"primary": "livekit"})
+    assert res.status_code == 403 and "owners and admins" in res.json()["detail"]
+    assert ada.patch("/v1/org/platforms", json={"primary": "livekit"}).json() == {"primary": "livekit", "selected": ["livekit"], "shown": ALL}
+
+    with db(c) as d, d.begin():
+        org = d.get(Org, org_id)
+        org.platforms = []
+        d.add(org)
+    assert c.patch("/v1/org/platforms", json={"primary": "elevenlabs"}).json() == {"primary": "elevenlabs", "selected": ["elevenlabs"], "shown": ALL}
+
     bo.headers.pop(access.CSRF_HEADER)
-    assert bo.patch("/v1/org/platforms", json={"platforms": ["vapi"]}).status_code == 403  # CSRF
+    assert bo.patch("/v1/org/platforms", json={"primary": "vapi"}).status_code == 403  # CSRF
 
 
 def test_platforms_belong_to_each_team(fresh):
     c = first_run(fresh)
-    c.patch("/v1/org/platforms", json={"platforms": ["livekit"]})
-    c.post("/v1/orgs", json={"name": "Second"})
-    assert c.get("/v1/auth/session").json()["platforms"] == {"selected": None, "shown": ALL}
+    first_org_id = c.get("/v1/auth/session").json()["org"]["id"]
+    c.patch("/v1/org/platforms", json={"primary": "livekit"})
+    second_org_id = c.post("/v1/orgs", json={"name": "Second"}).json()["org"]["id"]
+    assert c.get("/v1/auth/session").json()["platforms"] == {"primary": None, "selected": None, "shown": ALL}
+    c.patch("/v1/org/platforms", json={"primary": "otel"})
+    assert c.get("/v1/auth/session").json()["platforms"] == {"primary": "otel", "selected": ["otel"], "shown": ALL}
+
+    switched = c.put("/v1/auth/org", json={"org_id": first_org_id}).json()
+    assert switched["platforms"] == {"primary": "livekit", "selected": ["livekit"], "shown": ALL}
+    switched_back = c.put("/v1/auth/org", json={"org_id": second_org_id}).json()
+    assert switched_back["platforms"] == {"primary": "otel", "selected": ["otel"], "shown": ALL}
 
 
 def test_platforms_with_sign_in_off(client):
-    assert client.get("/v1/auth/session").json()["platforms"] == {"selected": None, "shown": ALL}
-    assert client.patch("/v1/org/platforms", json={"platforms": ["elevenlabs"]}).status_code == 200
-    assert client.get("/v1/auth/session").json()["platforms"] == {"selected": ["elevenlabs"], "shown": ["elevenlabs"]}
+    assert client.get("/v1/auth/session").json()["platforms"] == {"primary": None, "selected": None, "shown": ALL}
+    assert client.patch("/v1/org/platforms", json={"primary": "elevenlabs"}).status_code == 200
+    assert client.get("/v1/auth/session").json()["platforms"] == {"primary": "elevenlabs", "selected": ["elevenlabs"], "shown": ALL}
     assert client.post("/v1/org/setup", json={"team": "Northwind"}).status_code == 409  # no teams to set up without sign-in
     assert client.post("/v1/orgs", json={"name": "Northwind"}).status_code == 409
 
@@ -280,6 +346,101 @@ def test_the_migration_leaves_existing_orgs_showing_every_platform(tmp_path, fil
         assert [o.platforms for o in d.exec(select(Org))] == [None]
     with engine.connect() as conn:
         assert "join_links" in [r[0] for r in conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))]
+
+
+def test_migration_0055_primary_platform(tmp_path, monkeypatch):
+    monkeypatch.setenv("SOPOPS_AUTH_REQUIRED", "true")
+    url = f"sqlite:///{tmp_path / 'm55.db'}"
+    store = Store(url, Sop(SOP_BIN))
+    engine = create_engine(url)
+    downgrade(engine, "0054")
+
+    now = datetime.now(timezone.utc)
+    fixtures = [
+        ("org-none", None),
+        ("org-livekit", ["livekit"]),
+        ("org-other", ["other"]),
+        ("org-multi", ["livekit", "vapi"]),
+        ("org-mixed", ["vapi", "other"]),
+    ]
+    with Session(engine) as d, d.begin():
+        for oid, plats in fixtures:
+            d.add(Org(id=oid, name=oid, slug=oid, allowed_domains=[], platforms=plats, created_at=now))
+
+    upgrade(engine)
+
+    expected_db = {
+        "org-none": None,
+        "org-livekit": ["livekit"],
+        "org-other": ["otel"],
+        "org-multi": [],
+        "org-mixed": [],
+    }
+    expected_out = {
+        "org-none": {"primary": None, "selected": None, "shown": ALL},
+        "org-livekit": {"primary": "livekit", "selected": ["livekit"], "shown": ALL},
+        "org-other": {"primary": "otel", "selected": ["otel"], "shown": ALL},
+        "org-multi": {"primary": None, "selected": [], "shown": ALL},
+        "org-mixed": {"primary": None, "selected": [], "shown": ALL},
+    }
+    with Session(engine) as d:
+        got = {o.id: o.platforms for o in d.exec(select(Org)) if o.id in expected_db}
+    assert got == expected_db
+    for oid, out in expected_out.items():
+        assert platforms_out(got[oid]) == out
+
+    # Verify needs_platforms and role permissions on the migrated orgs through the app
+    app = create_app(Store(url, Sop(SOP_BIN)))
+    accounts = Accounts(app.state.store)
+    owner_client = TestClient(app)
+    res = with_csrf(owner_client, owner_client.post("/v1/auth/password/first-account", json={"email": "owner@example.com", "name": "Owner", "password": PW}))
+    assert res.status_code == 200, res.text
+    with Session(engine) as d:
+        owner_id = d.exec(select(User).where(User.email == "owner@example.com")).one().id
+    with Session(engine) as d, d.begin():
+        for oid in expected_db:
+            d.add(Membership(org_id=oid, user_id=owner_id, role="owner", created_at=now))
+
+    for oid in expected_db:
+        _, tok = accounts.new_join_link(oid, owner_id, role="member")
+        info = accounts.join_link_info(tok)
+        assert info["needs_platforms"] is (oid == "org-none"), oid
+
+    # Member joins org-multi (migrated to []): gets 403 trying to resolve it; owner succeeds
+    _, multi_tok = accounts.new_join_link("org-multi", owner_id, role="member")
+    member_client = TestClient(app)
+    res = with_csrf(member_client, member_client.post("/v1/auth/join", json={"token": multi_tok, "email": "mem@example.com", "name": "Mem", "password": PW}))
+    assert res.status_code == 200, res.text
+    assert member_client.get("/v1/auth/session").json()["platforms"] == {"primary": None, "selected": [], "shown": ALL}
+    res = member_client.patch("/v1/org/platforms", json={"primary": "vapi"})
+    assert res.status_code == 403 and "owners and admins" in res.json()["detail"]
+
+    assert owner_client.put("/v1/auth/org", json={"org_id": "org-multi"}).status_code == 200
+    assert owner_client.patch("/v1/org/platforms", json={"primary": "vapi"}).json() == {"primary": "vapi", "selected": ["vapi"], "shown": ALL}
+
+    # Member joins org-none (NULL): allowed to make the first pick
+    _, none_tok = accounts.new_join_link("org-none", owner_id, role="member")
+    assert member_client.post("/v1/auth/join/accept", json={"token": none_tok}).status_code == 200
+    assert member_client.patch("/v1/org/platforms", json={"primary": "otel"}).json() == {"primary": "otel", "selected": ["otel"], "shown": ALL}
+
+    # Downgrade converts ["otel"] -> ["other"] and [] -> SQL NULL
+    downgrade(engine, "0054")
+    with Session(engine) as d:
+        down = {o.id: o.platforms for o in d.exec(select(Org)) if o.id in expected_db}
+    assert down["org-other"] == ["other"]
+    assert down["org-none"] == ["other"]
+    assert down["org-mixed"] is None
+    assert down["org-livekit"] == ["livekit"]
+    assert down["org-multi"] == ["vapi"]
+    with engine.connect() as conn:
+        raw_mixed = conn.execute(text("SELECT platforms FROM orgs WHERE id = 'org-mixed'")).scalar()
+        assert raw_mixed is None
+
+    # Upgrading again restores ["other"] -> ["otel"]
+    upgrade(engine)
+    with Session(engine) as d:
+        reup = {o.id: o.platforms for o in d.exec(select(Org)) if o.id in expected_db}
+    assert reup["org-other"] == ["otel"] and reup["org-mixed"] is None
 
 
 # --- teams and their workspace -----------------------------------------------------------------

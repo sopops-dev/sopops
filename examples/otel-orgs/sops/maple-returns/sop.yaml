@@ -1,0 +1,4 @@
+version: 1
+variables:
+  brand_name: Maple Returns
+  return_window: 30 days

@@ -69,7 +69,11 @@ curl -s "$SOPOPS_API/v1/auth/session"
   "orgs": [],
   "first_account": false,
   "open_signup": false,
-  "platforms": {"selected": ["livekit"], "shown": ["livekit"]}
+  "platforms": {
+    "primary": "livekit",
+    "selected": ["livekit"],
+    "shown": ["livekit", "elevenlabs", "vapi"]
+  }
 }
 ```
 
@@ -81,7 +85,7 @@ curl -s "$SOPOPS_API/v1/auth/session"
 | `org`, `orgs` | The org they're working in (`org` is null with no membership), and all of theirs. Each has `workspace`: the team's workspace (the one changed most recently, if it has several; null until it has one). |
 | `first_account` | Nobody has an account yet. |
 | `open_signup` | `SOPOPS_OPEN_SIGNUP` is on, so anyone can sign up at `POST /v1/auth/sign-up`. |
-| `platforms` | `{selected, shown}` for the org you're working in (with sign-in off, the first org's). `selected` is what the team picked (`livekit`, `elevenlabs`, `vapi`, `other`), null until someone picks. `shown` is the platforms the UI shows: all three when none was picked. |
+| `platforms` | `{primary, selected, shown}` for the org you are working in (with sign-in off, the first org's). `primary` is the org's single primary call platform (`livekit`, `elevenlabs`, `vapi`, `otel`, or `null` when unset). `selected` is kept for client compatibility (`[primary]` when set, legacy values before resolution, or `null` when unset). `shown` always lists all native integrations (`["livekit", "elevenlabs", "vapi"]`) because every integration stays visible. |
 
 A response that made an account (`/v1/auth/sign-up`, `/v1/auth/password/first-account`, or a provider's callback that made a new user rather than finding or linking one) carries `x-wake-goal: main_thing_done`. sopops.dev's edge reports it as a sign-up and strips it; nothing in sopops reads it, and no error carries it.
 
@@ -119,7 +123,7 @@ curl -s -X POST -H "Content-Type: application/json" \
 |---|---|
 | `POST /v1/orgs` | `{name}` returns `201 {org, workspace}`: a new team you own, with its one workspace (named after it: `northwind`, or `northwind-2` when taken), and you work in it now. |
 | `POST /v1/org/setup` | `{team}` returns `{org, workspace}`: names the org after the team (and its slug, when free), and makes its workspace unless it has one. The first run calls it right after `first-account`. |
-| `PATCH /v1/org/platforms` | `{platforms: [...]}` (`livekit`, `elevenlabs`, `vapi`, `other`) returns `{selected, shown}`. Anyone in the team makes the first pick; after that, only owners and admins (`403`). With sign-in off, the first org's. |
+| `PATCH /v1/org/platforms` | `{"primary": "<platform>"}` where `<platform>` is `livekit`, `elevenlabs`, `vapi`, or `otel`. Returns `{primary, selected, shown}`. Single-item `{"platforms": [...]}` is accepted for compatibility. Multi-value writes are refused with `422`. Any member can make the first pick. Owners and admins can change a saved choice or resolve a legacy multi-platform org (`403` for members). With sign-in off, this updates the first org. |
 | `GET /v1/org` | The org you're working in: `{id, name, slug, allowed_domains, role}`. |
 | `PATCH /v1/org` | `{name?, allowed_domains?}`. People with a verified email at an allowed domain join as members when they sign in. |
 | `GET /v1/org/join-link` | The team's working join link, `{id, role, joined, created_at, expires_at}`, or null. Its address was shown once. |
@@ -176,7 +180,7 @@ There's one kind of workspace token, with scopes. Tokens are stored as a sha256 
 
 | Scope | What it allows | Made |
 |---|---|---|
-| `ingest` | `POST /v1/workspaces/{ws}/sessions`. | Settings > Access, or `POST /v1/workspaces/{ws}/tokens`. |
+| `ingest` | Send finished or streamed sessions and [OTLP traces and logs](sessions.md#opentelemetry) to the workspace. | Settings > Access, or `POST /v1/workspaces/{ws}/tokens`. |
 | `runtime` | Fetching instructions (`/v1/workspaces/{ws}/agents/{agent}` and its `/prompt` and `/sops/{id}`), `POST /v1/workspaces/{ws}/runtime/served`, and the call-start webhooks as a bearer. | Settings > Access, or `POST /v1/workspaces/{ws}/tokens`. |
 | `config` | Reading and editing the forms (`/v1/workspaces/{ws}/config/*`): agents, shared instructions, procedures, groups and settings. Saves are drafts; it can't publish a release. For a coding agent that keeps SOPs up to date from a repo. | Settings > Access, or `POST /v1/workspaces/{ws}/tokens`. |
 | `onboarding:write` | The coding agent's `/v1/onboarding/*` endpoints, for one import, for 2 hours. | By `POST /v1/workspaces/{ws}/imports/agent` only. |

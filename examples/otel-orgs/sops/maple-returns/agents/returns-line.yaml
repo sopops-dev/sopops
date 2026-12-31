@@ -1,0 +1,8 @@
+retell: returns-line
+context: Maple Returns handles mail-in apparel and home goods returns. Refunds issue to the original payment method after warehouse inspection.
+blocks:
+  - returns-role
+  - return-authorization
+variables:
+  brand_name: Maple Returns
+  return_window: 30 days

@@ -510,7 +510,7 @@ EXPECTED = {
                   "lookup_password_link", "set_password", "lookup_join_link", "join_with_link", "onboarding_skill", "sign_up"},
     access.SIGNED_IN: {"sign_out", "accept_invite", "switch_org", "change_password", "accept_join_link", "create_team", "start_support_session",
                        "end_support_session", "get_support_state", "list_support_teams"},
-    access.TOKEN: {"ingest_session", "open_session", "append_session_events", "close_session", "record_served", "onboarding_session",
+    access.TOKEN: {"ingest_session", "open_session", "append_session_events", "close_session", "otel_traces", "otel_logs", "record_served", "onboarding_session",
                    "onboarding_progress", "onboarding_push", "onboarding_pull_request", "onboarding_open_pull_request", "onboarding_check",
                    "onboarding_kickoff", "onboarding_guide", "onboarding_extraction", "onboarding_project"},
     access.TOKEN_OR_SESSION: {"get_agent", "get_prompt", "get_sop", "get_config", "config_list_agents", "config_create_agent", "config_get_agent",
@@ -556,7 +556,7 @@ def test_with_sign_in_off_nothing_needs_one(client, files):
     assert not mode.required()
     assert client.get("/v1/auth/session").json() == {"required": False, "providers": [], "user": None, "org": None, "orgs": [], "first_account": False,
                                                      "open_signup": False, "demo_workspace": None,
-                                                     "platforms": {"selected": None, "shown": ["livekit", "elevenlabs", "vapi"]}}
+                                                     "platforms": {"primary": None, "selected": None, "shown": ["livekit", "elevenlabs", "vapi"]}}
     for name, method, path in routes(client.app):
         if method != "GET" or name in ("stream_sessions", "import_stream") or access.ROUTES[name] == access.TOKEN:
             continue  # reading only (no side effects); streams don't end; token routes check their own token either way
@@ -730,6 +730,44 @@ def test_token_and_webhook_routes_work_without_a_session(owner, app, files, monk
                       headers={"Authorization": f"Bearer {ingest}", access.CSRF_HEADER: ""}).status_code == 201
 
 
+def test_changing_primary_platform_preserves_other_platform_settings_tokens_and_ingest(owner, app, files, monkeypatch):
+    monkeypatch.setenv("SOPOPS_SECRET_KEY", Fernet.generate_key().decode())
+    assert owner.patch("/v1/org/platforms", json={"primary": "livekit"}).json() == {
+        "primary": "livekit", "selected": ["livekit"], "shown": ["livekit", "elevenlabs", "vapi"],
+    }
+    assert owner.post(f"{WS}/releases").status_code == 200
+    ingest = owner.post(f"{WS}/tokens", json={"scopes": ["ingest"]}).json()["token"]
+    runtime = owner.post(f"{WS}/tokens", json={"scopes": ["runtime"]}).json()["token"]
+    assert owner.put(f"{WS}/runtime/platforms/elevenlabs/webhook-secret", json={"value": "el-hook-secret"}).status_code == 200
+    assert owner.put(f"{WS}/capture/elevenlabs/post-call-secret", json={"value": "cap-el-secret"}).status_code == 200
+    agent = next(iter(owner.get(f"{WS}/agents").json()["agents"]))["agent"]
+
+    agentside = TestClient(app)
+    session = {"platform": "livekit", "external_id": "room-before", "agent": agent, "started_at": "2026-10-01T18:00:00Z",
+               "ended_at": "2026-10-01T18:01:00Z", "turns": [{"role": "assistant", "text": "Hi.", "at": 1759341601}]}
+    assert agentside.post(f"{WS}/sessions", json=session, headers={"Authorization": f"Bearer {ingest}"}).status_code == 201
+
+    # Switch primary platform to otel, then vapi: existing settings, credentials, tokens, and ingest keep working.
+    for new_primary, ext_id in (("otel", "room-after-otel"), ("vapi", "room-after-vapi")):
+        res = owner.patch("/v1/org/platforms", json={"primary": new_primary})
+        assert res.status_code == 200 and res.json() == {
+            "primary": new_primary, "selected": [new_primary], "shown": ["livekit", "elevenlabs", "vapi"],
+        }
+        assert owner.get("/v1/auth/session").json()["platforms"] == {
+            "primary": new_primary, "selected": [new_primary], "shown": ["livekit", "elevenlabs", "vapi"],
+        }
+        creds = {p["platform"]: p for p in owner.get(f"{WS}/runtime/platforms").json()}
+        assert creds["elevenlabs"]["webhook_secret"]["set"] is True
+        cap = owner.get(f"{WS}/capture").json()
+        assert cap["elevenlabs"]["post_call_secret"]["set"] is True
+        assert agentside.post(f"{WS}/sessions", json={**session, "external_id": ext_id},
+                              headers={"Authorization": f"Bearer {ingest}"}).status_code == 201
+        assert agentside.get(f"{WS}/agents/{agent}/prompt", headers={"Authorization": f"Bearer {runtime}"}).status_code == 200
+        hook = agentside.post(f"{WS}/runtime/elevenlabs/conversation-init", params={"agent": agent}, json={},
+                              headers={"X-SopOps-Secret": "el-hook-secret"})
+        assert hook.status_code == 200
+
+
 def test_the_onboarding_token_works_without_a_session(owner, app):
     started = owner.post(f"{WS}/imports/agent", json={"mode": "hosted", "server_url": "http://sopops.test"})
     assert started.status_code == 201, started.text
@@ -765,16 +803,21 @@ def test_the_migration_on_an_empty_database_makes_a_default_org(tmp_path):
 
 
 def test_switching_orgs(owner, app):
+    assert owner.patch("/v1/org/platforms", json={"primary": "livekit"}).status_code == 200
     with db(owner) as d, d.begin():
-        d.add(Org(id="second", name="Second", slug="second", allowed_domains=[], created_at=datetime.now(timezone.utc)))
+        d.add(Org(id="second", name="Second", slug="second", allowed_domains=[], platforms=["otel"], created_at=datetime.now(timezone.utc)))
         d.flush()
         d.add(Membership(org_id="second", user_id=d.exec(select(User)).one().id, role="member", created_at=datetime.now(timezone.utc)))
         d.add(Workspace(workspace="two", org_id="second"))
+    first_id = owner.get("/v1/auth/session").json()["org"]["id"]
     assert len(owner.get("/v1/auth/session").json()["orgs"]) == 2
     switched = owner.put("/v1/auth/org", json={"org_id": "second"}).json()
     assert switched["org"]["id"] == "second" and switched["org"]["role"] == "member"
+    assert switched["platforms"] == {"primary": "otel", "selected": ["otel"], "shown": ["livekit", "elevenlabs", "vapi"]}
     assert [w["workspace"] for w in owner.get("/v1/workspaces").json()] == ["two"]
     assert owner.get(f"{WS}/files").status_code == 200  # still a member of the first
+    back = owner.put("/v1/auth/org", json={"org_id": first_id}).json()
+    assert back["platforms"] == {"primary": "livekit", "selected": ["livekit"], "shown": ["livekit", "elevenlabs", "vapi"]}
     assert owner.put("/v1/auth/org", json={"org_id": str(uuid.uuid4())}).status_code == 404
 
 

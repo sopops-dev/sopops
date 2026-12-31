@@ -61,9 +61,11 @@ With SOPOPS_OPEN_SIGNUP on, anyone can make an account with a password and a tea
 Nobody checks that they own the address, so sign-up refuses an address that an open invite or a team's email domains
 are waiting for, and joins no team but the new one.
 Older installs can have several workspaces in an org: the team works in the one changed most recently, and the others
-stay reachable by their address. **Platforms** (`platforms`, `set_platforms`): the voice platforms the
-team uses, so the app shows only those. An org that never picked (NULL) shows them all, and so does one that picked
-only "something else".
+stay reachable by their address. **Primary platform** (`platforms`, `set_primary_platform`, `set_platforms`): the
+team's one primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`) for onboarding and recommended setup.
+All native integrations stay available in `shown` regardless of the org's choice. `None` means never picked yet;
+`[]` means a legacy multi-platform org was migrated to unset so existing work continues while an owner or admin picks
+in Settings.
 """
 
 from __future__ import annotations
@@ -110,6 +112,8 @@ TRIES_PER_EMAIL = 10
 TRIES_PER_IP = 30
 WRONG_PASSWORD = "That email and password don't match."
 PLATFORMS = ("livekit", "elevenlabs", "vapi")
+OTEL = "otel"
+PRIMARY_PLATFORMS = (*PLATFORMS, OTEL)
 OTHER = "other"
 
 
@@ -655,15 +659,15 @@ class Accounts:
         return min(w for w, _ in rows)
 
     def platforms(self, org_id: str | None) -> dict:
-        """The platforms the org picked (None: never asked) and the ones the app shows. With no org given (sign-in
-        off), the first org's."""
+        """The org's primary call platform (`primary`, compatibility `selected`, and all native platforms in `shown`).
+        With no org given (sign-in off), the first org's."""
         with self._db() as db:
             org = db.get(Org, org_id) if org_id else db.exec(select(Org).order_by(Org.created_at, Org.id)).first()  # type: ignore[arg-type]
         return platforms_out(org.platforms if org else None)
 
-    def set_platforms(self, org_id: str | None, platforms: list[str]) -> dict:
-        """Pick the platforms the org uses. With no org given (sign-in off), the first org's (made if there's none)."""
-        picked = clean_platforms(platforms)
+    def set_primary_platform(self, org_id: str | None, primary: str) -> dict:
+        """Set the org's primary call platform. With no org given (sign-in off), the first org's (made if there's none)."""
+        picked = [clean_primary_platform(primary)]
         with self._db() as db, db.begin():
             org = db.get(Org, org_id or actor.default_org(db))
             if org is None:
@@ -671,6 +675,11 @@ class Accounts:
             org.platforms = picked
             db.add(org)
         return platforms_out(picked)
+
+    def set_platforms(self, org_id: str | None, platforms: list[str]) -> dict:
+        """Compatibility wrapper for setting the org's primary call platform from a single-element list."""
+        picked = clean_platforms(platforms)
+        return self.set_primary_platform(org_id, picked[0])
 
     def update_org(self, org_id: str, name: str | None = None, allowed_domains: list[str] | None = None) -> Org:
         with self._db() as db, db.begin():
@@ -1030,21 +1039,38 @@ def clean_domains(domains: list[str]) -> list[str]:
     return out
 
 
+def clean_primary_platform(platform: str) -> str:
+    """Validate and normalize one primary call platform (`other` maps to `otel`)."""
+    val = (platform or "").strip().lower()
+    if val == OTHER:
+        val = OTEL
+    if val not in PRIMARY_PLATFORMS:
+        raise ValueError(f"unknown primary platform '{val}': pick from {', '.join(PRIMARY_PLATFORMS)}")
+    return val
+
+
 def clean_platforms(platforms: list[str]) -> list[str]:
-    """The picks, known ones only, in the usual order. Raises ValueError for an unknown one or none at all."""
-    picked = {p.strip().lower() for p in platforms}
-    unknown = picked - {*PLATFORMS, OTHER}
-    if unknown:
-        raise ValueError(f"unknown platform '{sorted(unknown)[0]}': pick from {', '.join((*PLATFORMS, OTHER))}")
-    if not picked:
-        raise ValueError("pick at least one platform, or 'other'")
-    return [p for p in (*PLATFORMS, OTHER) if p in picked]
+    """Validate a single-element platform list (`other` maps to `otel`). Rejects empty or multi-value lists."""
+    if len(platforms) != 1:
+        raise ValueError("pick exactly one primary platform")
+    return [clean_primary_platform(platforms[0])]
 
 
 def platforms_out(picked: list[str] | None) -> dict:
-    """What an org picked, and what the app shows: the known platforms it picked, or all of them when it picked none."""
-    shown = [p for p in PLATFORMS if p in (picked or [])]
-    return {"selected": picked, "shown": shown or list(PLATFORMS)}
+    """The org's primary call platform, compatibility `selected` mirror, and all native platforms in `shown`."""
+    if picked is None:
+        return {"primary": None, "selected": None, "shown": list(PLATFORMS)}
+    vals: list[str] = []
+    for raw in picked:
+        v = (raw or "").strip().lower()
+        if v == OTHER:
+            v = OTEL
+        if v in PRIMARY_PLATFORMS and v not in vals:
+            vals.append(v)
+    if len(vals) == 1:
+        primary = vals[0]
+        return {"primary": primary, "selected": [primary], "shown": list(PLATFORMS)}
+    return {"primary": None, "selected": [], "shown": list(PLATFORMS)}
 
 
 def _team_name(team: str) -> str:

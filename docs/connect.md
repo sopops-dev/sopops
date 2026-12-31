@@ -1,12 +1,15 @@
 # Connect your agent
 
-Agents get their instructions from sopops and send their sessions back. Paths below start with `/v1/workspaces/{ws}`, where `{ws}` is the workspace id.
+LiveKit, ElevenLabs, and Vapi are sopops's native integrations for instruction delivery, agent discovery, webhooks, and backfill. For any other or custom stack, capture calls with [OpenTelemetry](opentelemetry.md) or post the finished transcript after hangup.
+
+Paths below start with `/v1/workspaces/{ws}`, where `{ws}` is the workspace id.
 
 | Platform | Instructions | Sessions |
 |---|---|---|
-| LiveKit | Code: `attach` | No code (room capture), or code: `attach`, with tool calls |
-| ElevenLabs | No code: push on publish, or the conversation-initiation webhook | No code: the post-call webhook |
-| Vapi | No code: push on publish, or the assistant-request webhook | No code: the end-of-call report |
+| LiveKit (native) | Code: `attach` | No code (room capture), or code: `attach`, with tool calls |
+| ElevenLabs (native) | No code: push on publish, or the conversation-initiation webhook | No code: the post-call webhook |
+| Vapi (native) | No code: push on publish, or the assistant-request webhook | No code: the end-of-call report |
+| Other or custom stack | Code: `GET /v1/workspaces/{ws}/agents/{agent}` or SDK | Call capture with [OpenTelemetry](opentelemetry.md), or post-call `POST /sessions` |
 
 You can set up sessions without instructions. An agent can keep its instructions in its own code and still send every call back with no code.
 
@@ -162,7 +165,7 @@ s = await elevenlabs_session(sopops, "agent_123", stream=True)                  
 
 Connecting Vapi takes no code. One Server URL serves instructions to your agent and brings its calls back.
 
-**1. Make a webhook secret.** In sopops, open Settings > Agents and platforms and find the Vapi card. It shows once an agent in the workspace is on Vapi.
+**1. Make a webhook secret.** In sopops, open Settings > Agents and platforms and find the Vapi card.
 
 1. Click **Make a webhook secret** and copy it. It's shown only once.
 2. Copy the **Call-start webhook** address. It ends in `/v1/workspaces/{ws}/runtime/vapi/assistant-request`.
@@ -211,12 +214,14 @@ Once the API key is saved, Settings > Platforms shows **Backfill the last 7 days
 
 ## Connect Retell
 
-Coming later. You can mark agents as Retell, but nothing is delivered yet.
+Native Retell instruction delivery, discovery, and backfill are not built yet. You can mark agents as Retell, and you can capture Retell calls today through a small webhook bridge or a post-call transcript POST.
+
+See the [OpenTelemetry guide](opentelemetry.md) for the Retell webhook bridge setup, which sends finalized transcript updates to OTLP and posts the final call report to the canonical sessions endpoint.
 
 ## Connect anything else
 
 - **Instructions:** `GET /v1/workspaces/{ws}/agents/{agent}` with a runtime token, or either SDK, in any framework.
-- **Sessions:** `POST /v1/workspaces/{ws}/sessions`, or `sopops import FILE.jsonl`.
+- **Sessions:** export [OpenTelemetry](#connect-opentelemetry), send `POST /v1/workspaces/{ws}/sessions`, or run `sopops import FILE.jsonl`.
 
 ```python
 from sopops import SopOps
@@ -229,6 +234,17 @@ import { SopOps } from "sopops";
 
 const ins = await new SopOps().fetchInstructions("front-desk", { fallback: "You are a helpful assistant." });
 ```
+
+## Connect OpenTelemetry
+
+Choose **Other or custom stack** when your voice agent runs outside LiveKit, ElevenLabs, or Vapi, or when you already export OpenTelemetry. OpenTelemetry handles call capture only. Unlike native integrations, it does not publish instructions, discover agents, or backfill past calls.
+
+- **Direct export (Pipecat, GenAI, or OpenInference stacks):** Export speech, LLM, and tool spans directly over OTLP/HTTP or through an OpenTelemetry Collector.
+- **Webhook bridge (Retell AI):** Retell is not a native integration yet. Run a small bridge that sends finalized transcript updates to OTLP and posts the final call report to `/v1/workspaces/{ws}/sessions`.
+- **App instrumentation or bridge (Twilio, Deepgram Voice Agent, or a custom stack):** Instrument the app that receives transcript and tool events to emit OTLP or post completed calls. Audio streams alone do not carry transcripts.
+- **Post-call fallback:** Send the complete transcript to `POST /v1/workspaces/{ws}/sessions` after hangup.
+
+The [OpenTelemetry guide](opentelemetry.md) covers direct exporters, Collectors, custom attributes, local examples, and how to check your first call.
 
 ## Test webhooks locally
 

@@ -1,0 +1,4 @@
+version: 1
+variables:
+  store_name: Northwind Retail
+  pickup_desk_hours: 8 AM to 8 PM daily

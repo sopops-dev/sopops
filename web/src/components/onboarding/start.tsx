@@ -7,7 +7,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { call, sdk } from "@/lib/api";
 import { PLATFORMS, plural, when } from "@/lib/kinds";
 import { iq, readPromptFiles, rememberKickoff } from "@/lib/onboarding";
-import { type Platforms, usePlatforms } from "@/lib/platforms";
+import { usePlatforms } from "@/lib/platforms";
 import { cn } from "@/lib/utils";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { Banner, ErrorBanner, Note, PageTitle, Panel, Sub, Tag } from "../bits";
@@ -44,21 +44,18 @@ const WHERE: Choice<Where>[] = [
     disabled: true,
   },
 ];
-/** The routes left once a team says where the instructions should live: a sop project only for a repository, and a
- * platform only for a team that runs it. */
-function sources(plats: Platforms, where: Where): Choice<Source>[] {
+/** All supported import routes for the chosen instruction home. */
+function sources(where: Where): Choice<Source>[] {
   return [
     { value: "agent", title: "Claude Code or Codex", text: "Recommended. Your coding agent finds them wherever they live in your code and sends them here." },
     {
       value: "paste",
       title: "Paste or upload",
-      text: plats.has("livekit")
-        ? "LiveKit instructions from your code, or any instructions as text. One agent per text or file."
-        : "Any instructions as text. One agent per text or file.",
+      text: "LiveKit instructions from your code, or any instructions as text. One agent per text or file.",
     },
     ...(where === "repo" ? [{ value: "sop" as const, title: "A sop project you keep already", text: "Bring it in as it is, from your repository or a folder." }] : []),
-    ...(plats.has("elevenlabs") ? [{ value: "elevenlabs" as const, title: "ElevenLabs", text: "Read your agents' instructions and tools with an API key." }] : []),
-    ...(plats.has("vapi") ? [{ value: "vapi" as const, title: "Vapi", text: "Read your assistants' instructions and tools with an API key." }] : []),
+    { value: "elevenlabs" as const, title: "ElevenLabs", text: "Read your agents' instructions and tools with an API key." },
+    { value: "vapi" as const, title: "Vapi", text: "Read your assistants' instructions and tools with an API key." },
   ];
 }
 
@@ -80,13 +77,12 @@ export function ImportReviewedAgents() {
 
 export function ImportStart() {
   const { ws } = useWs();
-  const plats = usePlatforms();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [where, setWhere] = useState<Where | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const imports = useTablePage(iq.list(ws).queryKey, (page) => sdk.listImports({ path: { workspace: ws }, query: { ...page, open_only: true } }));
   const open = imports.data ?? [];
-  const routes = where ? sources(plats, where) : [];
+  const routes = where ? sources(where) : [];
   const chosen = routes.find((r) => r.value === source) ?? null;
   const pickWhere = (v: Where) => {
     if (v !== where) setSource(null);
@@ -305,15 +301,15 @@ function StartImport({ label, busyLabel, disabled, body }: { label: string; busy
 
 function PasteSource() {
   const plats = usePlatforms();
-  const options = IMPORT_PLATFORMS.filter((p) => plats.has(p.value));
-  const [rows, setRows] = useState<Row[]>(() => [blank(plats.first)]);
+  const options = IMPORT_PLATFORMS;
+  const [rows, setRows] = useState<Row[]>(() => [blank(plats.defaultAgentPlatform)]);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (i: number, r: Partial<Row>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...r } : x)));
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
     const read = await readPromptFiles(files);
     const kept = rows.filter((r) => r.prompt.trim() || r.name.trim());
-    setRows([...kept, ...read.map((f) => ({ ...blank(plats.first), name: f.name, platform_id: f.name, prompt: f.prompt }))]);
+    setRows([...kept, ...read.map((f) => ({ ...blank(plats.defaultAgentPlatform), name: f.name, platform_id: f.name, prompt: f.prompt }))]);
   };
   const ready = rows.filter((r) => r.name.trim() && r.prompt.trim());
   return (
@@ -370,7 +366,7 @@ function PasteSource() {
           </Panel>
         ))}
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setRows([...rows, blank(plats.first)])}>
+          <Button variant="outline" onClick={() => setRows([...rows, blank(plats.defaultAgentPlatform)])}>
             + Add agent
           </Button>
           <Button variant="outline" onClick={() => fileRef.current?.click()}>

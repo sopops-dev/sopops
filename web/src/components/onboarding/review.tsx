@@ -7,8 +7,8 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import type { EventOut, ImportOut, Kickoff } from "@/client/types.gen";
 import { call, sdk } from "@/lib/api";
-import { platformName, plural, when } from "@/lib/kinds";
-import { listNames, usePlatforms } from "@/lib/platforms";
+import { plural, when } from "@/lib/kinds";
+import { listNames } from "@/lib/platforms";
 import { useRepoStream } from "@/lib/live";
 import { TERMINAL, iq, kickoffFor } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
@@ -296,8 +296,7 @@ function TokenPanel({ imp, kickoff, token }: { imp: ImportOut; kickoff?: Kickoff
 
 export function ImportCard({ children }: { children?: ReactNode }) {
   const { ws } = useWs();
-  const plats = usePlatforms();
-  const from = ["Claude Code or Codex in your repo", "pasted or uploaded files", ...plats.shown.filter((p) => p !== "livekit").map(platformName)];
+  const from = ["Claude Code or Codex in your repo", "pasted or uploaded files", "ElevenLabs", "Vapi"];
   return (
     <Panel title="Import agents">
       <p className="mb-3 text-sm">

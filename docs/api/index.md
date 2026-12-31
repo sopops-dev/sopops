@@ -35,7 +35,7 @@ Sessions also support cursor pagination. Pass the response body's `next_cursor` 
 |---|---|
 | [Agents and config](agents-and-config.md) | Editing agents, shared instructions, procedures and groups; the files behind them; stateless sop checks |
 | [Releases](releases.md) | Publishing and rolling back, serving instructions when a call starts, and pushing them to ElevenLabs or Vapi |
-| [Sessions](sessions.md) | Sending calls and chats to sopops, streaming, backfill, the session format, and importing a file |
+| [Sessions](sessions.md) | Sending calls and chats to sopops, including [OpenTelemetry](sessions.md#opentelemetry), streaming, backfill, the session format, and importing a file |
 | [Checks and review](checks-and-review.md) | How sessions are checked, grouped mistakes, verdicts, suggested fixes, and reworded rules |
 | [Insights](insights.md) | Pass rates, trends, release comparisons, A/B tests, and model spend |
 | [Teams and access](teams-and-access.md) | Sign-in, teams and members, tokens, and a team's AI keys and models |

@@ -1,0 +1,7 @@
+livekit: pickup-desk
+context: Northwind Retail flagship pickup desk in Portland. Orders are held for 7 days at the north entrance counter.
+blocks:
+  - desk-role
+  - pickup-order-lookup
+variables:
+  store_name: Northwind Retail

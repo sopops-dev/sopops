@@ -21,8 +21,8 @@ A team's join link (`<sopops>/join#<token>`, made at `/v1/org/join-link`) isn't 
 at `/v1/auth/join/lookup`, then makes an account and joins at `/v1/auth/join`, or, signed in, joins at
 `/v1/auth/join/accept`.
 
-Setting up: `/v1/org/setup` names the team and makes its first workspace, and `/v1/org/platforms` sets the platforms it
-uses (with sign-in off, the first org's).
+Setting up: `/v1/org/setup` names the team and makes its first workspace, and `/v1/org/platforms` sets its primary call
+platform (with sign-in off, the first org's).
 
 **When a login provider owns the teams** and sopops can reach its API (`providers.LoginProvider.manages_teams`), the
 same routes do the same jobs through it instead: `/v1/orgs` makes the team there and mirrors it back, and the invite
@@ -529,17 +529,18 @@ def router(accounts: Accounts) -> APIRouter:
         log.info("user %s made org %s%s", cur.user.id, o.id, f" at {maker.id}" if maker else "")
         return {"org": org_out(o, "owner"), "workspace": ws}
 
-    @r.patch("/v1/org/platforms", response_model=PlatformsOut, responses={403: {"description": "Only owners and admins change them, once picked."}})
+    @r.patch("/v1/org/platforms", response_model=PlatformsOut, responses={403: {"description": "Only owners and admins change the primary platform, once picked."}})
     def set_org_platforms(req: PlatformsIn, request: Request) -> dict:
-        """Pick the platforms the team uses (`other`: something else, or not sure yet). The app shows only those;
-        nothing about the others is lost. Owners and admins; anyone in the team makes the first pick. With sign-in off,
-        the first org's."""
+        """Set the team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`). Compatibility `platforms`
+        also accepts a single-element list (including legacy `other`, which maps to `otel`). All integrations stay
+        visible regardless of the choice. Owners and admins change a saved choice or resolve a legacy unset org; anyone
+        in the team makes the first pick. With sign-in off, updates the first org."""
         cur = access.signed_in(request)
         org_id = cur.org_id if cur else None
         if cur is not None and cur.role not in MANAGERS and accounts.platforms(org_id)["selected"] is not None:
-            raise Forbidden("only the org's owners and admins can change its platforms")
+            raise Forbidden("only the org's owners and admins can change its primary platform")
         try:
-            return accounts.set_platforms(org_id, list(req.platforms))
+            return accounts.set_primary_platform(org_id, req.chosen)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
 

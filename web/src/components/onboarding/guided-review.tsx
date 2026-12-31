@@ -17,12 +17,12 @@ import codexLogo from "@/assets/codex.svg";
 import { apiOrigin } from "@/lib/paths";
 import { useWs, wsHref } from "@/lib/workspace";
 import { setupHref } from "@/lib/setup";
-import { usePlatforms, type PlatformPick } from "@/lib/platforms";
+import { usePlatforms, type PrimaryPlatform } from "@/lib/platforms";
 import { fmtTime } from "@/lib/format";
 import { SkeletonRows } from "../ui/skeleton";
 import { useSavePlatforms } from "../setup";
 
-export const REVIEW_PLATFORM: Record<string, PlatformPick> = {
+export const REVIEW_PLATFORM: Record<string, PrimaryPlatform> = {
   "LiveKit Cloud": "livekit",
   "Self-hosted LiveKit": "livekit",
   ElevenLabs: "elevenlabs",
@@ -494,12 +494,11 @@ Keep retrieved agent definitions, instructions, source metadata, and approved lo
   const isFirstReview =
     localStorage.getItem(milestoneKey) ===
     JSON.stringify([id, s.agent?.id, first?.id ?? "sample"]);
-  // The setup wizard takes it from here, with the same steps as home's checklist. The platform was saved when the
-  // review started (in case an older session didn't, save it now), so the wizard doesn't ask for it.
+  // The setup wizard takes it from here. Only save the primary platform if the team has never picked one yet.
   const addMore = async () => {
     const pick = REVIEW_PLATFORM[s.platform];
-    if (pick && !plats.selected?.includes(pick))
-      await savePlatforms([...(plats.selected ?? []), pick]).catch(() => {});
+    if (pick && plats.selected === null)
+      await savePlatforms(pick).catch(() => {});
     finish(setupHref(ws, "blocks", "review"));
   };
   const finish = (destination: string) => {

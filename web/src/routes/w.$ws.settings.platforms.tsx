@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RuntimePanels } from "@/components/runtime";
 import { SectionHead } from "@/components/settings";
-import { PlatformsYouUse } from "@/components/setup";
+import { PrimaryCallPlatform } from "@/components/setup";
 
 export const Route = createFileRoute("/w/$ws/settings/platforms")({ component: Platforms });
 
@@ -9,10 +9,10 @@ function Platforms() {
   return (
     <>
       <SectionHead title="Connect your agents to sopops">
-        Each agent gets its instructions from sopops and sends its calls back to be checked. The two are set up separately, and calls can come back with no code
-        even while the instructions stay in your agent's code. Start with the table, then add keys for the platforms you use.
+        LiveKit, ElevenLabs and Vapi include native integrations. Any other stack can send calls through OpenTelemetry or post finished transcripts. Every
+        connection stays available regardless of your primary choice.
       </SectionHead>
-      <PlatformsYouUse />
+      <PrimaryCallPlatform />
       <RuntimePanels />
     </>
   );

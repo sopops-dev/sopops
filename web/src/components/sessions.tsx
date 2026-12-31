@@ -14,7 +14,6 @@ import { GradeMark, numberGrade } from "./grades";
 import { ChecksPanel, Highlighted, RESULT, type Result, ResultTag, type TurnMarks, turnMarks } from "./checks";
 import { Banner, ErrorBanner, Note, PageTitle, Panel, Segmented, Sub, Tag } from "./bits";
 import { JsonBlock, JsonDialog, JsonInline } from "./json-view";
-import { usePlatforms } from "@/lib/platforms";
 import { SkeletonPage, SkeletonRows } from "./ui/skeleton";
 import { PlatformLabel } from "./brand-icon";
 import { HrefLink, useGo } from "./href-link";
@@ -25,11 +24,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
 import { Hint } from "./insights/kit";
 import { SessionCost } from "./insights/spend";
+import { otelSettingsHref } from "./otel-capture";
 
 type Status = SessionSummary["status"];
 
 const STATUS: Record<Status, { label: string; tone: string; help: string }> = {
-  open: { label: "open", tone: "", help: "Streaming in; checked when it closes." },
+  open: { label: "In progress", tone: "bg-brand-soft text-primary border-transparent", help: "Capturing turns. SOP checks start when the session closes." },
   received: { label: "received", tone: "", help: "Stored and normalized, not checked yet." },
   routed: { label: "routed", tone: "", help: "Matched to the procedures that applied." },
   checked: { label: "checked", tone: "", help: "Checked against its procedures." },
@@ -63,6 +63,8 @@ export function clock(seconds: number | null | undefined): string {
 }
 
 const agentName = (s: SessionSummary) => s.agent_id ?? s.agent_ref ?? "Unknown agent";
+const VOICE_PLATFORMS: Record<string, string> = { livekit: "LiveKit", pipecat: "Pipecat", retell: "Retell AI", openinference: "OpenInference", elevenlabs: "ElevenLabs", vapi: "Vapi", twilio: "Twilio", deepgram: "Deepgram" };
+const voicePlatformLabel = (value: string) => VOICE_PLATFORMS[value.toLowerCase()] ?? value;
 
 // --- list ---------------------------------------------------------------------
 
@@ -156,7 +158,6 @@ function DrillChips({ filters, onFilters }: { filters: SessionFilters; onFilters
 
 export function SessionsView({ filters, onFilters }: { filters: SessionFilters; onFilters: (f: SessionFilters) => void }) {
   const { ws, cfg } = useWs();
-  const plats = usePlatforms();
   const go = useGo();
   const { connected, fresh } = useSessionStream(ws);
   const list = useTablePage(["ws", ws, "sessions", filters], (page) =>
@@ -185,20 +186,17 @@ export function SessionsView({ filters, onFilters }: { filters: SessionFilters; 
       </PageTitle>
       <Sub>
         Every voice call and text chat your agents had, newest first. They arrive from your platforms with no code (
-        <HrefLink href={settingsHref(ws, "platforms")}>Settings, under Platforms</HrefLink>). You can also send them from{" "}
-        {plats.has("livekit") && (
-          <>
-            the <HrefLink href="https://github.com/sopops-dev/sopops/blob/main/docs/connect.md#connect-livekit">LiveKit helper</HrefLink>,{" "}
-          </>
-        )}
-        the API or <code className="text-sm">sopops import</code>, with a token from <HrefLink href={settingsHref(ws, "access")}>Settings, under Access</HrefLink>{" "}
+        <HrefLink href={settingsHref(ws, "platforms")}>Settings, under Platforms</HrefLink>). You can also send them from the{" "}
+        <HrefLink href="https://github.com/sopops-dev/sopops/blob/main/docs/connect.md#connect-livekit">LiveKit helper</HrefLink>,{" "}
+        <HrefLink href={otelSettingsHref(ws)}>OpenTelemetry</HrefLink>, the API or <code className="text-sm">sopops import</code>, with a token from <HrefLink href={settingsHref(ws, "access")}>Settings, under Access</HrefLink>{" "}
         (the gear icon).
       </Sub>
 
       <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
         <FilterSelect label="Agent" value={filters.agent} options={agents.map((a) => [a, a])} onChange={(agent) => set({ agent })} />
         <FilterSelect label="Channel" value={filters.channel} options={[["voice", "Voice"], ["text", "Text"]]} onChange={(channel) => set({ channel })} />
-        <FilterSelect label="Status" value={filters.status} options={(Object.keys(STATUS) as Status[]).map((s) => [s, s])} onChange={(status) => set({ status })} />
+        <FilterSelect label="Source" value={filters.platform} options={[["livekit", "LiveKit"], ["elevenlabs", "ElevenLabs"], ["vapi", "Vapi"], ["otel", "OpenTelemetry"], ["import", "Import"], ["api", "API"]]} onChange={(platform) => set({ platform })} />
+        <FilterSelect label="Status" value={filters.status} options={(Object.keys(STATUS) as Status[]).map((s) => [s, STATUS[s].label])} onChange={(status) => set({ status })} />
         <FilterSelect label="Grade" value={filters.grade} options={[["capped", "Capped"], ["ungraded", "Ungraded"], ["pending", "Pending"]]} onChange={(grade) => set({ grade })} />
         <FilterSelect label="Result" value={filters.result} options={(Object.keys(RESULT) as Result[]).map((r) => [r, RESULT[r].label])} onChange={(result) => set({ result })} />
         <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
@@ -379,6 +377,12 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
               </SheetTitle>
               <SheetDescription className="text-muted-foreground mt-0.5 mb-3 flex flex-wrap items-center gap-2 text-sm">
                 {s.status !== "checked" && <StatusTag status={s.status} reason={s.status_reason} />}
+                {s.platform === "otel" && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <PlatformLabel platform="otel" size={12} />
+                    {typeof s.metadata?.voice_platform === "string" && <Tag className="text-xs">{voicePlatformLabel(s.metadata.voice_platform)}</Tag>}
+                  </span>
+                )}
                 <span>Grade <GradeMark grade={s.grade} /></span>
                 {s.result && <ResultTag result={s.result} />}
                 <span>
@@ -394,7 +398,9 @@ function SessionDrawer({ id, ids, onOpen, onExpand }: { id: string | null; ids: 
                 ))}
               </ol>
               <h3 className="mt-4 mb-2 text-sm font-semibold">Procedures</h3>
-              <ChecksPanel key={s.id} initiallyCollapsed sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
+              {s.status === "open" ? <Note>SOP checks start when this session closes.</Note> : (
+                <ChecksPanel key={s.id} initiallyCollapsed sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
+              )}
             </>
           ) : null}
         </div>
@@ -495,8 +501,11 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
         </> : "-"],
     ["Call grade", s.grade?.ungraded_reason ?? (s.grade?.score != null ? <>{numberGrade(s.grade.before_cap)} across {plural(s.grade.procedures ?? 0, "applicable procedure", "applicable procedures")} before the call ceiling, Final <GradeMark grade={s.grade} /></> : "Pending")],
     ["Platform version", s.version_ref ?? "-"],
-    ["Platform", `${s.platform} (${s.channel})`],
-    ["Platform id", <code className="text-sm break-all">{s.external_id}</code>],
+    ["Source", <><PlatformLabel platform={s.platform} size={14} /> ({s.channel})</>],
+    ...(s.platform === "otel" && typeof s.metadata?.voice_platform === "string"
+      ? ([["Voice stack", voicePlatformLabel(s.metadata.voice_platform)]] as [string, React.ReactNode][])
+      : []),
+    [s.platform === "otel" ? "Session ID" : "Platform id", <code className="text-sm break-all">{s.external_id}</code>],
     ["Started", when(s.started_at)],
     ["Ended", s.ended_at ? `${when(s.ended_at)} (${clock(s.duration_s)})` : "-"],
     ["Processed", s.processed_at ? when(s.processed_at) : "Not yet"],
@@ -545,7 +554,9 @@ export function SessionView({ id, at }: { id: string; at?: SessionAt }) {
         </Panel>
         <div className="min-w-0">
           <Panel title="Procedures" tour="session-checks">
-            <ChecksPanel sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
+            {s.status === "open" ? <Note>SOP checks start when this session closes.</Note> : (
+              <ChecksPanel sessionId={s.id} checks={s.checks} activeKey={activeKey} onSelect={select} />
+            )}
           </Panel>
           <Panel title="Details">
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">

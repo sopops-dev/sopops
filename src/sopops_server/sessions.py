@@ -154,6 +154,12 @@ class Sessions:
 
     def open(self, workspace: str, p: SessionOpen) -> Ingested:
         """Start a session that streams in. Idempotent: an existing session (open or already posted) is returned as is."""
+        try:
+            return self._open(workspace, p)
+        except IntegrityError:
+            return self._open(workspace, p)
+
+    def _open(self, workspace: str, p: SessionOpen) -> Ingested:
         ws = workspace_id(workspace)
         now = _now()
         with self._db() as db, db.begin():
@@ -208,6 +214,79 @@ class Sessions:
                 db.add(row)
             return ref, accepted, len(events) - accepted
 
+    def merge_otel(self, workspace: str, opening: SessionOpen, events: list[SessionEventIn]) -> tuple[SessionRef, list[SessionEventIn]]:
+        """Merge an OTLP batch into an open call. A tool result can arrive separately from its arguments."""
+        ws = workspace_id(workspace)
+        with self._db() as db, db.begin():
+            if not self.postgres:
+                db.execute(text("BEGIN IMMEDIATE"))
+            row = self._row(db, ws, opening.platform, opening.external_id)
+            if row is None:
+                raise NotFound(f"no session '{opening.platform}/{opening.external_id}': open it first")
+            ref = SessionRef(workspace_id=ws, session_id=row.id, revision=row.payload_hash)
+            if row.status != "open":
+                return ref, []
+            turns = {x["seq"]: x for x in row.turns}
+            calls = {x["seq"]: x for x in row.tool_calls}
+            accepted = []
+            for e in events:
+                item = e.turn if e.type == "turn" else e.tool_call
+                if item is None:
+                    continue
+                body = {**item.model_dump(mode="json", exclude_none=True), "seq": e.seq}
+                if e.type == "turn":
+                    if e.seq not in turns:
+                        turns[e.seq] = body
+                        accepted.append(e)
+                    continue
+                old = calls.get(e.seq, {})
+                merged = {**old, **body}
+                if old.get("at") and body.get("at"):
+                    merged["at"] = min(old["at"], body["at"])
+                merged["is_error"] = bool(old.get("is_error") or body.get("is_error"))
+                if merged != old:
+                    calls[e.seq] = merged
+                    accepted.append(e)
+            metadata = {**row.meta, **opening.metadata}
+            for key in ("otel_trace_ids", "otel_scopes", "otel_resources"):
+                if key in opening.metadata:
+                    previous = row.meta.get(key, [])
+                    metadata[key] = (previous + [v for v in opening.metadata[key] if v not in previous])[:32]
+            fields = {
+                "turns": sorted(turns.values(), key=_otel_event_order),
+                "tool_calls": sorted(calls.values(), key=_otel_event_order),
+                "meta": metadata,
+            }
+            if opening.started_at and opening.started_at < _utc(row.started_at):
+                fields["started_at"] = opening.started_at
+            if opening.config or opening.test:
+                known = dict(row.config or {})
+                prompt_hash = known.pop("prompt", None)
+                test, stored, _, _ = self._config(db, ws, opening.test or row.test, configs.merge(known, opening.config), {}, _now())
+                stored = stored or {}
+                if prompt_hash and "prompt" not in stored:
+                    stored["prompt"] = prompt_hash
+                fields.update(test=test, config=stored or None, config_hash=configs.config_hash(stored))
+            if opening.release is not None and db.get(Release, (ws, opening.release)):
+                fields["release_id"] = opening.release
+            agent = row.agent_ref
+            if opening.agent and (not agent or not row.meta.get("otel_explicit_agent") or opening.metadata.get("otel_explicit_agent")):
+                agent = opening.agent
+            if agent and (agent != row.agent_ref or "release_id" in fields):
+                fields["agent_ref"] = agent
+                against = fields.get("release_id", row.release_id) or db.get(Workspace, ws).current_release
+                fields["agent_id"] = self._match_agent(db, ws, agent, opening.platform, against) if against else None
+            if opening.version_ref:
+                fields["version_ref"] = opening.version_ref
+            if opening.channel == "text":
+                fields["channel"] = "text"
+            if any(getattr(row, key) != value for key, value in fields.items()):
+                for key, value in fields.items():
+                    setattr(row, key, value)
+                row.updated_at = _now()
+                self._emit(db, {"type": "updated", "workspace": ws, "id": row.id, "status": row.status})
+            return ref, accepted
+
     def replace_streamed(self, workspace: str, platform: str, external_id: str, turns: list[dict], tool_calls: list[dict]) -> tuple[SessionRef, bool]:
         """Set an open session's turns and tool calls to the whole conversation so far, for a platform that sends it
         whole on every update (Vapi's `conversation-update`). Each item gets its position as `seq`. A session that
@@ -235,6 +314,8 @@ class Sessions:
         `test` and `config` (settings learned during the call) are merged over what was sent at open."""
         ws = workspace_id(workspace)
         with self._db() as db, db.begin():
+            if not self.postgres and platform == "otel":
+                db.execute(text("BEGIN IMMEDIATE"))
             row = self._row(db, ws, platform, external_id)
             if row is None:
                 raise NotFound(f"no session '{platform}/{external_id}'")
@@ -484,6 +565,11 @@ class Sessions:
 def _first_time(p: SessionIn) -> datetime | None:
     times = [to_utc(t.at) for t in p.turns if t.at is not None]
     return min(times) if times else None
+
+
+def _otel_event_order(item: dict) -> tuple:
+    at = to_utc(item.get("at"))
+    return at.timestamp() if at else float("-inf"), item["seq"]
 
 
 def _summary(r: SessionRecord) -> dict[str, Any]:

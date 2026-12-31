@@ -48,10 +48,10 @@ export function LiveFirstReview({
     if (!platform) return;
     try {
       const k = await requestPairing(ws, { platform, mode: mode ?? "step" });
-      // The platform picked here is the team's, so setup and home don't ask for it again.
+      // Only set the primary platform if the team has never picked one yet.
       const pick = REVIEW_PLATFORM[platform];
-      if (pick && !plats.selected?.includes(pick))
-        await savePlatforms([...(plats.selected ?? []), pick]).catch(() => {});
+      if (pick && plats.selected === null)
+        await savePlatforms(pick).catch(() => {});
       await go(
         wsHref(ws, "first-review") + "?guided=" + encodeURIComponent(k.id),
       );

@@ -14,6 +14,7 @@ dependencies = [
     "cryptography>=50.0.2",
     "pyjwt[crypto]>=2.10",  # signs the GitHub App's JWT (RS256)
     "websockets>=14",  # ElevenLabs' monitor socket (Enterprise live monitoring)
+    "opentelemetry-proto>=1.45",  # OTLP/HTTP Protobuf requests and responses (api/otel.py)
     # Model calls as typed DSPy signatures (src/sopops_server/ai); pinned, upgrade deliberately. DSPy uses LiteLLM as its
     # fallback client: pinned below with hashes in uv.lock (1.82.7 and 1.82.8 on PyPI were compromised, March 2026).
     "dspy==3.4.1",

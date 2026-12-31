@@ -29,7 +29,7 @@ export const PLATFORMS = [
   { value: "vapi", label: "Vapi", idLabel: "Assistant ID", idHelp: "The assistant's id on Vapi. It has to match, so published instructions and end-of-call reports find it.", legacy: false },
   { value: "retell", label: "Retell", idLabel: "Agent ID", idHelp: "The agent's id on Retell.", legacy: true },
 ] as const;
-export const platformName = (p: string) => PLATFORMS.find((x) => x.value === p)?.label ?? p;
+export const platformName = (p: string) => PLATFORMS.find((x) => x.value === p)?.label ?? (p === "otel" ? "OpenTelemetry" : p);
 /** A stored `platform_ref` (`livekit:tonys-pizza`) shown like the Agents list: "LiveKit: tonys-pizza". Empty for none. */
 export function platformRefName(ref?: string | null): string {
   if (!ref) return "";

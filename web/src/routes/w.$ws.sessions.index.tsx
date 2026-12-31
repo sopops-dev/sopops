@@ -19,6 +19,7 @@ export const Route = createFileRoute("/w/$ws/sessions/")({
       releases: nums(s.releases), test: str(s.test), through: str(s.through),
       agent: str(s.agent),
       channel: oneOf(s.channel, ["voice", "text"] as const),
+      platform: oneOf(s.platform, ["livekit", "elevenlabs", "vapi", "otel", "import", "api"] as const),
       status: oneOf(s.status, ["open", "received", "routed", "checked", "excluded", "incomplete", "failed"] as const),
       result: oneOf(s.result, RESULTS),
       since: str(s.since),

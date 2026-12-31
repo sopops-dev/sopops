@@ -40,6 +40,8 @@ IDEMPOTENT = {
     "open_session": "Resending is safe: opening is idempotent on (platform, external_id).",
     "append_session_events": "Resending is safe: an event whose `seq` was already received is ignored.",
     "close_session": "Resending is safe: closing a session that isn't open leaves it as it is.",
+    "otel_traces": "Resending is safe: OTLP span and event ids deduplicate the session events.",
+    "otel_logs": "Resending is safe: OTLP trace, span and timestamps deduplicate the session events.",
 }
 
 

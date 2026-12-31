@@ -4,7 +4,7 @@
 
 **Open-source QA for voice agents. Manage your agents' instructions, serve them when a call starts, and check every call against them.**
 
-Works with LiveKit, ElevenLabs and Vapi. [Self-host it](#quickstart) under Apache-2.0, or use the [hosted version](https://sopops.dev).
+Native integrations for LiveKit, ElevenLabs and Vapi, plus OpenTelemetry call capture for other or custom voice stacks. [Self-host it](#quickstart) under Apache-2.0, or use the [hosted version](https://sopops.dev).
 
 Instructions are what your platform may call the prompt or system prompt.
 
@@ -88,14 +88,20 @@ Your coding agent finds the instructions wherever they live, splits them into bl
 
 ## Connect your agent
 
-Recording calls takes no code on LiveKit, ElevenLabs and Vapi. Serving instructions from sopops takes no code on ElevenLabs and Vapi; on LiveKit it takes `attach()`.
+LiveKit, ElevenLabs, and Vapi are native integrations with instruction delivery, agent discovery, webhooks, and backfill. Recording calls takes no code on all three. Serving instructions takes no code on ElevenLabs and Vapi, and one `attach()` call on LiveKit.
 
 | Platform | Instructions | Calls back to sopops |
 |---|---|---|
-| **LiveKit** | `attach()` in the Python or TypeScript SDK | `attach()`, with tool calls. Or no code: a LiveKit Cloud webhook. |
+| **LiveKit** | `attach()` in the Python or TypeScript SDK | `attach()`, with tool calls. Or no code with a LiveKit Cloud webhook. |
 | **ElevenLabs** | Pushed on publish, or the call-start webhook | The post-call webhook, no code |
 | **Vapi** | Pushed on publish, or the assistant-request webhook | The end-of-call report, no code |
-| **Anything else** | `GET /v1/workspaces/{ws}/agents/{agent}` | `POST /v1/workspaces/{ws}/sessions` |
+| **Other or custom stack** | `GET /v1/workspaces/{ws}/agents/{agent}` or SDK | Call capture with [OpenTelemetry](docs/opentelemetry.md) or post-call `POST /v1/workspaces/{ws}/sessions` |
+
+For other or custom stacks, OpenTelemetry handles call capture only (not instruction publishing, discovery, or backfill):
+
+- **Pipecat (direct export):** Export speech, LLM, and tool spans directly over OTLP/HTTP or through an OpenTelemetry Collector.
+- **Retell AI (requires a bridge):** Not a native integration yet. Use a small webhook bridge to send finalized transcript updates to OTLP and post the final call report.
+- **Twilio, Deepgram Voice Agent, or a custom stack (requires instrumentation or a bridge):** Instrument the app that receives transcript and tool events, or post the full transcript after hangup. Audio alone does not carry transcripts.
 
 On LiveKit, one call fetches the instructions, records the release and sends the call back, with tool calls, when it ends. Install the SDK:
 
@@ -130,6 +136,7 @@ Every guide is also at [docs.sopops.dev](https://docs.sopops.dev), with search.
 |---|---|
 | [Import](docs/import.md) | Coding agents, sop projects, paste and platform import |
 | [Connect](docs/connect.md) | SDKs, webhooks, no-code capture, backfilling the last 7 days, tokens |
+| [OpenTelemetry](docs/opentelemetry.md) | Call capture for Pipecat, Retell AI bridges, Twilio, Deepgram, and custom stacks |
 | [A/B tests](docs/ab-tests.md) | Compare versions of an agent: models, voices, prompts |
 | [Sessions and review](docs/sessions-and-review.md) | The check pipeline, patterns, verdicts, suggestions, models and spend |
 | [Configuration](docs/configuration.md) | Every environment variable |
@@ -141,7 +148,7 @@ Every guide is also at [docs.sopops.dev](https://docs.sopops.dev), with search.
 
 sopops is v0. Without sign-in, anyone who can reach it can change everything except what tokens guard, so run it on a private network or set `SOPOPS_AUTH_REQUIRED=true` ([Sign in](docs/sign-in.md)).
 
-Coming next: runtime enforcement (checking steps during a call and nudging the agent), Retell, an OpenTelemetry receiver, SAML SSO.
+Coming next: runtime enforcement (checking steps during a call and nudging the agent), native Retell integration, SAML SSO.
 
 ## Development
 

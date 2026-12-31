@@ -77,7 +77,7 @@ ROUTES: dict[str, str] = {
     "sign_out": SIGNED_IN, "accept_invite": SIGNED_IN, "switch_org": SIGNED_IN, "change_password": SIGNED_IN, "accept_join_link": SIGNED_IN,
     # tokens: ingest (sessions), runtime (served calls), onboarding (a coding agent through sopops-mcp)
     "ingest_session": TOKEN, "open_session": TOKEN, "append_session_events": TOKEN, "close_session": TOKEN,
-    "record_served": TOKEN,
+    "otel_traces": TOKEN, "otel_logs": TOKEN, "record_served": TOKEN,
     "onboarding_session": TOKEN, "onboarding_progress": TOKEN, "onboarding_push": TOKEN, "onboarding_pull_request": TOKEN,
     "onboarding_open_pull_request": TOKEN, "onboarding_check": TOKEN, "onboarding_kickoff": TOKEN, "onboarding_guide": TOKEN,
     "onboarding_extraction": TOKEN, "onboarding_project": TOKEN,

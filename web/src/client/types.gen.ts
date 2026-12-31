@@ -889,7 +889,7 @@ export type AuthState = {
      */
     demo_workspace: string | null;
     /**
-     * The platforms the org you're working in uses (with sign-in off, the first org's). None when you're not signed in, or in no org.
+     * The primary call platform for the org you're working in (with sign-in off, the first org's). None when you're not signed in, or in no org.
      */
     platforms: PlatformsOut | null;
 };
@@ -3858,7 +3858,7 @@ export type JoinInfo = {
     /**
      * Needs Platforms
      *
-     * Nobody in the team has picked its platforms yet: whoever joins next is asked.
+     * Nobody in the team has picked its primary call platform yet: whoever joins next is asked.
      */
     needs_platforms: boolean;
 };
@@ -5791,9 +5791,17 @@ export type PlatformImport = {
  */
 export type PlatformsIn = {
     /**
-     * Platforms
+     * Primary
+     *
+     * The team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`).
      */
-    platforms: Array<'livekit' | 'elevenlabs' | 'vapi' | 'other'>;
+    primary?: 'livekit' | 'elevenlabs' | 'vapi' | 'otel' | null;
+    /**
+     * Platforms
+     *
+     * Compatibility single-element list (`livekit`, `elevenlabs`, `vapi`, `otel`, or legacy `other`). Multi-value writes are rejected.
+     */
+    platforms?: Array<'livekit' | 'elevenlabs' | 'vapi' | 'otel' | 'other'> | null;
 };
 
 /**
@@ -5801,15 +5809,21 @@ export type PlatformsIn = {
  */
 export type PlatformsOut = {
     /**
+     * Primary
+     *
+     * The team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`). None until picked, or unset after migrating a legacy multi-platform selection.
+     */
+    primary: 'livekit' | 'elevenlabs' | 'vapi' | 'otel' | null;
+    /**
      * Selected
      *
-     * What the team picked. `other`: something else, or not sure yet. None: nobody has picked yet.
+     * Compatibility array mirror of `primary`: None when never picked, `[primary]` when set, or `[]` when a legacy multi-platform selection is unset.
      */
-    selected: Array<'livekit' | 'elevenlabs' | 'vapi' | 'other'> | null;
+    selected: Array<'livekit' | 'elevenlabs' | 'vapi' | 'otel'> | null;
     /**
      * Shown
      *
-     * The platforms the app shows: the ones picked, or all of them when none of them was picked.
+     * Native platforms shown by the app. Always returns all native platforms (`livekit`, `elevenlabs`, `vapi`).
      */
     shown: Array<'livekit' | 'elevenlabs' | 'vapi'>;
 };
@@ -9998,7 +10012,7 @@ export type SignedIn = {
      */
     demo_workspace: string | null;
     /**
-     * The platforms the org you're working in uses (with sign-in off, the first org's). None when you're not signed in, or in no org.
+     * The primary call platform for the org you're working in (with sign-in off, the first org's). None when you're not signed in, or in no org.
      */
     platforms: PlatformsOut | null;
     /**
@@ -13794,7 +13808,7 @@ export type SetOrgPlatformsData = {
 
 export type SetOrgPlatformsErrors = {
     /**
-     * Only owners and admins change them, once picked.
+     * Only owners and admins change the primary platform, once picked.
      */
     403: unknown;
     /**
@@ -16868,6 +16882,120 @@ export type GetSessionResponses = {
 };
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type OtelTracesData = {
+    /**
+     * ExportTraceServiceRequest in OTLP JSON
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/otel/v1/traces';
+};
+
+export type OtelTracesErrors = {
+    /**
+     * Invalid OTLP payload.
+     */
+    400: unknown;
+    /**
+     * Missing, unknown, expired or revoked token.
+     */
+    401: unknown;
+    /**
+     * The token lacks the ingest scope.
+     */
+    403: unknown;
+    /**
+     * The OTLP payload is over 10 MiB.
+     */
+    413: unknown;
+    /**
+     * Use application/json or application/x-protobuf, optionally gzip encoded.
+     */
+    415: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type OtelTracesError = OtelTracesErrors[keyof OtelTracesErrors];
+
+export type OtelTracesResponses = {
+    /**
+     * OTLP export response.
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type OtelTracesResponse = OtelTracesResponses[keyof OtelTracesResponses];
+
+export type OtelLogsData = {
+    /**
+     * ExportLogsServiceRequest in OTLP JSON
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/otel/v1/logs';
+};
+
+export type OtelLogsErrors = {
+    /**
+     * Invalid OTLP payload.
+     */
+    400: unknown;
+    /**
+     * Missing, unknown, expired or revoked token.
+     */
+    401: unknown;
+    /**
+     * The token lacks the ingest scope.
+     */
+    403: unknown;
+    /**
+     * The OTLP payload is over 10 MiB.
+     */
+    413: unknown;
+    /**
+     * Use application/json or application/x-protobuf, optionally gzip encoded.
+     */
+    415: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type OtelLogsError = OtelLogsErrors[keyof OtelLogsErrors];
+
+export type OtelLogsResponses = {
+    /**
+     * OTLP export response.
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type OtelLogsResponse = OtelLogsResponses[keyof OtelLogsResponses];
 
 export type GetCaptureData = {
     body?: never;

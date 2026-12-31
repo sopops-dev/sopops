@@ -22,7 +22,7 @@ export const STEP_TITLE: Record<StepKey, string> = {
   team: "What's your team called?",
   people: "Want anyone else on your team?",
   models: "Connect your AI models",
-  platforms: "Which platforms do you use?",
+  platforms: "Which call platform is your primary?",
   blocks: "How sopops builds an agent's instructions",
   agents: "Bring in your agents",
   publish: "Publish your first release",

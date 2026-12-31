@@ -246,7 +246,7 @@ export function BlocksExample() {
     <BlocksDiagram
       help
       blocks={EXAMPLE_BLOCKS}
-      agents={EXAMPLE_AGENTS.map((a) => ({ ...a, platform: plats.first }))}
+      agents={EXAMPLE_AGENTS.map((a) => ({ ...a, platform: plats.defaultAgentPlatform }))}
       prompts={EXAMPLE_PROMPTS}
       footer="Edit a block once, and every agent that uses it changes."
     />

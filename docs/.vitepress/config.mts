@@ -109,6 +109,7 @@ export default defineConfig({
       { text: "How-to guides", items: [
         { text: "Import your agents", link: "/import" },
         { text: "Connect your agent", link: "/connect" },
+        { text: "Capture calls with OpenTelemetry", link: "/opentelemetry" },
         { text: "A/B tests", link: "/ab-tests" },
         { text: "Instructions in git", link: "/git" },
       ] },

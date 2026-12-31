@@ -1,30 +1,47 @@
-// The voice platforms a team said it uses. The app shows only those; a team that never picked (or picked only
-// "something else") sees them all. Data already on another platform (an agent on Vapi, a saved key) still shows.
+// The team's primary call platform: guides onboarding and highlights the recommended setup.
+// Every integration stays visible and usable regardless of the choice.
 import type { PlatformsOut } from "./api";
 import { useAuth } from "./auth";
 
-export type ShownPlatform = PlatformsOut["shown"][number];
-export type PlatformPick = NonNullable<PlatformsOut["selected"]>[number];
+export type NativePlatform = PlatformsOut["shown"][number];
+export type PrimaryPlatform = NonNullable<PlatformsOut["primary"]>;
 
-export const ALL_PLATFORMS: ShownPlatform[] = ["livekit", "elevenlabs", "vapi"];
+export const ALL_PLATFORMS: NativePlatform[] = ["livekit", "elevenlabs", "vapi"];
+
+export function primaryPlatformLabel(platform: PrimaryPlatform | null | undefined): string {
+  if (platform === "livekit") return "LiveKit";
+  if (platform === "elevenlabs") return "ElevenLabs";
+  if (platform === "vapi") return "Vapi";
+  if (platform === "otel") return "Other or custom stack";
+  return "";
+}
+
+export function isNativePlatform(platform: string | null | undefined): platform is NativePlatform {
+  return platform === "livekit" || platform === "elevenlabs" || platform === "vapi";
+}
 
 export type Platforms = {
-  /** The platforms to show. Never empty. */
-  shown: ShownPlatform[];
-  /** What the team picked; null until someone picks. */
-  selected: PlatformPick[] | null;
-  has: (p: string) => boolean;
-  /** The platform new agents start on: the team's own when it uses one, else LiveKit (or the first shown). */
-  first: ShownPlatform;
+  /** The team's single primary call platform, or null while unset. */
+  primary: PrimaryPlatform | null;
+  /** Single-item list when set, empty list for a legacy multi-platform org, or null before anyone has picked. */
+  selected: PrimaryPlatform[] | null;
+  /** True when a legacy org had multiple platforms selected and an owner or admin has not picked one primary yet. */
+  legacyUnresolved: boolean;
+  /** Always every native platform so no integration is hidden. */
+  shown: NativePlatform[];
+  /** Default platform for new SOP agents (native platforms only). */
+  defaultAgentPlatform: NativePlatform;
 };
 
 export function platformsOf(p: PlatformsOut | null | undefined): Platforms {
-  const shown = p?.shown?.length ? p.shown : ALL_PLATFORMS;
+  const selected = p?.selected ?? null;
+  const primary = p?.primary ?? null;
   return {
-    shown,
-    selected: p?.selected ?? null,
-    has: (x) => (shown as string[]).includes(x),
-    first: shown.includes("livekit") ? "livekit" : shown[0],
+    primary,
+    selected,
+    legacyUnresolved: selected !== null && primary === null,
+    shown: ALL_PLATFORMS,
+    defaultAgentPlatform: isNativePlatform(primary) ? primary : "livekit",
   };
 }
 

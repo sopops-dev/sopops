@@ -1701,7 +1701,7 @@
           "auth"
         ],
         "summary": "Set Org Platforms",
-        "description": "Pick the platforms the team uses (`other`: something else, or not sure yet). The app shows only those;\nnothing about the others is lost. Owners and admins; anyone in the team makes the first pick. With sign-in off,\nthe first org's.",
+        "description": "Set the team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`). Compatibility `platforms`\nalso accepts a single-element list (including legacy `other`, which maps to `otel`). All integrations stay\nvisible regardless of the choice. Owners and admins change a saved choice or resolve a legacy unset org; anyone\nin the team makes the first pick. With sign-in off, updates the first org.",
         "operationId": "set_org_platforms",
         "requestBody": {
           "content": {
@@ -1725,7 +1725,7 @@
             }
           },
           "403": {
-            "description": "Only owners and admins change them, once picked."
+            "description": "Only owners and admins change the primary platform, once picked."
           },
           "422": {
             "description": "Validation Error",
@@ -7454,6 +7454,180 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/otel/v1/traces": {
+      "post": {
+        "tags": [
+          "otel"
+        ],
+        "summary": "Otel Traces",
+        "description": "Receive OTLP traces. Speech and tool spans update an open session as each export arrives. A conversation,\nagent_session or call span closes it. Content-Type: application/x-protobuf or application/json; gzip works.",
+        "operationId": "otel_traces",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OTLP export response.",
+            "content": {
+              "application/x-protobuf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid OTLP payload."
+          },
+          "401": {
+            "description": "Missing, unknown, expired or revoked token."
+          },
+          "403": {
+            "description": "The token lacks the ingest scope."
+          },
+          "413": {
+            "description": "The OTLP payload is over 10 MiB."
+          },
+          "415": {
+            "description": "Use application/json or application/x-protobuf, optionally gzip encoded."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "ExportTraceServiceRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "ExportTraceServiceRequest in OTLP JSON"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/otel/v1/logs": {
+      "post": {
+        "tags": [
+          "otel"
+        ],
+        "summary": "Otel Logs",
+        "description": "Receive OTLP logs. Records with a conversation role and content update an open session. Session or\nconversation end events close it. Content-Type: application/x-protobuf or application/json; gzip works.",
+        "operationId": "otel_logs",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OTLP export response.",
+            "content": {
+              "application/x-protobuf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid OTLP payload."
+          },
+          "401": {
+            "description": "Missing, unknown, expired or revoked token."
+          },
+          "403": {
+            "description": "The token lacks the ingest scope."
+          },
+          "413": {
+            "description": "The OTLP payload is over 10 MiB."
+          },
+          "415": {
+            "description": "Use application/json or application/x-protobuf, optionally gzip encoded."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "ExportLogsServiceRequest"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "ExportLogsServiceRequest in OTLP JSON"
               }
             }
           }
@@ -18957,7 +19131,7 @@
                 "type": "null"
               }
             ],
-            "description": "The platforms the org you're working in uses (with sign-in off, the first org's). None when you're not signed in, or in no org."
+            "description": "The primary call platform for the org you're working in (with sign-in off, the first org's). None when you're not signed in, or in no org."
           }
         },
         "type": "object",
@@ -24154,7 +24328,7 @@
           "needs_platforms": {
             "type": "boolean",
             "title": "Needs Platforms",
-            "description": "Nobody in the team has picked its platforms yet: whoever joins next is asked."
+            "description": "Nobody in the team has picked its primary call platform yet: whoever joins next is asked."
           }
         },
         "type": "object",
@@ -27420,31 +27594,25 @@
       },
       "PlatformsIn": {
         "properties": {
+          "primary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "livekit",
+                  "elevenlabs",
+                  "vapi",
+                  "otel"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary",
+            "description": "The team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`)."
+          },
           "platforms": {
-            "items": {
-              "type": "string",
-              "enum": [
-                "livekit",
-                "elevenlabs",
-                "vapi",
-                "other"
-              ]
-            },
-            "type": "array",
-            "maxItems": 4,
-            "minItems": 1,
-            "title": "Platforms"
-          }
-        },
-        "type": "object",
-        "required": [
-          "platforms"
-        ],
-        "title": "PlatformsIn"
-      },
-      "PlatformsOut": {
-        "properties": {
-          "selected": {
             "anyOf": [
               {
                 "items": {
@@ -27453,6 +27621,7 @@
                     "livekit",
                     "elevenlabs",
                     "vapi",
+                    "otel",
                     "other"
                   ]
                 },
@@ -27462,8 +27631,53 @@
                 "type": "null"
               }
             ],
+            "title": "Platforms",
+            "description": "Compatibility single-element list (`livekit`, `elevenlabs`, `vapi`, `otel`, or legacy `other`). Multi-value writes are rejected."
+          }
+        },
+        "type": "object",
+        "title": "PlatformsIn"
+      },
+      "PlatformsOut": {
+        "properties": {
+          "primary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "livekit",
+                  "elevenlabs",
+                  "vapi",
+                  "otel"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary",
+            "description": "The team's primary call platform (`livekit`, `elevenlabs`, `vapi`, or `otel`). None until picked, or unset after migrating a legacy multi-platform selection."
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "livekit",
+                    "elevenlabs",
+                    "vapi",
+                    "otel"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Selected",
-            "description": "What the team picked. `other`: something else, or not sure yet. None: nobody has picked yet."
+            "description": "Compatibility array mirror of `primary`: None when never picked, `[primary]` when set, or `[]` when a legacy multi-platform selection is unset."
           },
           "shown": {
             "items": {
@@ -27476,11 +27690,12 @@
             },
             "type": "array",
             "title": "Shown",
-            "description": "The platforms the app shows: the ones picked, or all of them when none of them was picked."
+            "description": "Native platforms shown by the app. Always returns all native platforms (`livekit`, `elevenlabs`, `vapi`)."
           }
         },
         "type": "object",
         "required": [
+          "primary",
           "selected",
           "shown"
         ],
@@ -35036,7 +35251,7 @@
                 "type": "null"
               }
             ],
-            "description": "The platforms the org you're working in uses (with sign-in off, the first org's). None when you're not signed in, or in no org."
+            "description": "The primary call platform for the org you're working in (with sign-in off, the first org's). None when you're not signed in, or in no org."
           },
           "next": {
             "type": "string",

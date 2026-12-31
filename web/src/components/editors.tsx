@@ -81,7 +81,7 @@ function AgentForm({ id, item }: { id: string; item?: AgentConfig }) {
   const isNew = !item;
   const grades = useQuery({ queryKey: ["ws", ws, "insights", "grading", id, "30d"], enabled: !isNew,
     queryFn: () => call(sdk.insightsGrading({ path: { workspace: ws }, query: { agent: id, window: "30d" } })) });
-  const blank: AgentModel = { id: "", platform: plats.first, platform_id: "", context: "", blocks: [], variables: {} };
+  const blank: AgentModel = { id: "", platform: plats.defaultAgentPlatform, platform_id: "", context: "", blocks: [], variables: {} };
   const { m, set, dirty, notice } = useFields<AgentModel>("agent", id, item ? { id: item.id, platform: item.platform, platform_id: item.platform_id, context: item.context, blocks: item.blocks, variables: item.variables } : blank);
   const { errors, banner, onSave, remove } = useOnSave("agent", id, isNew, dirty);
   const plat = PLATFORMS.find((p) => p.value === m.platform) ?? PLATFORMS[0];
@@ -122,7 +122,7 @@ function AgentForm({ id, item }: { id: string; item?: AgentConfig }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {PLATFORMS.filter((p) => (!p.legacy && plats.has(p.value)) || p.value === item?.platform).map((p) => (
+                  {PLATFORMS.filter((p) => !p.legacy || p.value === item?.platform).map((p) => (
                     <SelectItem key={p.value} value={p.value}>
                       <PlatformLabel platform={p.value} />
                     </SelectItem>
