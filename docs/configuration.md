@@ -35,7 +35,7 @@ These variables set the deployment's defaults; see [Models](sessions-and-review.
 
 The spot-check batch size is set per workspace, not by a variable: 25 rule results by default, changed with `PUT /v1/workspaces/{ws}/spot-checks/settings` ([spot checks](api/checks-and-review.md#corrections-and-spot-checks)).
 
-Analysis can be paused per workspace, by an owner or admin (Settings → Checks, or `PUT /v1/workspaces/{ws}/analysis` with `{"paused": true}`). Sessions still come in and show their transcripts, but no model runs on them: nothing is routed, checked, clustered, suggested or calibrated, and the daily recluster skips the workspace. Resuming queues the sessions that came in meanwhile to be checked.
+Analysis can be paused per workspace, by an owner or admin (Settings > Checks, or `PUT /v1/workspaces/{ws}/analysis` with `{"paused": true}`). Sessions still come in and show their transcripts, but no model runs on them: nothing is routed, checked, clustered, suggested or calibrated, and the daily recluster skips the workspace. Resuming queues the sessions that came in meanwhile to be checked.
 
 ## Sign-in
 
@@ -95,5 +95,6 @@ that serves it from there; nothing in self-hosting uses it.
 | `SOPOPS_WORKER_SLOTS` | `20` | Worker slots. |
 | `SOPOPS_RECLUSTER_CRON` | `0 6 * * *` | Daily recluster. |
 | `SOPOPS_PR_STATUS_CRON` | `*/15 * * * *` | Check pull requests and sync connected repositories. |
+| `SOPOPS_WARM_INSIGHTS_CRON` | `7,22,37,52 * * * *` | Save the 7-day and 30-day Insights overview of each workspace with recent sessions, unless one from the last hour is saved. |
 
-These settings apply only with Hatchet. Without it, run `sopops recluster` and `sopops pr-status` from cron.
+These settings apply only with Hatchet. Without it, run `sopops recluster`, `sopops pr-status` and `sopops warm-insights` from cron.

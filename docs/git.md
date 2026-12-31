@@ -31,7 +31,7 @@ Install it on GitHub, choose the repository, and pick it in sopops.
 
 Events: `push` and `pull_request` (GitHub always sends `installation` and `installation_repositories`).
 
-**Hosted.** Register one App under GitHub → Settings → Developer settings → GitHub Apps → New, with those permissions and events.
+**Hosted.** Register one App under GitHub > Settings > Developer settings > GitHub Apps > New, with those permissions and events.
 
 - Webhook URL `https://{host}/v1/github/webhook`, with a webhook secret.
 - Setup URL `https://{host}/v1/github/setup`, with "Redirect on update".

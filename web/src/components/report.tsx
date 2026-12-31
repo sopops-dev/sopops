@@ -13,7 +13,7 @@ import { RuleText, Tag } from "./bits";
 import { HrefLink } from "./href-link";
 import { Kpi, KpiGrid, WidgetCard } from "./insights/kit";
 import { LIVE } from "./insights/overview";
-import { AsOf, InsightsShell } from "./insights/scope";
+import { InsightsShell, SavedAsOf } from "./insights/scope";
 
 /** The rule as the procedure says it. */
 export function ruleQuote(rule: RuleRef | null | undefined): ReactNode {
@@ -98,7 +98,7 @@ function PatternCard({ p, scope }: { p: RulePatternOut; scope: Scope }) {
 
 export function ReportView({ filters, onFilters }: { filters: InsightFilters; onFilters: (f: InsightFilters) => void }) {
   const { ws } = useWs();
-  const res = useQuery({ ...q.insightsReport(ws, filters), ...LIVE });
+  const res = useQuery(q.insightsReport(ws, filters, LIVE.refetchInterval));
   const d = res.data;
   const scope: Scope | undefined = d ? { start: d.filters.start, end: d.filters.end, agent: d.filters.agent, releases: d.filters.releases, channel: d.filters.channel } : undefined;
   const h = d?.headline;
@@ -121,7 +121,7 @@ export function ReportView({ filters, onFilters }: { filters: InsightFilters; on
       }
       filters={filters}
       onFilters={onFilters}
-      status={<AsOf at={res.dataUpdatedAt} fetching={res.isFetching} onRefresh={() => void res.refetch()} />}
+      status={<SavedAsOf res={res} />}
     >
       <div className="grid w-full gap-4">
         {h && scope ? (

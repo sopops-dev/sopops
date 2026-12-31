@@ -1,12 +1,13 @@
 // The Insights frame: title, the view tabs with the scope bar level with them (window presets or a custom range,
 // procedure, agent, release, channel), and a live "as of" line. Every filter lives in the URL.
+import { useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type InsightFilters, WINDOWS } from "@/lib/api";
 import { WINDOW_LABEL, WINDOW_SHORT } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { useWs } from "@/lib/workspace";
-import { fmtTime } from "@/lib/format";
+import { fmtDateTime, fmtDay, fmtTime } from "@/lib/format";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -115,17 +116,26 @@ export function ScopeBar({ filters, onChange, procedure = true, release = true }
 
 export type View = "overview" | "releases" | "versions" | "report";
 
-/** "As of 14:02 · refresh": presets end at now, and the page refetches every minute and on focus. */
-export function AsOf({ at, fetching, onRefresh }: { at: number; fetching: boolean; onRefresh: () => void }) {
+/** "As of 14:02 · refresh": presets end at now, and the page refetches every minute and on focus. `updating`: these are the
+ * last saved numbers, and new ones are on their way. */
+export function AsOf({ at, fetching, updating, onRefresh }: { at: number; fetching: boolean; updating?: boolean; onRefresh: () => void }) {
   if (!at) return null;
   return (
     <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
-      As of {fmtTime(at)}
+      As of {fmtDay(at) === fmtDay(Date.now()) ? fmtTime(at) : fmtDateTime(at)}{updating && ", updating"}
       <Button variant="ghost" size="icon-xs" aria-label="Refresh" title="Refresh" onClick={onRefresh} disabled={fetching}>
         <RefreshCw className={cn(fetching && "animate-spin")} />
       </Button>
     </span>
   );
+}
+
+/** `AsOf` for a page that shows saved numbers while new ones are worked out. */
+export function SavedAsOf({ res }: { res: { data?: { computed_at?: string | null; refreshing?: boolean }; dataUpdatedAt: number; isFetching: boolean } }) {
+  const { ws } = useWs();
+  const qc = useQueryClient();
+  const d = res.data;
+  return <AsOf at={d?.computed_at ? Date.parse(d.computed_at) : res.dataUpdatedAt} fetching={res.isFetching || !!d?.refreshing} updating={d?.refreshing} onRefresh={() => void qc.invalidateQueries({ queryKey: ["ws", ws, "insights"] })} />;
 }
 
 /** The top of every Insights view: title and subtitle, then the view tabs with the scope bar on the same row. */

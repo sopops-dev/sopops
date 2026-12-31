@@ -5,12 +5,11 @@ import { ArrowDown, ArrowUp, CircleHelp, X } from "lucide-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiError, type IssueOut, call, localIssue, refresh, sdk } from "@/lib/api";
-import { signedIn } from "@/lib/auth";
+import { author } from "@/lib/author";
 
 type Saving = Promise<{ data?: { changed: unknown[] }; error?: unknown; response?: Response }>;
 import { ITEM_ID, KIND, type Kind, type ListKind, plural } from "@/lib/kinds";
 import type { Step, StepOption } from "@/lib/model";
-import { prefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 import { useUnsaved } from "@/lib/unsaved";
 import { useWs } from "@/lib/workspace";
@@ -20,6 +19,8 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
+
+export { author };
 
 export type Errors = IssueOut[];
 export const errsFor = (errors: Errors, key: string, index?: number) =>
@@ -439,9 +440,6 @@ export function useDirty(initial = false) {
   };
 }
 export type Dirty = ReturnType<typeof useDirty>;
-
-/** Who to record with a change. Signed in, nobody: the server records the user. */
-export const author = () => (signedIn() ? null : prefs.get("author")?.trim() || null);
 
 const DELETED: Record<ListKind, string> = {
   instruction: "and took it out of every agent and group that listed it",

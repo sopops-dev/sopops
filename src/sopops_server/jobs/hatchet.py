@@ -11,6 +11,7 @@ at a time per workspace (`sopops_patterns`), and so do reclustering and themes (
 plus a daily cron (`sopops_recluster_daily`, SOPOPS_RECLUSTER_CRON, default 06:00 UTC). Suggested edits are generated
 by `sopops_suggest`, rate-limited by the reasoning model like a check, and calibration runs in `sopops_calibrate`. Pull
 requests (suggestions', onboarding's, the sync pull request) and connected repositories are checked on GitHub by `sopops_pr_status` (SOPOPS_PR_STATUS_CRON, default every 15 minutes).
+`sopops_warm_insights` (SOPOPS_WARM_INSIGHTS_CRON, every 15 minutes by default) keeps the common Insights views saved.
 The live recorders run as long as their call: `sopops_livekit_room` (one per room) and `sopops_elevenlabs_monitor`
 (one per conversation); each closes its session and queues `process_session`.
 """
@@ -31,7 +32,7 @@ from hatchet_sdk import (
 from hatchet_sdk.rate_limit import RateLimit, RateLimitDuration
 from sqlmodel import Session, select
 
-from .. import extensions, repo_sync, review_cards
+from .. import extensions, repo_sync, review_cards, saved_insights
 from ..ai import lm as ai_lm
 from ..capture import LiveConversationRef, LiveRoomRef
 from ..capture.elevenlabs import watch_conversation
@@ -85,6 +86,7 @@ recluster_wf = hatchet.workflow(name="sopops_recluster", input_validator=Reclust
 group_cards_wf = hatchet.workflow(name="sopops_group_cards", input_validator=GroupCardsRef, concurrency=_per_workspace)
 suggest_wf = hatchet.workflow(name="sopops_suggest", input_validator=SuggestRef)
 pr_status_wf = hatchet.workflow(name="sopops_pr_status", on_crons=[os.environ.get("SOPOPS_PR_STATUS_CRON", "*/15 * * * *")])
+warm_insights_wf = hatchet.workflow(name="sopops_warm_insights", on_crons=[os.environ.get("SOPOPS_WARM_INSIGHTS_CRON", "7,22,37,52 * * * *")])
 calibrate_wf = hatchet.workflow(name="sopops_calibrate", input_validator=CalibrateRef, concurrency=_per_workspace)
 # one recorder per room, and per conversation, while it runs
 livekit_room_wf = hatchet.workflow(
@@ -224,6 +226,11 @@ def pr_status(input, ctx: Context) -> dict:
     return {"suggestions": store.suggestions.sync_prs(), "onboarding": pulls.sync(store), "repos": repo_sync.poll(store)}
 
 
+@warm_insights_wf.task(execution_timeout=timedelta(minutes=14), retries=0)  # the next run picks up what this one didn't get to
+def warm_insights(input, ctx: Context) -> dict:
+    return {"refreshed": saved_insights.warm(_get_store())}
+
+
 @livekit_room_wf.task(execution_timeout=timedelta(hours=4, minutes=15), retries=0)
 async def livekit_room(input: LiveRoomRef, ctx: Context) -> dict:
     return await watch_room(_get_store(), input, trigger_process_session)
@@ -266,6 +273,6 @@ def trigger_process_session(ref: SessionRef) -> None:
 def start_worker() -> None:
     extensions.load_worker(_get_store())  # checks run here: an extension's model-call listeners must see them
     worker = hatchet.worker(
-        "sopops-worker", slots=int(os.environ.get("SOPOPS_WORKER_SLOTS", "20")), workflows=[process_session_wf, route_wf, check_wf, patterns_wf, recluster_wf, recluster_daily_wf, group_cards_wf, suggest_wf, calibrate_wf, pr_status_wf, livekit_room_wf, elevenlabs_monitor_wf]
+        "sopops-worker", slots=int(os.environ.get("SOPOPS_WORKER_SLOTS", "20")), workflows=[process_session_wf, route_wf, check_wf, patterns_wf, recluster_wf, recluster_daily_wf, group_cards_wf, suggest_wf, calibrate_wf, pr_status_wf, warm_insights_wf, livekit_room_wf, elevenlabs_monitor_wf]
     )
     worker.start()

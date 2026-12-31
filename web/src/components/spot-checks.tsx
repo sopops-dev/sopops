@@ -16,7 +16,7 @@ import { Banner, ErrorBanner, RuleText, Tag } from "./bits";
 import { author } from "./form";
 import { HrefLink } from "./href-link";
 import { Skel } from "./insights/kit";
-import { typing } from "./review";
+import { typing } from "@/lib/typing";
 import { FilterSelect } from "./sessions";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";

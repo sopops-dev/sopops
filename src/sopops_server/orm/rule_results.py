@@ -24,6 +24,9 @@ class RuleResult(SQLModel, table=True):
     __table_args__ = (
         UniqueConstraint("session_id", "procedure_id", "rule_id", name="uq_rule_results_session_rule"),
         Index("ix_rule_results_procedure_rule", "workspace_id", "procedure_id", "rule_id", "session_id"),
+        # Every column the per-rule counts read, so they don't read the table (its texts and evidence make it large).
+        Index("ix_rule_results_wording", "workspace_id", "procedure_id", "rule_id", "kind", "index", "rule_text_hash", "option", "option_of",
+              postgresql_include=["session_id", "status", "id"]),
         ForeignKeyConstraint(["session_id"], ["sessions.id"], name="fk_rule_results_session", ondelete="CASCADE"),
     )
 

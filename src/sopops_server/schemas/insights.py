@@ -15,6 +15,11 @@ from .patterns import FiltersOut, Interval, RulePatternOut, ThemeOut
 Tone = Literal["bad", "warn"]
 
 
+class SavedResponse(BaseModel):
+    computed_at: datetime | None = Field(None, description="With `saved`: when these numbers were worked out.")
+    refreshing: bool = Field(False, description="With `saved`: newer numbers are being worked out. Ask again in a few seconds.")
+
+
 class Thresholds(BaseModel):
     """The cut-offs every view applies, returned so the UI never hardcodes one."""
 
@@ -220,7 +225,7 @@ class Callout(BaseModel):
     drill: CalloutDrill
 
 
-class OverviewResponse(BaseModel):
+class OverviewResponse(SavedResponse):
     filters: FiltersOut
     thresholds: Thresholds
     tiles: Tiles
@@ -294,7 +299,7 @@ class WarningImpact(BaseModel):
     unheeded: int
 
 
-class ProcedureInsights(BaseModel):
+class ProcedureInsights(SavedResponse):
     filters: FiltersOut
     thresholds: Thresholds
     procedure_id: str
@@ -349,7 +354,7 @@ class RecentFinding(BaseModel):
     pattern_id: str | None
 
 
-class RuleInsights(BaseModel):
+class RuleInsights(SavedResponse):
     filters: FiltersOut
     thresholds: Thresholds
     procedure_id: str
@@ -415,7 +420,7 @@ class CompareProcedure(BaseModel):
     flag: Literal["thin", "regressed", "improved", "steady"]
 
 
-class CompareResponse(BaseModel):
+class CompareResponse(SavedResponse):
     filters: FiltersOut
     thresholds: Thresholds
     a: int | None
@@ -530,7 +535,7 @@ class ReportProcedure(BaseModel):
     themes: list[ThemeOut]
 
 
-class ReportResponse(BaseModel):
+class ReportResponse(SavedResponse):
     filters: FiltersOut
     headline: ReportHeadline
     procedures: list[ReportProcedure]

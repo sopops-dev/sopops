@@ -29,7 +29,7 @@ import {
   trendPeek,
 } from "./overview-sections";
 import { Recovery } from "./recovery";
-import { AsOf, InsightsShell } from "./scope";
+import { InsightsShell, SavedAsOf } from "./scope";
 
 export const scopeOf = (f: { start: string; end: string; agent?: string | null; releases?: number[]; channel?: string | null; test?: string | null }): Scope => ({
   start: f.start,
@@ -238,7 +238,7 @@ type SectionId = (typeof SECTIONS)[number];
 
 export function OverviewView({ filters, onFilters }: { filters: InsightFilters; onFilters: (f: InsightFilters) => void }) {
   const { ws } = useWs();
-  const res = useQuery({ ...q.insightsOverview(ws, filters), ...LIVE });
+  const res = useQuery(q.insightsOverview(ws, filters, LIVE.refetchInterval));
   const d = res.data;
   const scope = d ? scopeOf(d.filters) : undefined;
   const period = periodWords(filters);
@@ -255,7 +255,7 @@ export function OverviewView({ filters, onFilters }: { filters: InsightFilters; 
       subtitle={<>How sessions went against your procedures over {windowPhrase(filters)}.</>}
       filters={filters}
       onFilters={onFilters}
-      status={<AsOf at={res.dataUpdatedAt} fetching={res.isFetching} onRefresh={() => void res.refetch()} />}
+      status={<SavedAsOf res={res} />}
     >
       {res.error && !d ? (
         <WidgetCard title="Results" error={res.error} onRetry={() => void res.refetch()} />

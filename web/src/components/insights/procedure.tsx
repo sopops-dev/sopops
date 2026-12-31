@@ -15,7 +15,7 @@ import { ProblemsChart, TrendCharts } from "./charts";
 import { DeltaMark, HeaderHint, Hint, Legend, RateN, RewordedTag, Skel, StatusBar, TipBody, WidgetCard } from "./kit";
 import { GradeMetrics } from "../grades";
 import { AgentsTable, Callouts, LIVE, TilesRow, scopeOf } from "./overview";
-import { AsOf, ScopeBar } from "./scope";
+import { SavedAsOf, ScopeBar } from "./scope";
 
 export function failFilter(kind: string, rule: string): SessionFilters {
   return { rule, rule_status: [...(FAIL_STATUSES[kind as keyof typeof FAIL_STATUSES] ?? [])] };
@@ -290,7 +290,7 @@ export function BackBar({ href, label, filters, onFilters, status }: { href: str
 
 export function ProcedureInsightsView({ id, filters, onFilters }: { id: string; filters: InsightFilters; onFilters: (f: InsightFilters) => void }) {
   const { ws, cfg } = useWs();
-  const res = useQuery({ ...q.insightsProcedure(ws, id, filters), ...LIVE });
+  const res = useQuery(q.insightsProcedure(ws, id, filters, LIVE.refetchInterval));
   const d = res.data;
   const scope = d ? scopeOf(d.filters) : undefined;
   const proc = cfg.procedures.find((p) => p.id === id);
@@ -298,7 +298,7 @@ export function ProcedureInsightsView({ id, filters, onFilters }: { id: string; 
   const noChecks = !!d && d.tiles.current.checks === 0;
   return (
     <div className="w-full min-w-0">
-      <BackBar href={insightsHref(ws, ["results"], filters)} label="Results" filters={filters} onFilters={onFilters} status={<AsOf at={res.dataUpdatedAt} fetching={res.isFetching} onRefresh={() => void res.refetch()} />} />
+      <BackBar href={insightsHref(ws, ["results"], filters)} label="Results" filters={filters} onFilters={onFilters} status={<SavedAsOf res={res} />} />
       <div className="grid gap-4">
         <section className="bg-card flex flex-wrap items-start justify-between gap-4 rounded-lg border px-4 py-4">
           {!d && res.isPending ? (

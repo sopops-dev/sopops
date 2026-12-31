@@ -47,14 +47,14 @@ A new workspace goes into the org you're working in.
 | `GET /v1/auth/session` | Whether sign-in is on, how to sign in, who's signed in and their org. Fields below. |
 | `GET /v1/auth/login/{provider}?next=/path` | Redirects to GitHub or Google with `state` and a PKCE challenge (kept in a 10-minute HttpOnly cookie). `404` for a provider that isn't set up, or `password` (it doesn't redirect). |
 | `GET /v1/auth/callback/{provider}` | Where the provider sends the browser back. Checks `state`, signs in and redirects to `next`; on failure, to `/sign-in?error=…`. Refused: no verified email, or a domain outside `SOPOPS_ALLOWED_EMAIL_DOMAINS`. |
-| `POST /v1/auth/password/login` | `{email, password, next?}` → `{...session, next}`, with the session cookies set. `401 "That email and password don't match."` for a wrong password or an unknown address alike. `429` past 10 failed tries per address or 30 per client IP in 15 minutes. |
-| `POST /v1/auth/password/first-account` | `{email, name?, password}` → `{...session, next}`: only while nobody has an account (else `409`). The account owns the org. Passwords: 10 to 256 characters, not the email address (`400`). |
-| `POST /v1/auth/password/link` | `{token}` → `{email, expires_at}`: what a password link is for (from `POST /v1/org/members/{user_id}/password-link` or `sopops reset-password`). `404` if it's unknown, used or expired. |
-| `POST /v1/auth/password/set` | `{token, password}` → `{...session, next}`: sets the password, uses up the link and the address's other open ones, ends the user's other login sessions, and signs in. Links work once, for an hour. |
-| `POST /v1/auth/password/change` | `{current_password, password}` → `204`. `401` if the current password is wrong; `400` for an account with no password. The user's other login sessions end. |
+| `POST /v1/auth/password/login` | `{email, password, next?}` returns `{...session, next}`, with the session cookies set. `401 "That email and password don't match."` for a wrong password or an unknown address alike. `429` past 10 failed tries per address or 30 per client IP in 15 minutes. |
+| `POST /v1/auth/password/first-account` | `{email, name?, password}` returns `{...session, next}`: only while nobody has an account (else `409`). The account owns the org. Passwords: 10 to 256 characters, not the email address (`400`). |
+| `POST /v1/auth/password/link` | `{token}` returns `{email, expires_at}`: what a password link is for (from `POST /v1/org/members/{user_id}/password-link` or `sopops reset-password`). `404` if it's unknown, used or expired. |
+| `POST /v1/auth/password/set` | `{token, password}` returns `{...session, next}`: sets the password, uses up the link and the address's other open ones, ends the user's other login sessions, and signs in. Links work once, for an hour. |
+| `POST /v1/auth/password/change` | `{current_password, password}` returns `204`. `401` if the current password is wrong; `400` for an account with no password. The user's other login sessions end. |
 | `POST /v1/auth/logout` | Ends the session (`204`) and clears the cookies. |
 | `PUT /v1/auth/org` | `{org_id}`: work in another org you're in. |
-| `POST /v1/auth/sign-up` | `{name?, email, password, team}` → `{...session, next}`. Works only with `SOPOPS_OPEN_SIGNUP` on (else `404`). It makes the account and a new team it owns, with its one workspace, and works in it. `409` for an email that has an account (sign in instead), for one an open invite or a team's email domains are waiting for, and on a fresh install (use `first-account`). It counts against the password rate limits (`429`). Where sign-up happens at a provider's page instead (sopops.dev), the `404` detail gives that page's URL: a person signs up in a browser, then makes an API token in Settings › Access. |
+| `POST /v1/auth/sign-up` | `{name?, email, password, team}` returns `{...session, next}`. Works only with `SOPOPS_OPEN_SIGNUP` on (else `404`). It makes the account and a new team it owns, with its one workspace, and works in it. `409` for an email that has an account (sign in instead), for one an open invite or a team's email domains are waiting for, and on a fresh install (use `first-account`). It counts against the password rate limits (`429`). Where sign-up happens at a provider's page instead (sopops.dev), the `404` detail gives that page's URL: a person signs up in a browser, then makes an API token in Settings › Access. |
 
 ```sh
 curl -s "$SOPOPS_API/v1/auth/session"
@@ -89,12 +89,12 @@ A response that made an account (`/v1/auth/sign-up`, `/v1/auth/password/first-ac
 
 | Endpoint | What it does |
 |---|---|
-| `POST /v1/auth/invites/lookup` | `{token}` → `{org_id, org_name, email, role, expires_at, accepted, has_account}`. `404` once it's expired, withdrawn or used by someone else. |
-| `POST /v1/auth/invites/join` | `{token, name?, password}` → `{...session, next}`: makes the account with a password and joins. Only for an email with no account yet (else `409`: sign in instead). |
+| `POST /v1/auth/invites/lookup` | `{token}` returns `{org_id, org_name, email, role, expires_at, accepted, has_account}`. `404` once it's expired, withdrawn or used by someone else. |
+| `POST /v1/auth/invites/join` | `{token, name?, password}` returns `{...session, next}`: makes the account with a password and joins. Only for an email with no account yet (else `409`: sign in instead). |
 | `POST /v1/auth/invites/accept` | `{token}`: join, when you're signed in with the invite's email (else `403`). |
-| `POST /v1/auth/join/lookup` | `{token}` (from a join link, `<SOPOPS_PUBLIC_URL>/join#<token>`) → `{org_id, org_name, role, expires_at, member, needs_platforms}`. `404` once it's expired or turned off. |
-| `POST /v1/auth/join` | `{token, name?, email, password}` → `{...session, next}`: makes the account with a password, joins the link's team with its role, and works in it. Only for an email with no account (else `409`: sign in, then join). Counts against the password rate limits (`429`). |
-| `POST /v1/auth/join/accept` | `{token}` → the session: join the link's team, signed in, and work in it. Your other teams stay as they are; joining one you're in changes nothing. |
+| `POST /v1/auth/join/lookup` | `{token}` (from a join link, `<SOPOPS_PUBLIC_URL>/join#<token>`) returns `{org_id, org_name, role, expires_at, member, needs_platforms}`. `404` once it's expired or turned off. |
+| `POST /v1/auth/join` | `{token, name?, email, password}` returns `{...session, next}`: makes the account with a password, joins the link's team with its role, and works in it. Only for an email with no account (else `409`: sign in, then join). Counts against the password rate limits (`429`). |
+| `POST /v1/auth/join/accept` | `{token}` returns the session: join the link's team, signed in, and work in it. Your other teams stay as they are; joining one you're in changes nothing. |
 
 ```sh
 curl -s -X POST -H "Content-Type: application/json" \
@@ -117,21 +117,21 @@ curl -s -X POST -H "Content-Type: application/json" \
 
 | Endpoint | What it does |
 |---|---|
-| `POST /v1/orgs` | `{name}` → `201 {org, workspace}`: a new team you own, with its one workspace (named after it: `northwind`, or `northwind-2` when taken), and you work in it now. |
-| `POST /v1/org/setup` | `{team}` → `{org, workspace}`: names the org after the team (and its slug, when free), and makes its workspace unless it has one. The first run calls it right after `first-account`. |
-| `PATCH /v1/org/platforms` | `{platforms: [...]}` (`livekit`, `elevenlabs`, `vapi`, `other`) → `{selected, shown}`. Anyone in the team makes the first pick; after that, only owners and admins (`403`). With sign-in off, the first org's. |
+| `POST /v1/orgs` | `{name}` returns `201 {org, workspace}`: a new team you own, with its one workspace (named after it: `northwind`, or `northwind-2` when taken), and you work in it now. |
+| `POST /v1/org/setup` | `{team}` returns `{org, workspace}`: names the org after the team (and its slug, when free), and makes its workspace unless it has one. The first run calls it right after `first-account`. |
+| `PATCH /v1/org/platforms` | `{platforms: [...]}` (`livekit`, `elevenlabs`, `vapi`, `other`) returns `{selected, shown}`. Anyone in the team makes the first pick; after that, only owners and admins (`403`). With sign-in off, the first org's. |
 | `GET /v1/org` | The org you're working in: `{id, name, slug, allowed_domains, role}`. |
 | `PATCH /v1/org` | `{name?, allowed_domains?}`. People with a verified email at an allowed domain join as members when they sign in. |
 | `GET /v1/org/join-link` | The team's working join link, `{id, role, joined, created_at, expires_at}`, or null. Its address was shown once. |
-| `POST /v1/org/join-link` | `{role?: member or admin, days?: 1 to 90, default 7}` → `201` with `link`, shown once. Anyone who opens it can make an account, or sign in, and join with its role until it expires. The team's old link stops working. Stored as a hash. |
+| `POST /v1/org/join-link` | `{role?: member or admin, days?: 1 to 90, default 7}` returns `201` with `link`, shown once. Anyone who opens it can make an account, or sign in, and join with its role until it expires. The team's old link stops working. Stored as a hash. |
 | `DELETE /v1/org/join-link` | Turn it off (`204`). |
 | `GET /v1/org/members` | `[{user_id, email, name, avatar_url, role, joined_at, last_login_at}]`. |
-| `POST /v1/org/members` | `{emails: [...], role?}` (up to 100) → `[{email, status, user_id?, invite?}]`. Only an owner adds owners (`403`). |
+| `POST /v1/org/members` | `{emails: [...], role?}` (up to 100) returns `[{email, status, user_id?, invite?}]`. Only an owner adds owners (`403`). |
 | `PATCH /v1/org/members/{user_id}` | `{role}`: `owner`, `admin` or `member`. Only an owner makes or changes an owner (`403`); the last owner can't be demoted (`409`). |
 | `DELETE /v1/org/members/{user_id}` | Remove them. They can still sign in, but see nothing of the org. Only an owner removes an owner, and never the last one (`409`). |
 | `POST /v1/org/members/{user_id}/password-link` | `201 {email, link, expires_at}`: a link, `<SOPOPS_PUBLIC_URL>/set-password#<token>`, shown once, that sets their password. Only an owner makes one for an owner (`403`). Someone also in an org where you're not an owner or admin gets `403`. `sopops reset-password <email>` prints the same kind of link. |
 | `GET /v1/org/invites` | Open invites: `[{id, email, role, created_at, expires_at}]`. |
-| `POST /v1/org/invites` | `{email, role?}` → `201` with `link`, to send them, and `emailed`. `emailed` is `true` only where a sign-in provider that owns the team (a plugin) sent its own invite, and then `link` is empty. |
+| `POST /v1/org/invites` | `{email, role?}` returns `201` with `link`, to send them, and `emailed`. `emailed` is `true` only where a sign-in provider that owns the team (a plugin) sent its own invite, and then `link` is empty. |
 | `POST /v1/org/invites/{id}/resend` | A new link for an open invite, good for 7 more days, to send them. The old link stops working. Same shape as above. |
 | `DELETE /v1/org/invites/{id}` | Cancel it: its link stops working. |
 
@@ -176,9 +176,9 @@ There's one kind of workspace token, with scopes. Tokens are stored as a sha256 
 
 | Scope | What it allows | Made |
 |---|---|---|
-| `ingest` | `POST /v1/workspaces/{ws}/sessions`. | Settings → Access, or `POST /v1/workspaces/{ws}/tokens`. |
-| `runtime` | Fetching instructions (`/v1/workspaces/{ws}/agents/{agent}` and its `/prompt` and `/sops/{id}`), `POST /v1/workspaces/{ws}/runtime/served`, and the call-start webhooks as a bearer. | Settings → Access, or `POST /v1/workspaces/{ws}/tokens`. |
-| `config` | Reading and editing the forms (`/v1/workspaces/{ws}/config/*`): agents, shared instructions, procedures, groups and settings. Saves are drafts; it can't publish a release. For a coding agent that keeps SOPs up to date from a repo. | Settings → Access, or `POST /v1/workspaces/{ws}/tokens`. |
+| `ingest` | `POST /v1/workspaces/{ws}/sessions`. | Settings > Access, or `POST /v1/workspaces/{ws}/tokens`. |
+| `runtime` | Fetching instructions (`/v1/workspaces/{ws}/agents/{agent}` and its `/prompt` and `/sops/{id}`), `POST /v1/workspaces/{ws}/runtime/served`, and the call-start webhooks as a bearer. | Settings > Access, or `POST /v1/workspaces/{ws}/tokens`. |
+| `config` | Reading and editing the forms (`/v1/workspaces/{ws}/config/*`): agents, shared instructions, procedures, groups and settings. Saves are drafts; it can't publish a release. For a coding agent that keeps SOPs up to date from a repo. | Settings > Access, or `POST /v1/workspaces/{ws}/tokens`. |
 | `onboarding:write` | The coding agent's `/v1/onboarding/*` endpoints, for one import, for 2 hours. | By `POST /v1/workspaces/{ws}/imports/agent` only. |
 
 | Endpoint | What it does |

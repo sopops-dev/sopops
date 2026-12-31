@@ -1,28 +1,17 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { call, sdk, ApiError } from "@/lib/api";
 import type { SopBehavior, SopReviewRow } from "@/client/types.gen";
-import { DEMO } from "@/lib/demo";
 import { plural, when } from "@/lib/kinds";
 import { type Verdict, VERDICT } from "@/lib/review";
 import { useWs, wsHref } from "@/lib/workspace";
 import { HrefLink } from "./href-link";
 import { Note, Tag } from "./bits";
-import { VerdictPicker, typing } from "./review";
+import { VerdictPicker } from "./review";
+import { typing } from "@/lib/typing";
 import { Button } from "./ui/button";
-
-export function useSopSummary(ws: string) {
-  return useQuery({
-    queryKey: ["ws", ws, "sop-review", "summary"],
-    enabled: !DEMO,
-    queryFn: () => call(sdk.sopReviewSummary({ path: { workspace: ws } })),
-    staleTime: 30_000,
-    retry: false,
-    refetchInterval: (q) => (q.state.data?.pending ? 30_000 : false),
-  });
-}
 
 const statusNames: Record<string, string> = {
   needs_review: "Needs review",

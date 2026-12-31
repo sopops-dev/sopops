@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import PurePosixPath
 from typing import Iterator
 
+from sqlalchemy import tuple_
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
@@ -353,11 +354,10 @@ class Store:
         """The items of a release's files; a release in the old format is read as `sop migrate` converts it."""
         if not versions:
             return None
-        files = {}
-        for path, version in versions.items():
-            content = db.exec(select(FileVersion.content).where(FileVersion.workspace == ws, FileVersion.path == path, FileVersion.version == version)).first()
-            if content is not None:
-                files[path] = content
+        rows = db.exec(select(FileVersion.path, FileVersion.content).where(
+            FileVersion.workspace == ws, tuple_(FileVersion.path, FileVersion.version).in_(list(versions.items())), FileVersion.content.is_not(None)))
+        found = dict(rows.all())
+        files = {path: found[path] for path in versions if path in found}
         try:
             return forms.from_export(self.sop.export(files))
         except Invalid:

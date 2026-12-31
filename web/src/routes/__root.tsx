@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { Outlet, createRootRouteWithContext, useLocation } from "@tanstack/react-router";
+import { Outlet, createRootRouteWithContext, useLocation, useParams } from "@tanstack/react-router";
 import { AuthGate } from "@/components/account";
-import { TopBar } from "@/components/layout";
+import { LoadingFrame, TopBar } from "@/components/layout";
 import { DemoBand, DemoWorkspaceBand } from "@/components/demo-band";
 import { SupportBanner } from "@/components/support";
 import { Tour } from "@/components/tour";
@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DEMO } from "@/lib/demo";
 import { appHref } from "@/lib/paths";
+import { maybeSignedIn } from "@/lib/prefetch";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: Root,
@@ -25,10 +26,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 /** Every page: behind the sign-in gate (when sign-in is on), with the top bar except on the sign-in, sign-up, invite, join and setup pages. */
 function Root() {
   const { pathname } = useLocation();
+  const { ws } = useParams({ strict: false }) as { ws?: string };
   const bare = ["/sign-in", "/sign-up", "/invite", "/join", "/welcome"].includes(pathname) || /^\/w\/[^/]+\/(?:setup|first-review)\/?$/.test(pathname);
   return (
     <TooltipProvider>
-      <AuthGate>
+      <AuthGate pending={ws && !bare && maybeSignedIn() ? <LoadingFrame ws={ws} /> : undefined}>
         {(auth) => (
           <>
             {DEMO ? (!pathname.endsWith("/first-review") && <DemoBand />) : <DemoWorkspaceBand auth={auth} />}

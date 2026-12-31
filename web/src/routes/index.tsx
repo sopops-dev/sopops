@@ -4,10 +4,18 @@ import { Card } from "@/components/account";
 import { ErrorBanner } from "@/components/bits";
 import { q } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { prefetchWorkspace } from "@/lib/prefetch";
 import { prefs } from "@/lib/prefs";
 import { SkeletonRows } from "@/components/ui/skeleton";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+  // Most likely the workspace this browser had open last: ask for it while the sign-in check says which team it is.
+  loader: ({ context }) => {
+    const last = prefs.get("ws");
+    if (last) prefetchWorkspace(context.queryClient, last);
+  },
+  component: Home,
+});
 
 /** Straight into your team. With sign-in off, the last workspace opened (or the first, or a new one). */
 function Home() {

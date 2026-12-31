@@ -3,7 +3,9 @@
 // "wrong?" control on a single finding.
 import { CreateWatch, PatternNav } from "./pattern-watches";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "./ui/dropdown-menu";
-import { SopReviewList, useSopSummary } from "./sop-review";
+import { SopReviewList } from "./sop-review";
+import { useSopSummary } from "@/lib/needs-review";
+import { typing } from "@/lib/typing";
 import { DEMO } from "@/lib/demo";
 import { useTablePage } from "./table-page";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -518,7 +520,7 @@ function ReviewCard({
 // --- the queue -----------------------------------------------------------------------------------------------------
 
 const UNDO_MS = 6000;
-export const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "combobox");
+
 
 function ReviewQueueSkeleton({ pageSize, expandedHeight }: { pageSize: number; expandedHeight?: number }) {
   return (
@@ -710,13 +712,6 @@ export type PatternsSearch = { tab?: PatternsTab; procedure?: string; theme?: st
 const matchesVerdict = (v: VerdictOut | null, f: PatternsSearch["verdict"]) => !f || f === "any" || (f === "none" ? !v : f === "has" ? !!v : v?.verdict === f);
 
 /** Patterns needing a look: no verdict yet, or a fix that didn't hold. */
-export function useNeedsReview(ws: string) {
-  const sop = useSopSummary(ws);
-  const res = useQuery({ ...rq.reviewCount(ws), enabled: DEMO || sop.isError || sop.data?.enabled === false, retry: false });
-  if (sop.data?.enabled) return sop.data.counts.review;
-  return res.data ? (res.data.total ?? res.data.items.length) : null;
-}
-
 const TABS: { tab: PatternsTab; label: string; help: string; badge: string }[] = [
   { tab: "review", label: "Needs review", help: "Patterns nobody has judged yet, and fixes that didn't hold.", badge: "Patterns waiting for a verdict, or that came back after a fix" },
   { tab: "open", label: "Open", help: "Real problems with no fix applied yet. Write a fix, or review the one proposed.", badge: "Real problems with no fix applied yet" },
@@ -740,6 +735,13 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
   const sopSummary = useSopSummary(ws);
   const sopMode = !!sopSummary.data?.enabled && !individual;
   const resolvingMode = !DEMO && !individual && sopSummary.isPending;
+  // Which words the page uses. While that's loading, the ones it used last time; null when this browser hasn't been here.
+  const lastMode = prefs.get(`patterns.${ws}.sop`);
+  const sopWords = resolvingMode ? (lastMode ? lastMode === "1" : null) : sopMode;
+  const sopEnabled = sopSummary.data?.enabled;
+  useEffect(() => {
+    if (sopEnabled !== undefined) prefs.set(`patterns.${ws}.sop`, sopEnabled ? "1" : "0");
+  }, [ws, sopEnabled]);
   const scopedTab = tab === "ignored" ? "all" : tab;
   const sopPage = useTablePage(["ws", ws, "sop-review", scopedTab, filters], (page) =>
     sdk.listSopReview({ path: { workspace: ws }, query: { ...page, ...filters, tab: scopedTab } }),
@@ -859,7 +861,7 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
         Patterns
       </PageTitle>
       {hostedWatches && <PatternNav/>}
-      <Sub>{sopMode?"Review flagged behaviors within each SOP. Expand a behavior to inspect its evidence and decide whether it needs a fix.":"What keeps happening in your sessions, grouped by rule. Answer two questions for each one. Real mistakes and wrong SOPs get an SOP edit, and you can follow it until it holds."}</Sub>
+      <Sub>{sopWords===null?<Skeleton className="h-5 w-1/2"/>:sopWords?"Review flagged behaviors within each SOP. Expand a behavior to inspect its evidence and decide whether it needs a fix.":"What keeps happening in your sessions, grouped by rule. Answer two questions for each one. Real mistakes and wrong SOPs get an SOP edit, and you can follow it until it holds."}</Sub>
       <Tabs value={tab} onValueChange={(t) => onSearch({ procedure: search.procedure, theme: search.theme, verdict: t === "review" || t === "all" ? search.verdict : undefined, tab: t as PatternsSearch["tab"] })} className="mb-1 gap-0">
         <div className="-mx-1 overflow-x-auto border-b px-1">
           <TabsList variant="line" aria-label="Pattern views" className="h-10 gap-0">
@@ -867,7 +869,7 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
               const n = countOf(t.tab);
               return (
                 <TabsTrigger key={t.tab} value={t.tab} className="flex-none px-3 text-sm">
-                  {sopMode && t.tab==="all"?"All SOPs":t.label}
+                  {sopWords && t.tab==="all"?"All SOPs":t.label}
                   {n != null && n > 0 && (
                     <Hint focusable={false} tip={sopMode && t.tab !== "ignored" ? `SOPs in ${t.label}` : t.badge}>
                       <span className={cn("text-xs tabular-nums", t.tab === "review" ? "bg-warn-soft text-warn px-2" : "text-muted-foreground")}>{n}</span>
@@ -879,7 +881,7 @@ export function PatternsView({ search, onSearch, hostedWatches = false, individu
           </TabsList>
         </div>
       </Tabs>
-      <p className="text-muted-foreground mt-2 mb-3 text-sm">{sopMode&&tab==="review"?"SOPs with a recurring flagged behavior in five or more calls, or a behavior that returned after a fix.":meta.help}</p>
+      <p className="text-muted-foreground mt-2 mb-3 text-sm">{sopWords===null?<Skeleton className="h-5 w-1/2"/>:sopWords&&tab==="review"?"SOPs with a recurring flagged behavior in five or more calls, or a behavior that returned after a fix.":meta.help}</p>
       {tab === "review" && (
         <details
           open={verdictLegend.open()}

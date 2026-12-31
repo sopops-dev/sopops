@@ -24,10 +24,10 @@ Both SDKs read these variables. This page's REST calls need none of them and wor
 | Variable | Value |
 |---|---|
 | `SOPOPS_URL` | The workspace's API URL, `https://sopops.dev/api/v1/workspaces/<id>`. |
-| `SOPOPS_TOKEN` | Settings → Access: `runtime` to fetch instructions, `ingest` to send sessions. |
+| `SOPOPS_TOKEN` | Settings > Access: `runtime` to fetch instructions, `ingest` to send sessions. |
 | `SOPOPS_CACHE_DIR` | Where the last good instructions are kept on disk. Default `~/.cache/sopops`. |
 
-Set them wherever the agent runs. On LiveKit Cloud, add `SOPOPS_URL` and `SOPOPS_TOKEN` as the agent's secrets (Agents → your agent → Secrets, or the `lk` CLI's secrets options) and deploy again; the SDK can't reach sopops without them.
+Set them wherever the agent runs. On LiveKit Cloud, add `SOPOPS_URL` and `SOPOPS_TOKEN` as the agent's secrets (Agents > your agent > Secrets, or the `lk` CLI's secrets options) and deploy again; the SDK can't reach sopops without them.
 
 Python caches on disk already. TypeScript caches in memory, so pass `FileCache` from `sopops/node` to keep the copy on disk, and a restarted process still has one when sopops is unreachable.
 
@@ -60,14 +60,14 @@ const sopops = new SopOps({ cache: new FileCache() });  // or new FileCache("/va
 
 ## Choose pull or push
 
-Set it once per platform, in that platform's card under the gear icon → Agents and platforms. LiveKit agents always pull, with `attach`.
+Set it once per platform, in that platform's card under the gear icon > Agents and platforms. LiveKit agents always pull, with `attach`.
 
 | Delivery | What happens |
 |---|---|
 | Pull | The agent, or its platform's call-start webhook, fetches the live release when a call starts. |
 | Push | Publishing, or making a release live, writes the instructions into the agent on its platform. The release page shows each push's result and lets you retry it. |
 
-Session capture without code sits under the gear icon → Agents and platforms → Platforms, on the same ingest and streaming as the SDKs. A session that streams and then arrives whole stays one session; the full copy replaces what streamed.
+Session capture without code sits under the gear icon > Agents and platforms > Platforms, on the same ingest and streaming as the SDKs. A session that streams and then arrives whole stays one session; the full copy replaces what streamed.
 
 ## Connect LiveKit
 
@@ -110,7 +110,7 @@ async function entrypoint(ctx: JobContext) {
 
 1. In Settings, connect the project: URL, an API key and its secret.
 2. Self-hosted without Docker only: run `pip install 'sopops-server[livekit]'` where sopops and its worker run. The Docker image already has it.
-3. In LiveKit Cloud → Settings → Webhooks, add `/v1/workspaces/{ws}/capture/livekit/webhook`, signed with that key.
+3. In LiveKit Cloud > Settings > Webhooks, add `/v1/workspaces/{ws}/capture/livekit/webhook`, signed with that key.
 
 - sopops joins each room an agent joins, hidden and subscribe-only, and streams `lk.transcription` into a session keyed by the job id, closed when the call ends, as `attach` does.
 - The agent is the dispatch name, else `{"sopops": {"agent": "<id>"}}` in job or room metadata, else the mapping in Settings.
@@ -123,7 +123,7 @@ async function entrypoint(ctx: JobContext) {
 
 - Push to `conversation_config.agent.prompt.prompt`.
 - Client overrides from the TypeScript SDK.
-- For phone calls, the conversation-initiation webhook at `/v1/workspaces/{ws}/runtime/elevenlabs/conversation-init`, with the webhook secret as `X-SopOps-Secret`. Allow the System prompt override under Security → Overrides.
+- For phone calls, the conversation-initiation webhook at `/v1/workspaces/{ws}/runtime/elevenlabs/conversation-init`, with the webhook secret as `X-SopOps-Secret`. Allow the System prompt override under Security > Overrides.
 
 **Sessions with no code** (with tool calls):
 
@@ -162,7 +162,7 @@ s = await elevenlabs_session(sopops, "agent_123", stream=True)                  
 
 Connecting Vapi takes no code. One Server URL serves instructions to your agent and brings its calls back.
 
-**1. Make a webhook secret.** In sopops, open Settings → Agents and platforms and find the Vapi card. It shows once an agent in the workspace is on Vapi.
+**1. Make a webhook secret.** In sopops, open Settings > Agents and platforms and find the Vapi card. It shows once an agent in the workspace is on Vapi.
 
 1. Click **Make a webhook secret** and copy it. It's shown only once.
 2. Copy the **Call-start webhook** address. It ends in `/v1/workspaces/{ws}/runtime/vapi/assistant-request`.
@@ -203,7 +203,7 @@ If the call doesn't appear:
 
 ## Bring in calls from before you connected
 
-Once the API key is saved, Settings → Platforms shows **Backfill the last 7 days** under ElevenLabs and Vapi ([API reference](api/sessions.md#backfill-from-elevenlabs-or-vapi)).
+Once the API key is saved, Settings > Platforms shows **Backfill the last 7 days** under ElevenLabs and Vapi ([API reference](api/sessions.md#backfill-from-elevenlabs-or-vapi)).
 
 - It counts each agent's finished conversations, or each assistant's ended calls, from those 7 days first, with what checking the new ones costs once the team has spent something.
 - It then brings them in as the same sessions the post-call webhook and the end-of-call report make.
@@ -240,7 +240,7 @@ cloudflared tunnel --url http://127.0.0.1:8484
 
 ## Manage tokens and secrets
 
-- Create tokens under the gear icon → Tokens. Scopes: `runtime` for fetching instructions and call-start webhooks, `ingest` for sessions.
+- Create tokens under the gear icon > Tokens. Scopes: `runtime` for fetching instructions and call-start webhooks, `ingest` for sessions.
 - Tokens are shown once, stored hashed, and can expire or be revoked.
 - Once a workspace has a runtime token, fetching instructions needs one. Until then sopops serves them openly, for local use.
 - Platform keys and webhook secrets are encrypted with `SOPOPS_SECRET_KEY` and never returned.

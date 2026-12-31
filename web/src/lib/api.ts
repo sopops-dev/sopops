@@ -1,14 +1,15 @@
 // The generated client (src/client, from FastAPI's OpenAPI spec), errors as ApiError, and the queries pages share.
-import { type QueryClient, infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { type QueryClient, type QueryKey, infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { client } from "@/client/client.gen";
 import * as sdk from "@/client/sdk.gen";
 import type { ConfigResponse, IssueOut, RuleResultOut, SessionSummary } from "@/client/types.gen";
+import { DEMO } from "./demo";
 import { API_BASE, appPath, assignApp } from "./paths";
 
 client.setConfig({ baseUrl: API_BASE });
 
 /** Signed in, requests that change things carry the CSRF token: the sopops_csrf cookie's value, as a header. */
-const CSRF_COOKIE = "sopops_csrf";
+export const CSRF_COOKIE = "sopops_csrf";
 client.interceptors.request.use((request) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
     const csrf = document.cookie
@@ -120,6 +121,12 @@ export const EMPTY_CONFIG = (workspace: string): ConfigResponse => ({
 
 const path = (workspace: string) => ({ path: { workspace } });
 
+/** Insights pages show the last saved numbers at once; while the server works out new ones, they ask again every few
+ * seconds, and otherwise `every` so often. The server keeps numbers for a minute before it works out new ones, unless the
+ * query was invalidated: something they count changed, or someone pressed Refresh. */
+const saved = ({ client, queryKey }: { client: QueryClient; queryKey: QueryKey }) => (DEMO ? {} : { saved: true, refresh: client.getQueryState(queryKey)?.isInvalidated || undefined });
+const again = (every: number | false) => (query: { state: { data?: { refreshing?: boolean } } }) => (query.state.data?.refreshing ? 3_000 : every);
+
 export const q = {
   auth: () => queryOptions({ queryKey: ["auth"], queryFn: () => call(sdk.authSession()), staleTime: 60_000 }),
   workspaces: () => queryOptions({ queryKey: ["workspaces"], queryFn: () => allRows((query) => sdk.listWorkspaces({ query })) }),
@@ -151,22 +158,29 @@ export const q = {
   tokens: (ws: string) => queryOptions({ queryKey: ["ws", ws, "tokens"], queryFn: () => allRows((query) => sdk.listTokens({ ...path(ws), query })) }),
   release: (ws: string, number: number) =>
     queryOptions({ queryKey: ["ws", ws, "release", number], queryFn: () => call(sdk.getRelease({ path: { workspace: ws, number } })), staleTime: Infinity }),
-  insightsOverview: (ws: string, f: InsightFilters) =>
-    queryOptions({ queryKey: ["ws", ws, "insights", "overview", f], queryFn: () => call(sdk.insightsOverview({ path: { workspace: ws }, query: insightQuery(f) })) }),
-  insightsProcedure: (ws: string, id: string, f: InsightFilters) =>
+  insightsOverview: (ws: string, f: InsightFilters, every: number | false = false) =>
+    queryOptions({
+      queryKey: ["ws", ws, "insights", "overview", f],
+      queryFn: (ctx) => call(sdk.insightsOverview({ path: { workspace: ws }, query: { ...insightQuery(f), ...saved(ctx) } })),
+      refetchInterval: again(every),
+    }),
+  insightsProcedure: (ws: string, id: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "procedure", id, f],
-      queryFn: () => call(sdk.insightsProcedure({ path: { workspace: ws, procedure_id: id }, query: insightQuery({ ...f, procedure: undefined }) })),
+      queryFn: (ctx) => call(sdk.insightsProcedure({ path: { workspace: ws, procedure_id: id }, query: { ...insightQuery({ ...f, procedure: undefined }), ...saved(ctx) } })),
+      refetchInterval: again(every),
     }),
-  insightsRule: (ws: string, procedureId: string, ruleId: string, f: InsightFilters) =>
+  insightsRule: (ws: string, procedureId: string, ruleId: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "rule", procedureId, ruleId, f],
-      queryFn: () => call(sdk.insightsRule({ path: { workspace: ws, procedure_id: procedureId, rule_id: ruleId }, query: insightQuery({ ...f, procedure: undefined }) })),
+      queryFn: (ctx) => call(sdk.insightsRule({ path: { workspace: ws, procedure_id: procedureId, rule_id: ruleId }, query: { ...insightQuery({ ...f, procedure: undefined }), ...saved(ctx) } })),
+      refetchInterval: again(every),
     }),
-  insightsCompare: (ws: string, f: InsightFilters, a?: number, b?: number) =>
+  insightsCompare: (ws: string, f: InsightFilters, a?: number, b?: number, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "compare", f, a, b],
-      queryFn: () => call(sdk.insightsCompare({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), a, b } })),
+      queryFn: (ctx) => call(sdk.insightsCompare({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), a, b, ...saved(ctx) } })),
+      refetchInterval: again(every),
     }),
   insightsVersions: (ws: string, f: InsightFilters, test?: string, v?: string[]) =>
     queryOptions({
@@ -189,8 +203,12 @@ export const q = {
   prices: (ws: string) => queryOptions({ queryKey: ["ws", ws, "model-prices"], queryFn: () => call(sdk.modelPrices({ query: { workspace: ws } })) }),
   ai: (ws: string) => queryOptions({ queryKey: ["ws", ws, "ai"], queryFn: () => call(sdk.getAiSettings({ path: { workspace: ws } })) }),
   analysis: (ws: string) => queryOptions({ queryKey: ["ws", ws, "analysis"], queryFn: () => call(sdk.getAnalysis({ path: { workspace: ws } })) }),
-  insightsReport: (ws: string, f: InsightFilters) =>
-    queryOptions({ queryKey: ["ws", ws, "insights", "report", f], queryFn: () => call(sdk.insightsReport({ path: { workspace: ws }, query: insightQuery(f) })) }),
+  insightsReport: (ws: string, f: InsightFilters, every: number | false = false) =>
+    queryOptions({
+      queryKey: ["ws", ws, "insights", "report", f],
+      queryFn: (ctx) => call(sdk.insightsReport({ path: { workspace: ws }, query: { ...insightQuery(f), ...saved(ctx) } })),
+      refetchInterval: again(every),
+    }),
   patterns: (ws: string, procedure?: string) =>
     queryOptions({ queryKey: ["ws", ws, "patterns", procedure], queryFn: () => allPages((page) => sdk.listPatterns({ path: { workspace: ws }, query: { ...page, procedure } }), (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) })) }),
   pattern: (ws: string, id: string) =>

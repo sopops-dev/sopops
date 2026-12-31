@@ -3,33 +3,42 @@
 // only arithmetic is a before/after difference and the sessions it adds up to.
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useSopSummary } from "./sop-review";
 import { q, call, sdk } from "@/lib/api";
 import { fmtPct } from "@/lib/insights";
 import { KIND, when } from "@/lib/kinds";
 import { rq } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { useWs, wsHref } from "@/lib/workspace";
-import { SkeletonRows } from "./ui/skeleton";
+import { Skeleton, SkeletonRows } from "./ui/skeleton";
+import { lastHeight, useKeepHeight } from "@/lib/last-height";
+import { DEMO } from "@/lib/demo";
 import { Note, PageTitle, Tag } from "./bits";
 import { ResultTag } from "./checks";
 import { HrefLink, useGo } from "./href-link";
 import { OutcomeBar } from "./insights/kit";
 import { Page } from "./item-shell";
-import { useNeedsReview } from "./review";
+import { useNeedsReview, useSopSummary } from "@/lib/needs-review";
 import { TourPrompt } from "./tour";
 
 const SHOWN = 2;
 
-/** One queue that waits on a person: its count, its first few items, and the page that works through it. */
-function Queue({ label, n, items, href, action, empty }: { label: string; n: number | null; items: { key: string; href: string; text: string }[]; href: string; action: string; empty: string }) {
+/** One queue that waits on a person: its count, its first few items, and the page that works through it. While it loads,
+ *  as tall as it was last time (`id` is where that's kept), so the page below doesn't move. */
+function Queue({ id, label, n, items, href, action, empty, loading = false }: { id: string; loading?: boolean; label: ReactNode; n: number | null; items: { key: string; href: string; text: string }[]; href: string; action: string; empty: string }) {
+  const list = useKeepHeight<HTMLUListElement>(id, !loading);
   return (
     <section className="grid min-w-0 grid-cols-[48px_minmax(0,1fr)] gap-x-4 border-t px-4 py-4 first:border-t-0 md:border-t-0 md:border-l md:[&:nth-child(2)]:border-l-0">
-      <div className={cn("t-head", !n && "text-muted-foreground")}>{n ?? "-"}</div>
+      <div className={cn("t-head", (!n || loading) && "text-muted-foreground")}>{loading ? "-" : (n ?? "-")}</div>
       <div className="min-w-0">
-        <h3 className="text-muted-foreground text-sm">{label}</h3>
-        <ul className="mt-2 grid gap-2">
-          {n ? (
+        <h3 className="text-muted-foreground flow-root text-sm">{label}</h3>
+        <ul ref={list} className="mt-2 grid content-start gap-2" aria-busy={loading} style={loading ? { minHeight: lastHeight(id) || undefined } : undefined}>
+          {loading ? (
+            Array.from({ length: SHOWN }, (_, i) => (
+              <li key={i} className="flex h-5 items-center">
+                <Skeleton className={cn("h-3", i % 2 ? "w-1/2" : "w-3/4")} />
+              </li>
+            ))
+          ) : n ? (
             items.slice(0, SHOWN).map((it) => (
               <li key={it.key} className="truncate">
                 <HrefLink href={it.href} className="text-foreground">
@@ -40,7 +49,7 @@ function Queue({ label, n, items, href, action, empty }: { label: string; n: num
           ) : (
             <li className="text-muted-foreground">{empty}</li>
           )}
-          {n != null && n > SHOWN && <li className="text-muted-foreground">and {n - SHOWN} more</li>}
+          {!loading && n != null && n > SHOWN && <li className="text-muted-foreground">and {n - SHOWN} more</li>}
         </ul>
         <HrefLink href={href} className="t-label text-foreground mt-3 inline-block">
           {action}
@@ -338,14 +347,16 @@ function MissRate() {
   );
 }
 
+const LATEST = 6;
+
 function LatestSessions() {
   const { ws } = useWs();
   const list = useInfiniteQuery(q.sessions(ws, {}));
-  const rows = (list.data?.pages[0]?.items ?? []).slice(0, 6);
+  const rows = (list.data?.pages[0]?.items ?? []).slice(0, LATEST);
   return (
     <Block title="Latest sessions" aside={<HrefLink href={wsHref(ws, "sessions")} className="t-label text-foreground">All sessions</HrefLink>} className="lg:col-span-7">
       {list.isPending ? (
-        <SkeletonRows className="px-4 py-4" />
+        <SkeletonRows rows={LATEST} className="px-4 [&>div]:h-[37px]" /> // as tall as the rows below
       ) : rows.length ? (
         <ul>
           {rows.map((s) => (
@@ -375,24 +386,32 @@ export function HomeView() {
     queryFn: () => call(sdk.listSopReview({ path: { workspace: ws }, query: { limit: SHOWN } })),
     enabled: !!sop.data?.enabled && !legacy,
   });
-  const mistakes = useQuery({ ...rq.review(ws), retry: false, enabled: !legacy && !sop.data?.enabled });
+  const undecided = !DEMO && !legacy && sop.isPending; // SOPs or patterns: not known until this answers
+  const mistakes = useQuery({ ...rq.review(ws), retry: false, enabled: !legacy && !undecided && !sop.data?.enabled });
+  const count = useQuery({ ...rq.reviewCount(ws), retry: false, enabled: !legacy && !undecided && !sop.data?.enabled });
   const needsReview = useNeedsReview(ws);
-  const fixes = useQuery({ ...rq.suggestions(ws, "proposed"), retry: false, enabled: !legacy }).data?.items;
+  const reviewLoading = !legacy && (undecided || (sop.data?.enabled ? sopRows.isPending : mistakes.isPending || count.isPending));
+  const proposed = useQuery({ ...rq.suggestions(ws, "proposed"), retry: false, enabled: !legacy });
+  const fixes = proposed.data?.items;
   return (
     <Page wide>
       <div className="mb-4"><PageTitle>Home</PageTitle></div>
       <Block title="What needs you" tour="needs-you" className="mb-6 grid md:grid-cols-3 md:[&>header]:col-span-3">
         <Queue
-          label={sop.data?.enabled ? "SOPs to review" : "Patterns to review"}
+          id={`home.${ws}.review`}
+          loading={reviewLoading}
+          label={undecided ? <Skeleton className="my-1 h-3 w-28" /> : sop.data?.enabled ? "SOPs to review" : "Patterns to review"}
           n={needsReview}
           items={sop.data?.enabled
             ? (sopRows.data?.items ?? []).map(r => ({ key: r.procedure, href: wsHref(ws, "patterns") + "?procedure=" + encodeURIComponent(r.procedure), text: r.name }))
             : (mistakes.data?.items ?? []).map(p => ({ key: p.pattern_id, href: wsHref(ws, "patterns", p.pattern_id), text: p.name ?? "Unnamed mistake" }))}
           href={wsHref(ws, "patterns")}
-          action={sop.data?.enabled ? "Review SOPs" : "Review patterns"}
+          action={undecided ? "Review" : sop.data?.enabled ? "Review SOPs" : "Review patterns"}
           empty={sop.data?.enabled && sop.data.pending ? "Grouping in progress." : "Nothing waiting for a verdict."}
         />
         <Queue
+          id={`home.${ws}.fixes`}
+          loading={!legacy && proposed.isPending}
           label="Fixes waiting"
           n={fixes ? fixes.length : null}
           items={(fixes ?? []).map((f) => ({ key: f.suggestion_id, href: wsHref(ws, "suggestions", f.suggestion_id), text: f.pattern_name ?? "Suggested change" }))}
@@ -401,6 +420,7 @@ export function HomeView() {
           empty="No drafted fixes waiting."
         />
         <Queue
+          id={`home.${ws}.changes`}
           label="Unpublished changes"
           n={draft.items.length}
           items={draft.items.map((i) => ({ key: `${i.kind}/${i.id}`, href: wsHref(ws, "changes"), text: `${i.kind === "settings" ? "Settings" : `${KIND[i.kind].one} ${i.name || i.id}`}, ${i.change}` }))}

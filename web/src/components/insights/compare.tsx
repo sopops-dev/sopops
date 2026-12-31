@@ -17,7 +17,7 @@ import { ReleaseTimeline } from "./charts";
 import { HeaderHint, Hint, Legend, OutcomeBar, OutcomeLegend, RateN, RewordedTag, Skel, StatusBar, TipBody, WidgetCard } from "./kit";
 import { LIVE, scopeOf } from "./overview";
 import { FlagTag } from "./procedure";
-import { AsOf, InsightsShell, Pick } from "./scope";
+import { InsightsShell, Pick, SavedAsOf } from "./scope";
 
 const th = "text-muted-foreground border-b px-3 py-2 text-left text-xs font-medium whitespace-nowrap";
 const td = "border-b px-3 py-2 align-middle";
@@ -250,7 +250,7 @@ function RulesTable({ d, filters }: { d: CompareResponse; filters: InsightFilter
 export function CompareView({ filters, onFilters, a, b, onPick }: { filters: InsightFilters; onFilters: (f: InsightFilters) => void; a?: number; b?: number; onPick: (a?: number, b?: number) => void }) {
   const { ws, releases } = useWs();
   const go = useGo();
-  const res = useQuery({ ...q.insightsCompare(ws, filters, a, b), ...LIVE });
+  const res = useQuery(q.insightsCompare(ws, filters, a, b, LIVE.refetchInterval));
   const d = res.data;
   const scope = d ? scopeOf(d.filters) : undefined;
   const shared = { loading: res.isPending, error: d ? undefined : res.error, onRetry: () => void res.refetch() };
@@ -284,7 +284,7 @@ export function CompareView({ filters, onFilters, a, b, onPick }: { filters: Ins
       filters={filters}
       onFilters={onFilters}
       scope={{ release: false }}
-      status={<AsOf at={res.dataUpdatedAt} fetching={res.isFetching} onRefresh={() => void res.refetch()} />}
+      status={<SavedAsOf res={res} />}
     >
       <div className="grid gap-4">
         {res.error && !d ? (
