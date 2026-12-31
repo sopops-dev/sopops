@@ -44,7 +44,8 @@ def router(store: Store) -> APIRouter:
         return Filters.make(workspace_id(workspace), window, start, end, agent, procedure, release, channel, test=test)
 
     def show(request: Request, background: BackgroundTasks, f: Filters = Depends(insight_filters),
-             saved: bool = Query(False, description="Answer at once with the last result for these filters, if there is one, and work out a new one behind it.")) -> Show:
+             saved: bool = Query(False, description="Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old."),
+             refresh: bool = Query(False, description="With `saved`: work out a new one even if the last is under a minute old.")) -> Show:
         """`show("overview")`: that page's results, new ones or, with `saved`, the last ones."""
 
         def run(name: str, *args: Any) -> dict[str, Any]:
@@ -52,8 +53,8 @@ def router(store: Store) -> APIRouter:
                 return getattr(store.insights, name)(f, *args)
             view = saved_insights.View(name, args)
             key = saved_insights.key(f, "start" in request.query_params, "end" in request.query_params, view)
-            out, refresh = saved_insights.load(store, f, key, view)
-            if refresh:
+            out, claimed = saved_insights.load(store, f, key, view, newer=refresh)
+            if claimed:
                 background.add_task(saved_insights.refresh_behind, store, f, key, view)
             return out
 

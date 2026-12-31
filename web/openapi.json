@@ -11166,11 +11166,23 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.",
               "default": false,
               "title": "Saved"
             },
-            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `saved`: work out a new one even if the last is under a minute old.",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "With `saved`: work out a new one even if the last is under a minute old."
           },
           {
             "name": "window",
@@ -11377,11 +11389,23 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.",
               "default": false,
               "title": "Saved"
             },
-            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `saved`: work out a new one even if the last is under a minute old.",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "With `saved`: work out a new one even if the last is under a minute old."
           },
           {
             "name": "window",
@@ -11597,11 +11621,23 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.",
               "default": false,
               "title": "Saved"
             },
-            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `saved`: work out a new one even if the last is under a minute old.",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "With `saved`: work out a new one even if the last is under a minute old."
           },
           {
             "name": "window",
@@ -11835,11 +11871,23 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.",
               "default": false,
               "title": "Saved"
             },
-            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `saved`: work out a new one even if the last is under a minute old.",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "With `saved`: work out a new one even if the last is under a minute old."
           },
           {
             "name": "window",
@@ -12248,11 +12296,23 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it.",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.",
               "default": false,
               "title": "Saved"
             },
-            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it."
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `saved`: work out a new one even if the last is under a minute old.",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "With `saved`: work out a new one even if the last is under a minute old."
           },
           {
             "name": "window",

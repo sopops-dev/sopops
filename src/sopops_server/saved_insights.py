@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("sopops.insights")
 
-FRESH = timedelta(seconds=10)  # a result this new is shown as it is: longer than a page waits between looks (3 s)
+FRESH = timedelta(minutes=1)  # a result this new is shown as it is, unless the caller asks for a newer one
 LEASE = timedelta(minutes=3)
 KEEP = timedelta(days=7)  # older results are neither shown nor kept
 WARM = ("7d", "30d")  # the overview windows `warm` keeps saved
@@ -75,16 +75,19 @@ def key(f: Filters, start: bool, end: bool, view: View = OVERVIEW) -> str:
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def load(store: Store, f: Filters, k: str, view: View = OVERVIEW) -> tuple[dict[str, Any], bool]:
-    """(the results, whether the caller must now run `refresh`). Computes and saves it when nothing is saved."""
+def load(store: Store, f: Filters, k: str, view: View = OVERVIEW, newer: bool = False) -> tuple[dict[str, Any], bool]:
+    """(the results, whether the caller must now run `refresh`). Computes and saves it when nothing is saved. `newer`: a
+    result under FRESH old won't do (someone pressed Refresh, or changed something the numbers count)."""
     I, now = InsightResult, _now()
     with Session(store.engine) as db:
         row = db.exec(select(I).where(I.workspace_id == f.workspace, I.key == k, I.computed_at > now - KEEP)).first()
         if row is None:
             return refresh(store, f, k, view), False
         out, at = row.result, _utc(row.computed_at)
-        claimed = now - at > FRESH and _claim(db, row, now)
-    return {**out, "computed_at": at, "refreshing": now - at > FRESH}, claimed
+        stale = newer or now - at > FRESH
+        running = row.refreshing_since is not None and _utc(row.refreshing_since) >= now - LEASE
+        claimed = stale and _claim(db, row, now)
+    return {**out, "computed_at": at, "refreshing": stale or running}, claimed
 
 
 def _claim(db: Session, row: InsightResult, now: datetime) -> bool:

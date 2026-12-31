@@ -160,3 +160,22 @@ def test_pages_do_not_share_results(client, runs):
         client.get(f"{WS}/insights/releases/compare", params={"saved": True} | {k: v for k, v in (("a", a), ("b", b)) if v})
     with Session(client.app.state.store.engine) as db:
         assert len(db.exec(select(InsightResult)).all()) == 12
+
+
+def test_a_result_under_a_minute_old_is_reused_unless_asked(client, runs):
+    client.get(URL, params={"saved": True})
+    age(client, timedelta(seconds=50))
+    assert not client.get(URL, params={"saved": True}).json()["refreshing"] and len(runs) == 1
+    old = client.get(URL, params={"saved": True, "refresh": True}).json()
+    assert old["refreshing"] and len(runs) == 2
+    new = client.get(URL, params={"saved": True}).json()
+    assert not new["refreshing"] and new["computed_at"] > old["computed_at"] and len(runs) == 2
+
+
+def test_a_page_keeps_waiting_for_a_refresh_someone_asked_for(client, runs):
+    store, (f, k) = client.app.state.store, view("7d")
+    client.get(URL, params={"saved": True})
+    assert saved_insights.load(store, f, k, newer=True)[1] is True
+    out, claimed = saved_insights.load(store, f, k)  # still under a minute old
+    assert out["refreshing"] and claimed is False
+    assert saved_insights.load(store, f, k, newer=True)[1] is False

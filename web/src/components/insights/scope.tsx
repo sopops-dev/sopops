@@ -1,5 +1,6 @@
 // The Insights frame: title, the view tabs with the scope bar level with them (window presets or a custom range,
 // procedure, agent, release, channel), and a live "as of" line. Every filter lives in the URL.
+import { useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type InsightFilters, WINDOWS } from "@/lib/api";
@@ -130,9 +131,11 @@ export function AsOf({ at, fetching, updating, onRefresh }: { at: number; fetchi
 }
 
 /** `AsOf` for a page that shows saved numbers while new ones are worked out. */
-export function SavedAsOf({ res }: { res: { data?: { computed_at?: string | null; refreshing?: boolean }; dataUpdatedAt: number; isFetching: boolean; refetch: () => unknown } }) {
+export function SavedAsOf({ res }: { res: { data?: { computed_at?: string | null; refreshing?: boolean }; dataUpdatedAt: number; isFetching: boolean } }) {
+  const { ws } = useWs();
+  const qc = useQueryClient();
   const d = res.data;
-  return <AsOf at={d?.computed_at ? Date.parse(d.computed_at) : res.dataUpdatedAt} fetching={res.isFetching || !!d?.refreshing} updating={d?.refreshing} onRefresh={() => void res.refetch()} />;
+  return <AsOf at={d?.computed_at ? Date.parse(d.computed_at) : res.dataUpdatedAt} fetching={res.isFetching || !!d?.refreshing} updating={d?.refreshing} onRefresh={() => void qc.invalidateQueries({ queryKey: ["ws", ws, "insights"] })} />;
 }
 
 /** The top of every Insights view: title and subtitle, then the view tabs with the scope bar on the same row. */

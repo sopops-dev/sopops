@@ -1,5 +1,5 @@
 // The generated client (src/client, from FastAPI's OpenAPI spec), errors as ApiError, and the queries pages share.
-import { type QueryClient, infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { type QueryClient, type QueryKey, infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { client } from "@/client/client.gen";
 import * as sdk from "@/client/sdk.gen";
 import type { ConfigResponse, IssueOut, RuleResultOut, SessionSummary } from "@/client/types.gen";
@@ -122,8 +122,9 @@ export const EMPTY_CONFIG = (workspace: string): ConfigResponse => ({
 const path = (workspace: string) => ({ path: { workspace } });
 
 /** Insights pages show the last saved numbers at once; while the server works out new ones, they ask again every few
- * seconds, and otherwise `every` so often. */
-const SAVED = { saved: DEMO ? undefined : true };
+ * seconds, and otherwise `every` so often. The server keeps numbers for a minute before it works out new ones, unless the
+ * query was invalidated: something they count changed, or someone pressed Refresh. */
+const saved = ({ client, queryKey }: { client: QueryClient; queryKey: QueryKey }) => (DEMO ? {} : { saved: true, refresh: client.getQueryState(queryKey)?.isInvalidated || undefined });
 const again = (every: number | false) => (query: { state: { data?: { refreshing?: boolean } } }) => (query.state.data?.refreshing ? 3_000 : every);
 
 export const q = {
@@ -160,25 +161,25 @@ export const q = {
   insightsOverview: (ws: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "overview", f],
-      queryFn: () => call(sdk.insightsOverview({ path: { workspace: ws }, query: { ...insightQuery(f), ...SAVED } })),
+      queryFn: (ctx) => call(sdk.insightsOverview({ path: { workspace: ws }, query: { ...insightQuery(f), ...saved(ctx) } })),
       refetchInterval: again(every),
     }),
   insightsProcedure: (ws: string, id: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "procedure", id, f],
-      queryFn: () => call(sdk.insightsProcedure({ path: { workspace: ws, procedure_id: id }, query: { ...insightQuery({ ...f, procedure: undefined }), ...SAVED } })),
+      queryFn: (ctx) => call(sdk.insightsProcedure({ path: { workspace: ws, procedure_id: id }, query: { ...insightQuery({ ...f, procedure: undefined }), ...saved(ctx) } })),
       refetchInterval: again(every),
     }),
   insightsRule: (ws: string, procedureId: string, ruleId: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "rule", procedureId, ruleId, f],
-      queryFn: () => call(sdk.insightsRule({ path: { workspace: ws, procedure_id: procedureId, rule_id: ruleId }, query: { ...insightQuery({ ...f, procedure: undefined }), ...SAVED } })),
+      queryFn: (ctx) => call(sdk.insightsRule({ path: { workspace: ws, procedure_id: procedureId, rule_id: ruleId }, query: { ...insightQuery({ ...f, procedure: undefined }), ...saved(ctx) } })),
       refetchInterval: again(every),
     }),
   insightsCompare: (ws: string, f: InsightFilters, a?: number, b?: number, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "compare", f, a, b],
-      queryFn: () => call(sdk.insightsCompare({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), a, b, ...SAVED } })),
+      queryFn: (ctx) => call(sdk.insightsCompare({ path: { workspace: ws }, query: { ...insightQuery({ ...f, release: undefined }), a, b, ...saved(ctx) } })),
       refetchInterval: again(every),
     }),
   insightsVersions: (ws: string, f: InsightFilters, test?: string, v?: string[]) =>
@@ -205,7 +206,7 @@ export const q = {
   insightsReport: (ws: string, f: InsightFilters, every: number | false = false) =>
     queryOptions({
       queryKey: ["ws", ws, "insights", "report", f],
-      queryFn: () => call(sdk.insightsReport({ path: { workspace: ws }, query: { ...insightQuery(f), ...SAVED } })),
+      queryFn: (ctx) => call(sdk.insightsReport({ path: { workspace: ws }, query: { ...insightQuery(f), ...saved(ctx) } })),
       refetchInterval: again(every),
     }),
   patterns: (ws: string, procedure?: string) =>

@@ -18717,9 +18717,15 @@ export type InsightsOverviewData = {
         /**
          * Saved
          *
-         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.
          */
         saved?: boolean;
+        /**
+         * Refresh
+         *
+         * With `saved`: work out a new one even if the last is under a minute old.
+         */
+        refresh?: boolean;
         /**
          * Window
          *
@@ -18800,9 +18806,15 @@ export type InsightsProcedureData = {
         /**
          * Saved
          *
-         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.
          */
         saved?: boolean;
+        /**
+         * Refresh
+         *
+         * With `saved`: work out a new one even if the last is under a minute old.
+         */
+        refresh?: boolean;
         /**
          * Window
          *
@@ -18887,9 +18899,15 @@ export type InsightsRuleData = {
         /**
          * Saved
          *
-         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.
          */
         saved?: boolean;
+        /**
+         * Refresh
+         *
+         * With `saved`: work out a new one even if the last is under a minute old.
+         */
+        refresh?: boolean;
         /**
          * Window
          *
@@ -18978,9 +18996,15 @@ export type InsightsCompareData = {
         /**
          * Saved
          *
-         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.
          */
         saved?: boolean;
+        /**
+         * Refresh
+         *
+         * With `saved`: work out a new one even if the last is under a minute old.
+         */
+        refresh?: boolean;
         /**
          * Window
          *
@@ -19136,9 +19160,15 @@ export type InsightsReportData = {
         /**
          * Saved
          *
-         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it.
+         * Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.
          */
         saved?: boolean;
+        /**
+         * Refresh
+         *
+         * With `saved`: work out a new one even if the last is under a minute old.
+         */
+        refresh?: boolean;
         /**
          * Window
          *
