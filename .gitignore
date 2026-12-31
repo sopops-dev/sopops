@@ -16,3 +16,4 @@ sdks/node/*.tgz
 sdks/python/dist/
 web/dist-cloudflare/
 web/.wrangler/
+.DS_Store

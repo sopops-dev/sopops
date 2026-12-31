@@ -3076,6 +3076,32 @@ export type GroupIn = {
 };
 
 /**
+ * GuidanceReceipt
+ *
+ * Client observations only. An applied message can still be ignored by the model.
+ */
+export type GuidanceReceipt = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Received At
+     */
+    received_at: string;
+    /**
+     * Applied At
+     */
+    applied_at?: string | null;
+    /**
+     * Dropped At
+     *
+     * The client gave up on the guidance before any reply used it.
+     */
+    dropped_at?: string | null;
+};
+
+/**
  * GuideOut
  */
 export type GuideOut = {
@@ -4335,6 +4361,36 @@ export type LintSource = {
      * Text
      */
     text: string;
+};
+
+/**
+ * LiveGuidance
+ */
+export type LiveGuidance = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+    /**
+     * Control Id
+     */
+    control_id: string;
+    /**
+     * Source Seq
+     */
+    source_seq: number;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
 };
 
 /**
@@ -9266,6 +9322,10 @@ export type SessionEventsIn = {
      * Events
      */
     events: Array<SessionEventIn>;
+    /**
+     * Receipts
+     */
+    receipts?: Array<GuidanceReceipt>;
 };
 
 /**
@@ -9276,6 +9336,14 @@ export type SessionEventsOut = {
      * Accepted
      */
     accepted: number;
+    /**
+     * Guidance
+     */
+    guidance?: Array<LiveGuidance> | null;
+    /**
+     * Guidance Pending
+     */
+    guidance_pending?: boolean | null;
     /**
      * Duplicates
      *

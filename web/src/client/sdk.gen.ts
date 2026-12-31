@@ -1245,6 +1245,8 @@ export const openSession = <ThrowOnError extends boolean = false>(options: Optio
  *
  * Append turns and tool calls to an open session. `seq` counts from 0 per session; a resent `seq` is ignored
  * and events may arrive in any order. Events for a session that has closed are ignored.
+ * Opted-in LiveKit clients with ingest and runtime scopes may set X-Sopops-Guidance to 1,
+ * poll with an empty events array and report receipt and application of guidance.
  */
 export const appendSessionEvents = <ThrowOnError extends boolean = false>(options: Options<AppendSessionEventsData, ThrowOnError>): RequestResult<AppendSessionEventsResponses, AppendSessionEventsErrors, ThrowOnError> => (options.client ?? client).post<AppendSessionEventsResponses, AppendSessionEventsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

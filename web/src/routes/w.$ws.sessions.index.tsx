@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { NudgeSessions } from "@/components/nudges";
+import { type Filters, outcomes, useControlsEnabled } from "@/lib/nudges";
 import { SessionsView } from "@/components/sessions";
 import type { SessionFilters } from "@/lib/api";
 import { nums } from "@/lib/insights";
@@ -9,7 +11,23 @@ const RESULTS = ["deviated", "partial", "followed", "not_measurable"] as const;
 const RULE_STATUSES = ["done", "out_of_order", "skipped", "not_reached", "not_applicable", "violated", "ok", "present", "unheeded", "absent"] as const;
 
 export const Route = createFileRoute("/w/$ws/sessions/")({
-  validateSearch: (s: Record<string, unknown>): SessionFilters => {
+  validateSearch: (s: Record<string, unknown>): SessionFilters & Filters & {view?: "nudges"} => {
+    if (s.view === "nudges") {
+      const offset = Number(s.offset);
+      return {
+        view: "nudges",
+        control_id: str(s.control_id),
+        agent_id: str(s.agent_id),
+        procedure: str(s.procedure),
+        channel: oneOf(s.channel, ["voice", "text"] as const),
+        release_ids: typeof s.release_ids === "number" ? String(s.release_ids) : str(s.release_ids),
+        started_after: str(s.started_after),
+        started_before: str(s.started_before),
+        outcome: oneOf(s.outcome, outcomes),
+        days: [1, 7, 30, 90, 365].includes(Number(s.days)) ? Number(s.days) : 30,
+        offset: Number.isSafeInteger(offset) && offset >= 0 ? offset : 0,
+      };
+    }
     const statuses = (Array.isArray(s.rule_status) ? s.rule_status : s.rule_status != null ? [s.rule_status] : [])
       .map((v) => oneOf(v, RULE_STATUSES))
       .filter((v): v is (typeof RULE_STATUSES)[number] => !!v);
@@ -39,7 +57,9 @@ export const Route = createFileRoute("/w/$ws/sessions/")({
 });
 
 function Sessions() {
-  const filters = Route.useSearch();
+  const { view, ...filters } = Route.useSearch();
+  const enabled = useControlsEnabled();
   const navigate = Route.useNavigate();
+  if (enabled && view === "nudges") return <NudgeSessions filters={filters} />;
   return <SessionsView filters={filters} onFilters={(search) => navigate({ search, replace: true })} />;
 }

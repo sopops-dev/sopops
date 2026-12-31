@@ -11,6 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from .. import extensions
 from ..errors import workspace_id
 from ..jobs import Jobs
 from ..schemas import (
@@ -29,7 +30,7 @@ from ..schemas import (
     SessionStatus,
 )
 from ..store import Store
-from ..tokens import INGEST
+from ..tokens import INGEST, RUNTIME
 from .deps import OPEN
 
 
@@ -82,17 +83,25 @@ def router(store: Store, jobs: Jobs) -> APIRouter:
         response.status_code = 201 if done.created else 200
         return {"id": done.id, "created": done.created, "updated": done.updated, "status": done.status, "warnings": done.warnings}
 
-    @r.post("/v1/workspaces/{workspace}/sessions/{platform}/{external_id}/events", response_model=SessionEventsOut, tags=["sessions"],
+    @r.post("/v1/workspaces/{workspace}/sessions/{platform}/{external_id}/events", response_model=SessionEventsOut, response_model_exclude_none=True, tags=["sessions"],
             responses={404: {"description": "No such session: open it first."}, **auth})
-    def append_session_events(workspace: str, platform: str, external_id: str, req: SessionEventsIn,
+    def append_session_events(request: Request, workspace: str, platform: str, external_id: str, req: SessionEventsIn,
                               credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         """Append turns and tool calls to an open session. `seq` counts from 0 per session; a resent `seq` is ignored
-        and events may arrive in any order. Events for a session that has closed are ignored."""
-        ingest_token(workspace, credentials)
-        ref, accepted, duplicates = store.sessions.append(workspace, platform, external_id, req.events)
-        if accepted:
-            jobs.session_event(ref, [e.model_dump(mode="json", exclude_none=True) for e in req.events])
-        return {"accepted": accepted, "duplicates": duplicates}
+        and events may arrive in any order. Events for a session that has closed are ignored.
+        Opted-in LiveKit clients with ingest and runtime scopes may set X-Sopops-Guidance to 1,
+        poll with an empty events array and report receipt and application of guidance."""
+        token = store.tokens.check(workspace, f"Bearer {credentials.credentials}" if credentials else None, INGEST)
+        ref, added, is_open = store.sessions.append_batch(workspace, platform, external_id, req.events)
+        events = [e.model_dump(mode="json", exclude_none=True) for e in added]
+        if events:
+            jobs.session_event(ref, events)
+        result = {"accepted": len(added), "duplicates": len(req.events) - len(added)}
+        if is_open and platform == "livekit" and RUNTIME in token.scopes and request.headers.get("X-Sopops-Guidance") == "1":
+            if req.receipts:
+                extensions.guidance_receipts(request.app, ref, [r.model_dump(mode="json", exclude_none=True) for r in req.receipts])
+            result.update(extensions.live_guidance(request.app, ref, events))
+        return result
 
     @r.post("/v1/workspaces/{workspace}/sessions/{platform}/{external_id}/close", response_model=SessionIngested, tags=["sessions"],
             responses={404: {"description": "No such session."}, **auth})

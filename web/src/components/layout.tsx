@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
 import {
   CircleAlert,
+  Workflow,
   Wrench,
   Bot,
   Boxes,
@@ -502,12 +503,13 @@ export function Rail() {
   const w = useWs();
   const { ws, legacy } = w;
   const needsReview = useNeedsReview(ws);
-  const fineTune = useQuery({ ...q.features(), retry: false }).data?.features.includes("fine_tune") ?? true; // no tag until it's known
+  const features = useQuery({ ...q.features(), retry: false }).data?.features;
+  const fineTune = features?.includes("fine_tune") ?? true; // no tag until it's known
   const proposed = useQuery({ ...rq.proposedCount(ws), retry: false, enabled: !legacy }).data ?? null;
   const collapsed = useRailCollapsed();
   useJumpKeys(ws);
   const label = legacy ? "Team files" : ws;
-  const pages = (c: boolean) => <RailPages ws={ws} w={w} collapsed={c} needsReview={needsReview} proposed={proposed} fineTune={fineTune} />;
+  const pages = (c: boolean) => <RailPages ws={ws} w={w} collapsed={c} needsReview={needsReview} proposed={proposed} fineTune={fineTune} controls={features?.includes("controls")} />;
   return (
     <>
       <RailFrame label={label} collapsed={collapsed}>
@@ -519,7 +521,7 @@ export function Rail() {
 }
 
 /** The rail's pages. Until the workspace has loaded (`w` is null), the same list without its counts and items. */
-function RailPages({ ws, w, collapsed: c, needsReview, proposed, fineTune = true }: { ws: string; w: Ws | null; collapsed: boolean; needsReview?: number | null; proposed?: number | null; fineTune?: boolean }) {
+function RailPages({ ws, w, collapsed: c, needsReview, proposed, fineTune = true, controls }: { ws: string; w: Ws | null; collapsed: boolean; needsReview?: number | null; proposed?: number | null; fineTune?: boolean; controls?: boolean }) {
   const go = useGo();
   const { pathname } = useLocation();
   const home = decodeURIComponent(pathname).replace(/\/$/, "") === `/w/${ws}`;
@@ -566,6 +568,7 @@ function RailPages({ ws, w, collapsed: c, needsReview, proposed, fineTune = true
         <RailItem collapsed={c} href={wsHref(ws, "patterns")} icon={CircleAlert} label="Patterns" count={needsReview} countTitle="Needs review" />
         <RailItem collapsed={c} href={wsHref(ws, "suggestions")} icon={Wrench} label="Fixes" count={proposed} countTitle="Fixes waiting for a decision" />
         <RailItem collapsed={c} href={wsHref(ws, "sessions")} icon={MessagesSquare} label="Sessions" />
+        {controls && <RailItem collapsed={c} href={wsHref(ws, "controls")} icon={Workflow} label="Controls" />}
         <RailItem collapsed={c} href={wsHref(ws, "fine-tune")} icon={SlidersHorizontal} label="Fine tune" extra={fineTune ? undefined : <span className="text-muted-foreground">Hosted</span>} />
       </RailGroup>
       <RailGroup label="Results" collapsed={c}>

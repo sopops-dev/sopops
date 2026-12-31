@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel as _BaseModel
-from pydantic import ConfigDict, Field, ModelWrapValidatorHandler, PrivateAttr, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, ModelWrapValidatorHandler, PrivateAttr, model_validator
 
 from .grading import Grade
 from .base import BaseModel
@@ -115,12 +115,33 @@ class SessionEventIn(_BaseModel):
     tool_call: ToolCallIn | None = None
 
 
+class GuidanceReceipt(_BaseModel):
+    """Client observations only. An applied message can still be ignored by the model."""
+
+    id: str = Field(min_length=1, max_length=128)
+    received_at: AwareDatetime
+    applied_at: AwareDatetime | None = None
+    dropped_at: AwareDatetime | None = Field(default=None, description="The client gave up on the guidance before any reply used it.")
+
+
 class SessionEventsIn(_BaseModel):
     events: list[SessionEventIn] = Field(max_length=500)
+    receipts: list[GuidanceReceipt] = Field(default_factory=list, max_length=100)
 
 
-class SessionEventsOut(BaseModel):
+class LiveGuidance(_BaseModel):
+    id: str = Field(min_length=1)
+    session_id: str
+    control_id: str
+    source_seq: int = Field(ge=0)
+    text: str = Field(min_length=1, max_length=2000)
+    expires_at: datetime
+
+
+class SessionEventsOut(_BaseModel):
     accepted: int
+    guidance: list[LiveGuidance] | None = None
+    guidance_pending: bool | None = None
     duplicates: int = Field(description="Events whose seq was already stored, or sent after the session closed.")
 
 

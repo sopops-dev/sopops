@@ -89,7 +89,19 @@ async code keep a `SopOps` and await `fetch_instructions` instead.
 ins = await attach(ctx, session, agent="tonys-pizza", stream=True)
 ```
 
-With `stream=True`, `attach` opens the session when the call starts and sends each turn and tool call as it happens (LiveKit's `conversation_item_added` and `function_tools_executed` events), in batches from a background task. It never blocks the agent and never raises into it: if sopops is slow or down, or the queue fills, events are logged and dropped. At shutdown it still posts the full session, which replaces what was streamed, so the default (`stream=False`, one post at the end) loses nothing. `on_guidance=` is accepted but not yet used: it's reserved for runtime guidance in a later version.
+With `stream=True`, `attach` opens the session when the call starts and sends each turn and tool call as it happens (LiveKit's `conversation_item_added` and `function_tools_executed` events), in batches from a background task. It never blocks the agent and never raises into it: if sopops is slow or down, or the queue fills, events are logged and dropped. At shutdown it still posts the full session, which replaces what was streamed, so the default (`stream=False`, one post at the end) loses nothing.
+
+### LiveKit Controls (Hosted)
+
+```python
+ins = await attach(ctx, session, agent="tonys-pizza", nudges=True)
+```
+
+Enable a Control in Hosted and use a token with both `runtime` and `ingest` scopes. `nudges=True` enables streaming and requests guidance. The SDK adds a fresh nudge to the agent’s next reply using a private copy of the context. The current reply continues. If LiveKit discards that reply before it is spoken, the following one gets the nudge until it expires. A reply that calls tools keeps the nudge through each step. Several nudges that are waiting go into the same reply. After a handoff to another agent, nudges pause until the original agent is back. The agent is told to skip anything the conversation already settles, such as an address the caller has just given. The model may still ignore a nudge, so delivery does not guarantee that the agent follows it. This requires an LLM pipeline. Realtime speech models bypass this node.
+
+Pass `on_guidance=callback` to handle guidance yourself instead. The callback receives a mapping with `id`, `session_id`, `control_id`, `source_seq`, `text` and `expires_at`. Keep synchronous callbacks fast. Async callbacks have a 500 ms timeout. Without a callback the SDK automatically handles nudges only when `nudges=True`. Streaming alone keeps guidance off.
+
+When guidance is enabled, the SDK sends a receipt with the nudge ID and UTC `received_at` timestamp. Automatic injection adds `applied_at` once a reply generated with the nudge is spoken, in full or until interrupted. Its value is the time the nudge entered that reply’s LLM request. If a nudge expires or a newer tool result replaces it before a reply uses it, the SDK reports `dropped_at` and the control can try again. A custom callback reports receipt only, so its control does not try again. Receipts are best effort and contain no message text. Neither timestamp confirms what the caller heard.
 
 Outside LiveKit, stream a session yourself:
 

@@ -353,12 +353,24 @@ class SopOps:
         Returns `{id, created}`. Safe to repeat: keyed by (platform, external_id), like `post_session`."""
         return await self._post("/sessions/open", dict(session), timeout)
 
-    async def append_events(self, platform: str, external_id: str, events: Sequence[Mapping[str, Any]], *, timeout: float = 3.0) -> dict[str, Any]:
+    async def append_events(
+        self,
+        platform: str,
+        external_id: str,
+        events: Sequence[Mapping[str, Any]],
+        *,
+        timeout: float = 3.0,
+        guidance: bool = False,
+        receipts: Sequence[Mapping[str, str]] = (),
+    ) -> dict[str, Any]:
         """Add events to an open session: `{seq, type: "turn" | "tool_call", turn | tool_call}`, with `seq` counting
         from 0 per session. Order doesn't matter and a resent `seq` is ignored. Returns `{accepted, duplicates}`.
         The full session sent with `post_session` at the end replaces what was streamed."""
         path = f"/sessions/{quote(platform, safe='')}/{quote(external_id, safe='')}/events"
-        return await self._post(path, {"events": [dict(e) for e in events]}, timeout)
+        body: dict[str, Any] = {"events": [dict(e) for e in events]}
+        if guidance and receipts:
+            body["receipts"] = [dict(r) for r in receipts]
+        return await self._post(path, body, timeout, guidance=guidance)
 
     def stream(self, session: Mapping[str, Any], *, flush_interval: float = 0.5, max_batch: int = 50, max_queue: int = 1000,
                on_guidance: Callable[[Mapping[str, Any]], Any] | None = None) -> SessionStream:
@@ -368,11 +380,12 @@ class SopOps:
 
         return SessionStream(self, session, flush_interval=flush_interval, max_batch=max_batch, max_queue=max_queue, on_guidance=on_guidance)
 
-    async def _post(self, path: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
+    async def _post(self, path: str, body: dict[str, Any], timeout: float, *, guidance: bool = False) -> dict[str, Any]:
         """One POST, no retries."""
         try:
             async with self._client(timeout) as http:
-                res = await http.post(path, json=body)
+                headers = {"X-Sopops-Guidance": "1"} if guidance else None
+                res = await http.post(path, json=body, headers=headers)
         except httpx.HTTPError as e:
             raise SopOpsError(f"couldn't reach sopops: {type(e).__name__}") from e
         if res.status_code >= 400:

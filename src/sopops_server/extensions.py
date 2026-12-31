@@ -42,6 +42,7 @@ from fastapi import FastAPI
 
 if TYPE_CHECKING:  # the pipeline asks the gates, and jobs imports the pipeline
     from .jobs import Jobs
+    from .pipeline.types import SessionRef
     from .store import Store
 
 log = logging.getLogger("sopops.extensions")
@@ -234,3 +235,41 @@ def load_worker(store: Store) -> None:
     app = FastAPI()
     app.state.sopops_worker = True
     load(app, store, Jobs(store, use_hatchet=True))
+
+
+def add_live_guidance(app: FastAPI, handler: Callable[[SessionRef, list[dict]], dict]) -> None:
+    """Install one per-app handler for opted-in open streams. Empty batches poll pending decisions."""
+    app.state.sopops_live_guidance = handler
+
+
+def live_guidance(app: FastAPI, ref: SessionRef, events: list[dict]) -> dict:
+    """An extension failure must never invalidate the committed ingest response."""
+    from .schemas.sessions import LiveGuidance
+
+    handler = getattr(app.state, "sopops_live_guidance", None)
+    if handler is None:
+        return {}
+    try:
+        result = handler(ref, events)
+        items = [LiveGuidance.model_validate(item) for item in result.get("guidance", [])]
+        return {
+            "guidance": [item for item in items if item.session_id == ref.session_id],
+            "guidance_pending": result.get("guidance_pending") is True,
+        }
+    except Exception as exc:
+        log.warning("Live guidance unavailable (%s)", type(exc).__name__)
+        return {}
+
+
+def add_guidance_receipts(app: FastAPI, handler: Callable[[SessionRef, list[dict]], None]) -> None:
+    """Register a handler for client delivery timestamps on the authenticated session."""
+    app.state.sopops_guidance_receipts = handler
+
+
+def guidance_receipts(app: FastAPI, ref: SessionRef, receipts: list[dict]) -> None:
+    handler = getattr(app.state, "sopops_guidance_receipts", None)
+    if handler is not None:
+        try:
+            handler(ref, receipts)
+        except Exception as exc:
+            log.warning("Could not record guidance receipts (%s)", type(exc).__name__)

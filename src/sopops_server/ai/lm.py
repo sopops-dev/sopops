@@ -34,7 +34,9 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -58,6 +60,19 @@ JEV_TIMEOUT_S = 120.0  # the SDK's 10 s default is sized for small requests
 
 MAX_TOKENS = int(os.environ.get("SOPOPS_MAX_TOKENS", "16000"))
 TIMEOUT_S = float(os.environ.get("SOPOPS_LLM_TIMEOUT", "300"))
+
+
+_time_limit: ContextVar[float | None] = ContextVar("sopops_model_time_limit", default=None)
+
+
+@contextmanager
+def time_limit(seconds: float) -> Iterator[None]:
+    """Model calls made inside try once and give up after `seconds`, for answers that are useless when late."""
+    token = _time_limit.set(seconds)
+    try:
+        yield
+    finally:
+        _time_limit.reset(token)
 
 
 class AIError(RuntimeError):
@@ -264,7 +279,11 @@ class Models:
 
     @staticmethod
     def _with_headers(client: Any, model: str | None, trace: tracing.Trace) -> Any:
-        """The client with the listeners' request headers, for a call to the hosted model gateway only."""
+        """The client with `time_limit` applied, and the listeners' request headers for a call to the hosted model
+        gateway only."""
+        limit = _time_limit.get()
+        if limit is not None and isinstance(client, dspy.LM):
+            client = client.copy(timeout=limit, num_retries=0)
         headers = trace.gateway_headers(model)
         if not headers or not isinstance(client, dspy.LM):
             return client
