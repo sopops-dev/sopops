@@ -89,10 +89,11 @@ def router(store: Store) -> APIRouter:
 
     @r.get("/v1/workspaces/{workspace}/insights/versions", response_model=VersionsResponse, dependencies=OPEN, tags=["insights"])
     def insights_versions(v: list[str] | None = Query(None, description="Version ids to compare, the baseline first (default: the most-run, oldest first; at most 5)."),
-                          f: Filters = Depends(insight_filters)) -> dict:
+                          list_only: bool = Query(False, description="List versions and tests without calculating a comparison."),
+                          show: Show = Depends(show)) -> dict:
         """A/B tests: an agent's versions (same agent, release and config) side by side on procedures, rules and
         warning signs, each against the baseline, with n, 95% intervals and flags."""
-        return store.insights.versions(f, v or ())
+        return show("versions", () if list_only else tuple(dict.fromkeys(v or ())), list_only)
 
     @r.get("/v1/workspaces/{workspace}/insights/report", response_model=ReportResponse, dependencies=OPEN, tags=["insights"])
     def insights_report(show: Show = Depends(show)) -> dict:

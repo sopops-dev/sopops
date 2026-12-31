@@ -12101,6 +12101,42 @@
             "description": "Version ids to compare, the baseline first (default: the most-run, oldest first; at most 5)."
           },
           {
+            "name": "list_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "List versions and tests without calculating a comparison.",
+              "default": false,
+              "title": "List Only"
+            },
+            "description": "List versions and tests without calculating a comparison."
+          },
+          {
+            "name": "saved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old.",
+              "default": false,
+              "title": "Saved"
+            },
+            "description": "Answer at once with the last result for these filters, if there is one, and work out a new one behind it unless it is under a minute old."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `saved`: work out a new one even if the last is under a minute old.",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "With `saved`: work out a new one even if the last is under a minute old."
+          },
+          {
             "name": "window",
             "in": "query",
             "required": false,
@@ -39335,6 +39371,25 @@
       },
       "VersionsResponse": {
         "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At",
+            "description": "With `saved`: when these numbers were worked out."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "description": "With `saved`: newer numbers are being worked out. Ask again in a few seconds.",
+            "default": false
+          },
           "filters": {
             "$ref": "#/components/schemas/FiltersOut"
           },
@@ -39410,6 +39465,8 @@
         },
         "type": "object",
         "required": [
+          "computed_at",
+          "refreshing",
           "filters",
           "thresholds",
           "max_versions",

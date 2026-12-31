@@ -1077,7 +1077,7 @@ class Insights:
         return {"filters": f.as_dict(), "thresholds": THRESHOLDS, "a": a, "b": b, "releases": seen, "min_n": MIN_N, "flag_points": FLAG_POINTS, "procedures": procs,
                 "rules": out, "sessions_a": len({c[0] for c in ca}), "sessions_b": len({c[0] for c in cb}), "timeline": timeline}
 
-    def versions(self, f: Filters, selected: Iterable[str] = ()) -> dict[str, Any]:
+    def versions(self, f: Filters, selected: Iterable[str] = (), list_only: bool = False) -> dict[str, Any]:
         """Every version with sessions in the window, and up to MAX_VERSIONS of them compared: procedures (triggered,
         followed, goal met), step and never rules (pass rates), and warning signs (how often present). `selected`:
         version ids, the first one the baseline; default the most-run versions, oldest first."""
@@ -1096,25 +1096,34 @@ class Insights:
             prompts = {p.hash: p.text for p in db.exec(select(PromptText).where(PromptText.workspace_id == f.workspace,
                                                                                     PromptText.hash.in_([str(c["prompt"]) for c in configs_by_hash.values() if c.get("prompt")])))}
             versions = []
+            version_keys = {}
             for a, r, h, n, checked, lo, hi in in_window:
                 config = configs_by_hash.get(h, {}) if h else {}
-                versions.append({"id": _version_id(a, r, h), "label": label.get((a, r, h), "?"), "agent": a, "release": r, "config_hash": h, "config": config,
-                                 "prompt": prompts.get(str(config.get("prompt"))) if config.get("prompt") else None,
-                                 "sessions": n, "checked": checked, "first_at": _utc(lo), "last_at": _utc(hi), "_key": (a, r, h)})
+                vid = _version_id(a, r, h)
+                version_keys[vid] = (a, r, h)
+                versions.append({"id": vid, "label": label.get((a, r, h), "?"), "agent": a, "release": r, "config_hash": h, "config": config,
+                                  "prompt": prompts.get(str(config.get("prompt"))) if config.get("prompt") else None,
+                                  "sessions": n, "checked": checked, "first_at": _utc(lo), "last_at": _utc(hi)})
             versions.sort(key=lambda v: (len(v["label"]), v["label"]))
-            by_id = {v["id"]: v for v in versions}
-            picked = [by_id[i] for i in dict.fromkeys(selected) if i in by_id][:MAX_VERSIONS]
-            if not picked:
-                top = sorted(versions, key=lambda v: (-v["checked"], -v["sessions"]))[:MAX_VERSIONS]
-                picked = [v for v in versions if v in top]
             tests: dict[str, dict[str, Any]] = {}
             for t, a, r, h, n in db.exec(f.with_(test=None).sessions(select(S.test, *key, func.count(S.id)).where(S.test.is_not(None))).group_by(S.test, *key)).all():
                 row = tests.setdefault(t, {"name": t, "sessions": 0, "versions": 0})
                 row["sessions"] += n
                 row["versions"] += 1
-            untagged = db.exec(f.sessions(select(func.count(S.id)).where(S.config_hash.is_(None)))).one()
-            checks = {v["id"]: self._checks(db, f.with_(version=v["_key"])) for v in picked}
-            rows = {v["id"]: self._rule_rows(db, f.with_(version=v["_key"]), f.procedure) for v in picked}
+            summary = {"filters": f.as_dict(), "thresholds": THRESHOLDS, "max_versions": MAX_VERSIONS, "versions": versions,
+                       "tests": sorted(tests.values(), key=lambda t: -t["sessions"]),
+                       "untagged": sum(v["sessions"] for v in versions if v["config_hash"] is None)}
+            if list_only:
+                return {**summary, "selected": [], "baseline": None, "differs": [], "procedures": [], "rules": []}
+
+            by_id = {v["id"]: v for v in versions}
+            picked = [by_id[i] for i in dict.fromkeys(selected) if i in by_id][:MAX_VERSIONS]
+            if not picked:
+                top = sorted(versions, key=lambda v: (-v["checked"], -v["sessions"]))[:MAX_VERSIONS]
+                picked = [v for v in versions if v in top]
+            scopes = {v["id"]: f.with_(version=version_keys[v["id"]]) for v in picked}
+            checks = {vid: self._checks(db, scope) for vid, scope in scopes.items()}
+            rows = {vid: self._rule_rows(db, scope, f.procedure) for vid, scope in scopes.items()}
             agents = {v["agent"] for v in picked}
             texts = self._rule_texts(db, f.with_(agent=agents.pop()) if len(agents) == 1 else f, f.procedure)  # one agent's versions: its values
         base = picked[0]["id"] if picked else None
@@ -1157,11 +1166,8 @@ class Insights:
                 cells.append({"version": v["id"], **cell})
             rules.append({"procedure_id": k[0], "lineage_id": k[1], "rule_id": t.get("rule_id", k[1]), "kind": kind, "index": t.get("index"),
                           "text": t.get("text"), "cells": cells})
-        for v in versions:
-            v.pop("_key")
-        return {"filters": f.as_dict(), "thresholds": THRESHOLDS, "max_versions": MAX_VERSIONS, "tests": sorted(tests.values(), key=lambda t: -t["sessions"]),
-                "versions": versions, "selected": [v["id"] for v in picked], "baseline": base, "differs": differs, "untagged": untagged,
-                "procedures": procs, "rules": rules}
+        return {**summary, "selected": [v["id"] for v in picked], "baseline": base, "differs": differs,
+                 "procedures": procs, "rules": rules}
 
     def report(self, f: Filters, examples: int = 3, sessions_per_pattern: int = 12) -> dict[str, Any]:
         """The call-review report: headline numbers, then per procedure its themes, each theme's patterns with the rule
