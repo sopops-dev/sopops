@@ -104,7 +104,7 @@ def create_app(store: Store, jobs: Jobs | None = None) -> FastAPI:
         stateless.router(store),
         files.router(store),
         config.router(store),
-        qa.router(store),
+        qa.router(store, jobs, rt),
         releases.router(store, rt),
         serving.router(store, rt),
         sessions.router(store, jobs),

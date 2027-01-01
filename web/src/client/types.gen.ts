@@ -1971,6 +1971,134 @@ export type ConnectOtelOut = {
 };
 
 /**
+ * ConnectPlatformIn
+ */
+export type ConnectPlatformIn = {
+    /**
+     * Platform
+     */
+    platform: 'elevenlabs' | 'vapi' | 'retell';
+    /**
+     * Api Key
+     */
+    api_key: string;
+    /**
+     * Agent Ids
+     */
+    agent_ids?: Array<string> | null;
+};
+
+/**
+ * ConnectPlatformOut
+ */
+export type ConnectPlatformOut = {
+    /**
+     * Workspace
+     */
+    workspace: string;
+    /**
+     * Platform
+     */
+    platform: 'elevenlabs' | 'vapi' | 'retell';
+    /**
+     * Agents
+     */
+    agents: Array<string>;
+    /**
+     * Release Number
+     */
+    release_number: number;
+    /**
+     * Active Rules
+     */
+    active_rules: number;
+    /**
+     * Shadow Rules
+     */
+    shadow_rules: number;
+    /**
+     * Write Scope Detected
+     */
+    write_scope_detected: boolean | null;
+    /**
+     * Backfill Started
+     */
+    backfill_started: boolean;
+    /**
+     * Prompt Source
+     */
+    prompt_source: 'api_key_vapi' | 'api_key_elevenlabs' | 'api_key_retell' | 'otel_span' | 'pasted' | 'repo_script' | 'sop_studio';
+};
+
+/**
+ * ConnectPromptIn
+ */
+export type ConnectPromptIn = {
+    /**
+     * Agent Name
+     */
+    agent_name: string;
+    /**
+     * Raw Prompt
+     */
+    raw_prompt: string;
+    /**
+     * Platform
+     */
+    platform?: 'livekit' | 'elevenlabs' | 'vapi' | 'retell';
+    /**
+     * Platform Id
+     */
+    platform_id?: string | null;
+    /**
+     * Tools
+     */
+    tools?: Array<string>;
+    /**
+     * Prompt Source
+     */
+    prompt_source?: 'pasted' | 'repo_script';
+};
+
+/**
+ * ConnectPromptOut
+ */
+export type ConnectPromptOut = {
+    /**
+     * Workspace
+     */
+    workspace: string;
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Release Number
+     */
+    release_number: number;
+    /**
+     * Implicit Version
+     */
+    implicit_version: number;
+    /**
+     * Fidelity Score
+     */
+    fidelity_score: number;
+    /**
+     * Active Rules
+     */
+    active_rules: number;
+    /**
+     * Shadow Rules
+     */
+    shadow_rules: number;
+    /**
+     * Prompt Source
+     */
+    prompt_source: 'api_key_vapi' | 'api_key_elevenlabs' | 'api_key_retell' | 'otel_span' | 'pasted' | 'repo_script' | 'sop_studio';
+};
+
+/**
  * CorrectionCard
  */
 export type CorrectionCard = {
@@ -16172,6 +16300,66 @@ export type ConnectOtelResponses = {
 };
 
 export type ConnectOtelResponse = ConnectOtelResponses[keyof ConnectOtelResponses];
+
+export type ConnectPromptData = {
+    body: ConnectPromptIn;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connect/prompt';
+};
+
+export type ConnectPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConnectPromptError = ConnectPromptErrors[keyof ConnectPromptErrors];
+
+export type ConnectPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectPromptOut;
+};
+
+export type ConnectPromptResponse = ConnectPromptResponses[keyof ConnectPromptResponses];
+
+export type ConnectPlatformData = {
+    body: ConnectPlatformIn;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connect/platform';
+};
+
+export type ConnectPlatformErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConnectPlatformError = ConnectPlatformErrors[keyof ConnectPlatformErrors];
+
+export type ConnectPlatformResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectPlatformOut;
+};
+
+export type ConnectPlatformResponse = ConnectPlatformResponses[keyof ConnectPlatformResponses];
 
 export type DraftData = {
     body?: never;

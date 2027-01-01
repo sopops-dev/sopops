@@ -7,6 +7,7 @@ import { when } from "@/lib/kinds";
 import { apiOrigin } from "@/lib/paths";
 import { settingsHref, useWs, wsHref } from "@/lib/workspace";
 import { ErrorBanner, Panel, Tag } from "./bits";
+import { PlatformIcon } from "./brand-icon";
 import { HrefLink } from "./href-link";
 import { Button } from "./ui/button";
 
@@ -51,10 +52,13 @@ export function OtelCapture({ primary = false }: { primary?: boolean }) {
           </div>
           <ul className="text-muted-foreground grid list-disc gap-1 pl-5">
             <li>
-              <b className="text-foreground">Direct OTLP export:</b> Pipecat, or any agent with GenAI or OpenInference tracing.
+              <b className="text-foreground">Direct OTLP export:</b>{" "}
+              <span className="inline-flex items-center gap-1 align-middle"><PlatformIcon platform="livekit" size={13} /> LiveKit</span>,{" "}
+              <span className="inline-flex items-center gap-1 align-middle"><PlatformIcon platform="pipecat" size={13} /> Pipecat</span>, or any agent with GenAI or OpenInference tracing.
             </li>
             <li>
-              <b className="text-foreground">Webhook bridge or custom instrumentation:</b> Retell AI, Twilio, Deepgram Voice Agent, or your own server.
+              <b className="text-foreground">Webhook bridge or custom instrumentation:</b>{" "}
+              <span className="inline-flex items-center gap-1 align-middle"><PlatformIcon platform="retell" size={13} /> Retell AI</span>, Twilio, Deepgram Voice Agent, or your own server.
             </li>
           </ul>
           <ol className="grid list-decimal gap-2 pl-5">

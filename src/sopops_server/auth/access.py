@@ -137,7 +137,7 @@ ROUTES: dict[str, str] = {
         "create_import", "import_sop_project", "set_import_originals", "start_agent_import", "get_import", "import_events", "import_stream",
         "update_import_proposal", "resolve_import_finding", "get_import_review", "decide_import_group", "edit_import_variable", "apply_import",
         "start_guided", "renew_guided_prompt", "guided_state", "guided_summary", "guided_action", "revoke_import_token", "discard_import", "open_import_pull_request", "get_ai_settings", "list_ai_models", "estimate_ai_cost", "get_analysis",
-        "set_ui_mode", "connect_otel",
+        "set_ui_mode", "connect_otel", "connect_prompt", "connect_platform",
     )},
 }
 

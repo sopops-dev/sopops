@@ -5826,6 +5826,112 @@
         }
       }
     },
+    "/v1/workspaces/{workspace}/connect/prompt": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "Connect Prompt",
+        "description": "Accept raw prompts/instructions (pasted or extracted via repo script), auto-structure them with 100%\nsentence overlap into canonical `sop` files, and auto-publish an internal release.",
+        "operationId": "connect_prompt",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectPromptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectPromptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/connect/platform": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "Connect Platform",
+        "description": "Connect ElevenLabs, Vapi or Retell with a single API key: fetch agents' live prompts/instructions,\nauto-structure them into canonical `sop` files, silently detect write scope, and start a 7-day backfill.",
+        "operationId": "connect_platform",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectPlatformIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectPlatformOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace}/draft": {
       "get": {
         "tags": [
@@ -21143,6 +21249,241 @@
           "has_existing_token"
         ],
         "title": "ConnectOtelOut"
+      },
+      "ConnectPlatformIn": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "elevenlabs",
+              "vapi",
+              "retell"
+            ],
+            "title": "Platform"
+          },
+          "api_key": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Api Key"
+          },
+          "agent_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "api_key"
+        ],
+        "title": "ConnectPlatformIn"
+      },
+      "ConnectPlatformOut": {
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "elevenlabs",
+              "vapi",
+              "retell"
+            ],
+            "title": "Platform"
+          },
+          "agents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "release_number": {
+            "type": "integer",
+            "title": "Release Number"
+          },
+          "active_rules": {
+            "type": "integer",
+            "title": "Active Rules"
+          },
+          "shadow_rules": {
+            "type": "integer",
+            "title": "Shadow Rules"
+          },
+          "write_scope_detected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Write Scope Detected"
+          },
+          "backfill_started": {
+            "type": "boolean",
+            "title": "Backfill Started",
+            "default": false
+          },
+          "prompt_source": {
+            "type": "string",
+            "enum": [
+              "api_key_vapi",
+              "api_key_elevenlabs",
+              "api_key_retell",
+              "otel_span",
+              "pasted",
+              "repo_script",
+              "sop_studio"
+            ],
+            "title": "Prompt Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace",
+          "platform",
+          "agents",
+          "release_number",
+          "active_rules",
+          "shadow_rules",
+          "write_scope_detected",
+          "backfill_started",
+          "prompt_source"
+        ],
+        "title": "ConnectPlatformOut"
+      },
+      "ConnectPromptIn": {
+        "properties": {
+          "agent_name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Agent Name"
+          },
+          "raw_prompt": {
+            "type": "string",
+            "maxLength": 65536,
+            "minLength": 1,
+            "title": "Raw Prompt"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "livekit",
+              "elevenlabs",
+              "vapi",
+              "retell"
+            ],
+            "title": "Platform",
+            "default": "livekit"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "prompt_source": {
+            "type": "string",
+            "enum": [
+              "pasted",
+              "repo_script"
+            ],
+            "title": "Prompt Source",
+            "default": "pasted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_name",
+          "raw_prompt"
+        ],
+        "title": "ConnectPromptIn"
+      },
+      "ConnectPromptOut": {
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "release_number": {
+            "type": "integer",
+            "title": "Release Number"
+          },
+          "implicit_version": {
+            "type": "integer",
+            "title": "Implicit Version"
+          },
+          "fidelity_score": {
+            "type": "number",
+            "title": "Fidelity Score"
+          },
+          "active_rules": {
+            "type": "integer",
+            "title": "Active Rules"
+          },
+          "shadow_rules": {
+            "type": "integer",
+            "title": "Shadow Rules"
+          },
+          "prompt_source": {
+            "type": "string",
+            "enum": [
+              "api_key_vapi",
+              "api_key_elevenlabs",
+              "api_key_retell",
+              "otel_span",
+              "pasted",
+              "repo_script",
+              "sop_studio"
+            ],
+            "title": "Prompt Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace",
+          "agent_id",
+          "release_number",
+          "implicit_version",
+          "fidelity_score",
+          "active_rules",
+          "shadow_rules",
+          "prompt_source"
+        ],
+        "title": "ConnectPromptOut"
       },
       "CorrectionCard": {
         "properties": {
