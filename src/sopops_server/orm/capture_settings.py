@@ -28,4 +28,5 @@ class CaptureSetting(SQLModel, table=True):
     live_detail: str | None = Field(None, sa_column=Column(Text, nullable=True))
     live_checked_at: datetime | None = Field(None, sa_column=Column(DateTime(timezone=True), nullable=True))
     event_at: datetime | None = Field(None, sa_column=Column(DateTime(timezone=True), nullable=True), description="The last signed webhook received.")
+    write_scope_detected: bool | None = Field(default=None, description="Whether the stored API key also appears to have write access.")
     updated_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))

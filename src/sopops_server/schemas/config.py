@@ -10,6 +10,7 @@ from pydantic import ConfigDict, Field
 from .. import forms
 from .base import BaseModel, Files
 from .files import IssueOut, WrittenFile
+from .qa import PromptSource, UiMode
 
 
 class StepOption(BaseModel):
@@ -149,6 +150,8 @@ class SettingsSaved(BaseModel):
 
 class ConfigResponse(BaseModel):
     workspace: str
+    ui_mode: UiMode = "qa"
+    prompt_source: PromptSource | None = None
     settings: SettingsConfig
     agents: list[AgentConfig]
     instructions: list[InstructionConfig]

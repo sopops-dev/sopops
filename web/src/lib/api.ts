@@ -112,6 +112,8 @@ export type Legacy = (typeof LEGACY_CODES)[number] | null;
 
 export const EMPTY_CONFIG = (workspace: string): ConfigResponse => ({
   workspace,
+  ui_mode: "qa",
+  prompt_source: null,
   settings: { variables: {}, procedures_heading: "## Procedures", file: "sop.yaml", version: null, updated_at: null, updated_by: null },
   agents: [],
   instructions: [],

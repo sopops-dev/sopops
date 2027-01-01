@@ -43,11 +43,11 @@ function WorkspaceLayout() {
       </main>
     );
   if (!value)
-    return /^\/w\/[^/]+\/(?:setup|first-review|settings)(\/|$)/.test(pathname) ? <main className="px-8 py-6"><SkeletonRows /></main> : <LoadingPage ws={ws} />;
+    return /^\/w\/[^/]+\/(?:setup|first-review|connect|settings)(\/|$)/.test(pathname) ? <main className="px-8 py-6"><SkeletonRows /></main> : <LoadingPage ws={ws} />;
   // A workspace stored in an older sop format can only be converted (or its releases looked at).
   const convert = value.legacy && !pathname.includes("/releases");
-  // Setup is a page of its own; Settings brings its own side menu in place of the mode's rail.
-  if (!convert && /^\/w\/[^/]+\/(?:setup|first-review)\/?$/.test(pathname))
+  // Setup, first-review and 1-screen connect are full-bleed pages without the workspace rail.
+  if (!convert && /^\/w\/[^/]+\/(?:setup|first-review|connect)\/?$/.test(pathname))
     return (
       <WsContext.Provider value={value}>
         <Outlet />
@@ -67,7 +67,7 @@ function WorkspaceLayout() {
       <div className={cn("grid min-h-[calc(100vh-57px-var(--band-h))] grid-cols-1", railCols(collapsed))}>
         <Rail />
         <main className="min-w-0 px-4 pt-5 pb-10 md:px-8 md:pt-6">
-          <SetupBar ws={ws} />
+          {value.uiMode === "classic" && <SetupBar ws={ws} />}
           {convert ? <Suspense fallback={<SkeletonRows />}><ConvertView /></Suspense> : <Outlet />}
         </main>
       </div>

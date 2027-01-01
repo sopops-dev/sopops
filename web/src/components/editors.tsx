@@ -1,6 +1,8 @@
 // The forms: agent builder, shared instruction, procedure, group and settings.
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { GradeMetrics } from "./grades";
 import { PlatformLabel } from "./brand-icon";
 import { type AgentConfig, type GroupConfig, type InstructionConfig, type IssueOut, type PreviewResponse, type ProcedureConfig, call, localIssue, sdk } from "@/lib/api";
@@ -12,7 +14,7 @@ import { type Step, cleanStep } from "@/lib/model";
 import { insightsHref } from "@/lib/insights";
 import { prefs } from "@/lib/prefs";
 import { takeRestore } from "@/lib/restore";
-import { useWs } from "@/lib/workspace";
+import { useSetUiMode, useWs } from "@/lib/workspace";
 import { Banner, Counts, IssueList, PLACEHOLDER, Segmented, Tag, VarLegend, VarText } from "./bits";
 import { DiffView } from "./diff-view";
 import { ActionBar, AgentVars, type Dirty, Field, StepOrder, StepRows, VarRows, useDirty, useItemSave } from "./form";
@@ -411,6 +413,50 @@ export function SettingsEditor() {
   return <SettingsForm key={String(cfg.settings.version)} />;
 }
 
+const UI_MODES: { value: "qa" | "studio" | "classic"; label: string; desc: string }[] = [
+  { value: "qa", label: "Simple QA", desc: "Focused 3-item rail (Inbox, Sessions, Patterns) with one-click unlock to SOP Studio." },
+  { value: "studio", label: "SOP Studio (Additive)", desc: "Keeps Inbox, Sessions and Patterns on top and expands modular prompts/instructions, releases and Results underneath." },
+  { value: "classic", label: "Classic", desc: "Original full sidebar layout (Home, Review, Results, Instructions, Publish)." },
+];
+
+function WorkspaceModeCard() {
+  const { ws, uiMode } = useWs();
+  const switchMode = useSetUiMode(ws);
+  return (
+    <div className="mb-8 border bg-card p-5">
+      <div className="mb-3">
+        <h2 className="text-lg font-medium">Workspace layout</h2>
+        <p className="text-muted-foreground text-sm">Switch views anytime without changing your prompts/instructions, rules or releases.</p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {UI_MODES.map((opt) => {
+          const active = uiMode === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              disabled={switchMode.isPending}
+              onClick={() =>
+                switchMode.mutate(opt.value, {
+                  onSuccess: () => toast.success(`Switched layout to ${opt.label}.`),
+                  onError: () => toast.error("Could not change workspace layout."),
+                })
+              }
+              className={cn(
+                "flex flex-col items-start gap-1 border p-3 text-left transition-colors",
+                active ? "border-primary bg-brand-soft" : "bg-background hover:bg-muted",
+              )}
+            >
+              <span className="text-sm font-semibold">{opt.label}</span>
+              <span className="text-muted-foreground text-xs">{opt.desc}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function SettingsForm() {
   const { cfg, changeOf } = useWs();
   const { m, set, dirty, notice } = useFields("settings", "settings", { variables: cfg.settings.variables, procedures_heading: cfg.settings.procedures_heading });
@@ -419,7 +465,8 @@ function SettingsForm() {
   return (
     <Page wide>
       {notice}
-      <SectionHead title="Set the defaults every agent's instructions use" aside={c && <Tag tone={c.change}>{c.change}, not published</Tag>}>
+      <WorkspaceModeCard />
+      <SectionHead title="Set the defaults every agent's prompts/instructions use" aside={c && <Tag tone={c.change}>{c.change}, not published</Tag>}>
         Changes here are saved as drafts and go live when you publish, like any other edit.
       </SectionHead>
       {banner}

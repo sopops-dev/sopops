@@ -3,7 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
 import {
+  ArrowLeft,
+  ArrowRight,
   CircleAlert,
+  Inbox as InboxIcon,
   Wrench,
   Bot,
   Boxes,
@@ -31,6 +34,7 @@ import {
   Grid3x3,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { type AuthState, q } from "@/lib/api";
 import { rq } from "@/lib/review";
 import { KIND, type ListKind } from "@/lib/kinds";
@@ -39,7 +43,7 @@ import { prefs } from "@/lib/prefs";
 import { railCols, setRailCollapsed, useRailCollapsed } from "@/lib/rail";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { type Ws, itemHref, settingsHref, useWs, wsHref } from "@/lib/workspace";
+import { type Ws, itemHref, settingsHref, useSetUiMode, useWs, wsHref } from "@/lib/workspace";
 import { UserMenu } from "./account";
 import { RailSetUp, RailSetUpSpace } from "./checklist";
 import { HrefLink, useGo } from "./href-link";
@@ -168,6 +172,8 @@ export function LoadingPage({ ws }: { ws: string }) {
 }
 
 function WsTopBar({ ws, auth }: { ws: string; auth: AuthState }) {
+  const config = useQuery({ ...q.config(ws), retry: false });
+  const uiMode = config.data?.cfg.ui_mode ?? "qa";
   return (
     <Bar
       ws={ws}
@@ -175,7 +181,7 @@ function WsTopBar({ ws, auth }: { ws: string; auth: AuthState }) {
       menu={<RailMenuButton />}
       end={
         <>
-          <PublishButton ws={ws} />
+          {uiMode !== "qa" && <PublishButton ws={ws} />}
           <SettingsLink ws={ws} />
         </>
       }
@@ -555,7 +561,96 @@ function RailPages({ ws, w, collapsed: c, needsReview, proposed, fineTune = true
   const releases = (
     <RailItem collapsed={c} href={wsHref(ws, "releases")} icon={TagIcon} label="Releases" extra={w?.draft.release ? <span className="text-muted-foreground tabular-nums">#{w.draft.release}</span> : undefined} />
   );
+  const switchMode = useSetUiMode(ws);
+  const uiMode = w?.uiMode ?? "qa";
   if (w?.legacy) return <RailGroup collapsed={c}>{releases}</RailGroup>;
+
+  // Simple QA mode: 3 focused QA items + one-click unlock to SOP Studio.
+  if (uiMode === "qa") {
+    return (
+      <div className="flex h-full flex-col justify-between">
+        <div>
+          <RailGroup collapsed={c}>
+            <RailItem collapsed={c} href={wsHref(ws, "inbox")} icon={InboxIcon} label="Inbox" count={needsReview} countTitle="Needs review" />
+            <RailItem collapsed={c} href={wsHref(ws, "sessions")} icon={MessagesSquare} label="Sessions" />
+            <RailItem collapsed={c} href={wsHref(ws, "patterns")} icon={CircleAlert} label="Patterns" />
+          </RailGroup>
+        </div>
+        <div className="mt-4 border-t pt-3">
+          <Button
+            variant="outline"
+            size={c ? "icon-sm" : "sm"}
+            disabled={switchMode.isPending}
+            className={cn("font-normal", c ? "mx-auto" : "w-full justify-between px-2")}
+            title="Open SOP Studio: modular prompts/instructions, releases and Git"
+            onClick={() =>
+              switchMode.mutate("studio", {
+                onSuccess: () => toast.success("SOP Studio unlocked. Your rules are ready with zero migration."),
+                onError: () => toast.error("Could not switch to SOP Studio."),
+              })
+            }
+          >
+            {c ? (
+              <ArrowRight className="size-4" />
+            ) : (
+              <>
+                <span>SOP Studio</span>
+                <ArrowRight className="size-3.5" />
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Additive SOP Studio mode: keeps the exact QA section on top and expands SOP Studio + Results underneath.
+  if (uiMode === "studio") {
+    return (
+      <>
+        <RailGroup label="QA" collapsed={c}>
+          <RailItem collapsed={c} href={wsHref(ws, "inbox")} icon={InboxIcon} label="Inbox" count={needsReview} countTitle="Needs review" />
+          <RailItem collapsed={c} href={wsHref(ws, "sessions")} icon={MessagesSquare} label="Sessions" />
+          <RailItem collapsed={c} href={wsHref(ws, "patterns")} icon={CircleAlert} label="Patterns" />
+        </RailGroup>
+        <RailGroup label="SOP Studio" collapsed={c}>
+          <RailItem collapsed={c} href={wsHref(ws, "overview")} icon={Grid3x3} label="Overview" />
+          {list("agent", "Agents", w?.cfg.agents.map((a) => ({ id: a.id, label: a.id })), agentsActive)}
+          {list("instruction", "Shared prompts/instructions", w?.cfg.instructions.map((a) => ({ id: a.id, label: a.id })))}
+          {list("procedure", "Procedures", (w && [...w.cfg.procedures].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ id: p.id, label: p.name }))) || undefined)}
+          {list("group", "Groups", w?.cfg.groups.map((a) => ({ id: a.id, label: a.id })))}
+          <RailItem collapsed={c} href={wsHref(ws, "changes")} icon={FilePenLine} label="Changes" count={w?.draft.items.length} countTitle="Unpublished changes" />
+          {releases}
+        </RailGroup>
+        <RailGroup label="Results" collapsed={c}>
+          <RailItem collapsed={c} href={wsHref(ws, "results")} icon={ChartLine} label="Overview" active={resultsActive} />
+          <RailItem collapsed={c} href={wsHref(ws, "results", "releases")} icon={GitCompare} label="Release compare" />
+          <RailItem collapsed={c} href={wsHref(ws, "results", "versions")} icon={TestTube2} label="A/B tests" />
+          <RailItem collapsed={c} href={wsHref(ws, "report")} icon={FileText} label="Review report" />
+        </RailGroup>
+        <div className="mt-2 border-t pt-3">
+          <Button
+            variant="ghost"
+            size={c ? "icon-sm" : "sm"}
+            disabled={switchMode.isPending}
+            className={cn("text-muted-foreground font-normal", c ? "mx-auto" : "w-full justify-start gap-2 px-2")}
+            title="Switch back to Simple QA mode"
+            onClick={() =>
+              switchMode.mutate("qa", {
+                onSuccess: () => toast.success("Switched to Simple QA view."),
+                onError: () => toast.error("Could not switch view."),
+              })
+            }
+          >
+            <ArrowLeft className="size-3.5" />
+            {!c && <span>Simple QA</span>}
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  // Classic mode (existing workspaces such as Pieline): preserved verbatim.
   return (
     <>
       {!c && (w ? <RailSetUp /> : <RailSetUpSpace ws={ws} />)}

@@ -62,7 +62,7 @@ def router(store: Store) -> APIRouter:
     def get_config(workspace: str) -> dict:
         """Head as structured items: settings, agents, shared instructions, procedures (SOPs) and groups.
         422 with `old_format` or `removed_field` issues if the workspace is in an older sop format: see `…/migrate`."""
-        return {"workspace": workspace, **store.items(workspace)}
+        return {"workspace": workspace, **store.workspace_ui(workspace), **store.items(workspace)}
 
     def item_routes(kind: str, plural: str, In: type[BaseModel], New: type[BaseModel], Out: type[BaseModel]) -> None:
         """GET/POST {plural}, GET/PUT/DELETE {plural}/{id}, and its history and old versions."""

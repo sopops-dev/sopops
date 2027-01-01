@@ -1,12 +1,18 @@
 // The open workspace's data, loaded once by the /w/$ws layout and read by every page under it.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
-import type { ConfigResponse, DraftItem, DraftResponse, Legacy, ReleaseSummary } from "./api";
+import { call, q, sdk, type ConfigResponse, type DraftItem, type DraftResponse, type Legacy, type ReleaseSummary } from "./api";
 import type { Kind } from "./kinds";
 import { Model } from "./model";
+
+export type UiMode = NonNullable<ConfigResponse["ui_mode"]>;
+export type PromptSource = NonNullable<ConfigResponse["prompt_source"]>;
 
 export type Ws = {
   ws: string;
   cfg: ConfigResponse;
+  uiMode: UiMode;
+  promptSource: PromptSource | null;
   model: Model;
   draft: DraftResponse;
   releases: ReleaseSummary[];
@@ -25,10 +31,22 @@ export function useWs(): Ws {
   return ws;
 }
 
+export function useSetUiMode(ws: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (uiMode: UiMode) => call(sdk.setUiMode({ path: { workspace: ws }, body: { ui_mode: uiMode } })),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: q.config(ws).queryKey });
+    },
+  });
+}
+
 export function makeWs(ws: string, cfg: ConfigResponse, draft: DraftResponse, releases: ReleaseSummary[], legacy: Legacy): Ws {
   return {
     ws,
     cfg,
+    uiMode: cfg.ui_mode ?? "qa",
+    promptSource: cfg.prompt_source ?? null,
     model: new Model(cfg),
     draft,
     releases,

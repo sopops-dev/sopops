@@ -21,9 +21,11 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WWsRouteImport } from './routes/w.$ws'
 import { Route as WWsIndexRouteImport } from './routes/w.$ws.index'
 import { Route as WWsChangesRouteImport } from './routes/w.$ws.changes'
+import { Route as WWsConnectRouteImport } from './routes/w.$ws.connect'
 import { Route as WWsConvertRouteImport } from './routes/w.$ws.convert'
 import { Route as WWsFineTuneRouteImport } from './routes/w.$ws.fine-tune'
 import { Route as WWsFirstReviewRouteImport } from './routes/w.$ws.first-review'
+import { Route as WWsInboxRouteImport } from './routes/w.$ws.inbox'
 import { Route as WWsOverviewRouteImport } from './routes/w.$ws.overview'
 import { Route as WWsReportRouteImport } from './routes/w.$ws.report'
 import { Route as WWsSettingsRouteImport } from './routes/w.$ws.settings'
@@ -132,6 +134,11 @@ const WWsChangesRoute = WWsChangesRouteImport.update({
   path: '/changes',
   getParentRoute: () => WWsRoute,
 } as any)
+const WWsConnectRoute = WWsConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => WWsRoute,
+} as any)
 const WWsConvertRoute = WWsConvertRouteImport.update({
   id: '/convert',
   path: '/convert',
@@ -145,6 +152,11 @@ const WWsFineTuneRoute = WWsFineTuneRouteImport.update({
 const WWsFirstReviewRoute = WWsFirstReviewRouteImport.update({
   id: '/first-review',
   path: '/first-review',
+  getParentRoute: () => WWsRoute,
+} as any)
+const WWsInboxRoute = WWsInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => WWsRoute,
 } as any)
 const WWsOverviewRoute = WWsOverviewRouteImport.update({
@@ -398,9 +410,11 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/w/$ws': typeof WWsRouteWithChildren
   '/w/$ws/changes': typeof WWsChangesRoute
+  '/w/$ws/connect': typeof WWsConnectRoute
   '/w/$ws/convert': typeof WWsConvertRoute
   '/w/$ws/fine-tune': typeof WWsFineTuneRoute
   '/w/$ws/first-review': typeof WWsFirstReviewRoute
+  '/w/$ws/inbox': typeof WWsInboxRoute
   '/w/$ws/overview': typeof WWsOverviewRoute
   '/w/$ws/report': typeof WWsReportRoute
   '/w/$ws/settings': typeof WWsSettingsRouteWithChildren
@@ -461,9 +475,11 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/welcome': typeof WelcomeRoute
   '/w/$ws/changes': typeof WWsChangesRoute
+  '/w/$ws/connect': typeof WWsConnectRoute
   '/w/$ws/convert': typeof WWsConvertRoute
   '/w/$ws/fine-tune': typeof WWsFineTuneRoute
   '/w/$ws/first-review': typeof WWsFirstReviewRoute
+  '/w/$ws/inbox': typeof WWsInboxRoute
   '/w/$ws/overview': typeof WWsOverviewRoute
   '/w/$ws/report': typeof WWsReportRoute
   '/w/$ws/setup': typeof WWsSetupRoute
@@ -525,9 +541,11 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/w/$ws': typeof WWsRouteWithChildren
   '/w/$ws/changes': typeof WWsChangesRoute
+  '/w/$ws/connect': typeof WWsConnectRoute
   '/w/$ws/convert': typeof WWsConvertRoute
   '/w/$ws/fine-tune': typeof WWsFineTuneRoute
   '/w/$ws/first-review': typeof WWsFirstReviewRoute
+  '/w/$ws/inbox': typeof WWsInboxRoute
   '/w/$ws/overview': typeof WWsOverviewRoute
   '/w/$ws/report': typeof WWsReportRoute
   '/w/$ws/settings': typeof WWsSettingsRouteWithChildren
@@ -591,9 +609,11 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/w/$ws'
     | '/w/$ws/changes'
+    | '/w/$ws/connect'
     | '/w/$ws/convert'
     | '/w/$ws/fine-tune'
     | '/w/$ws/first-review'
+    | '/w/$ws/inbox'
     | '/w/$ws/overview'
     | '/w/$ws/report'
     | '/w/$ws/settings'
@@ -654,9 +674,11 @@ export interface FileRouteTypes {
     | '/support'
     | '/welcome'
     | '/w/$ws/changes'
+    | '/w/$ws/connect'
     | '/w/$ws/convert'
     | '/w/$ws/fine-tune'
     | '/w/$ws/first-review'
+    | '/w/$ws/inbox'
     | '/w/$ws/overview'
     | '/w/$ws/report'
     | '/w/$ws/setup'
@@ -717,9 +739,11 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/w/$ws'
     | '/w/$ws/changes'
+    | '/w/$ws/connect'
     | '/w/$ws/convert'
     | '/w/$ws/fine-tune'
     | '/w/$ws/first-review'
+    | '/w/$ws/inbox'
     | '/w/$ws/overview'
     | '/w/$ws/report'
     | '/w/$ws/settings'
@@ -869,6 +893,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWsChangesRouteImport
       parentRoute: typeof WWsRoute
     }
+    '/w/$ws/connect': {
+      id: '/w/$ws/connect'
+      path: '/connect'
+      fullPath: '/w/$ws/connect'
+      preLoaderRoute: typeof WWsConnectRouteImport
+      parentRoute: typeof WWsRoute
+    }
     '/w/$ws/convert': {
       id: '/w/$ws/convert'
       path: '/convert'
@@ -888,6 +919,13 @@ declare module '@tanstack/react-router' {
       path: '/first-review'
       fullPath: '/w/$ws/first-review'
       preLoaderRoute: typeof WWsFirstReviewRouteImport
+      parentRoute: typeof WWsRoute
+    }
+    '/w/$ws/inbox': {
+      id: '/w/$ws/inbox'
+      path: '/inbox'
+      fullPath: '/w/$ws/inbox'
+      preLoaderRoute: typeof WWsInboxRouteImport
       parentRoute: typeof WWsRoute
     }
     '/w/$ws/overview': {
@@ -1262,9 +1300,11 @@ const WWsSettingsRouteWithChildren = WWsSettingsRoute._addFileChildren(
 
 interface WWsRouteChildren {
   WWsChangesRoute: typeof WWsChangesRoute
+  WWsConnectRoute: typeof WWsConnectRoute
   WWsConvertRoute: typeof WWsConvertRoute
   WWsFineTuneRoute: typeof WWsFineTuneRoute
   WWsFirstReviewRoute: typeof WWsFirstReviewRoute
+  WWsInboxRoute: typeof WWsInboxRoute
   WWsOverviewRoute: typeof WWsOverviewRoute
   WWsReportRoute: typeof WWsReportRoute
   WWsSettingsRoute: typeof WWsSettingsRouteWithChildren
@@ -1303,9 +1343,11 @@ interface WWsRouteChildren {
 
 const WWsRouteChildren: WWsRouteChildren = {
   WWsChangesRoute: WWsChangesRoute,
+  WWsConnectRoute: WWsConnectRoute,
   WWsConvertRoute: WWsConvertRoute,
   WWsFineTuneRoute: WWsFineTuneRoute,
   WWsFirstReviewRoute: WWsFirstReviewRoute,
+  WWsInboxRoute: WWsInboxRoute,
   WWsOverviewRoute: WWsOverviewRoute,
   WWsReportRoute: WWsReportRoute,
   WWsSettingsRoute: WWsSettingsRouteWithChildren,

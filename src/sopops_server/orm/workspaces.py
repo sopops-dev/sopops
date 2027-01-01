@@ -21,3 +21,5 @@ class Workspace(SQLModel, table=True):
     spot_check_batch: int | None = Field(default=None, description="How many rule results a spot-check batch draws; null is the default (`labels.SPOT_CHECK_BATCH`).")
     analysis_paused_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True), nullable=True), description="Since when analysis is paused; null when it runs (`sopops_server.analysis`).")
     analysis_paused_by: str | None = Field(default=None, max_length=256, description="Who paused it.")
+    ui_mode: str = Field(default="qa", max_length=16, description="Workspace navigation mode: qa, studio or classic.")
+    prompt_source: str | None = Field(default=None, max_length=32, description="How live prompts/instructions reached this workspace.")

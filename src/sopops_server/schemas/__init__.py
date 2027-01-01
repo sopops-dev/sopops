@@ -208,6 +208,7 @@ from .runtime import (
     ServedIn,
     ServedOut,
 )
+from .qa import ConnectOtelIn, ConnectOtelOut, PromptSource, UiMode, UiModeIn, UiModeOut
 from .sessions import (
     Channel,
     Platform,
