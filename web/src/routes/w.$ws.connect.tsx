@@ -1,18 +1,19 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Check, Copy, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CopyBlock, ErrorBanner, Panel, Tag } from "@/components/bits";
+import { PlatformIcon } from "@/components/brand-icon";
 import { HrefLink, useGo } from "@/components/href-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { call, sdk, type ConnectOtelOut } from "@/lib/api";
+import { call, q, sdk, type ConnectOtelOut } from "@/lib/api";
 import { useSessionStream } from "@/lib/live";
 import { apiOrigin } from "@/lib/paths";
 import { cn } from "@/lib/utils";
-import { settingsHref, useSetUiMode, useWs, wsHref } from "@/lib/workspace";
+import { useSetUiMode, useWs, wsHref } from "@/lib/workspace";
 
 export const Route = createFileRoute("/w/$ws/connect")({ component: ConnectPage });
 
@@ -20,9 +21,16 @@ type Door = "platform" | "livekit";
 type ApiPlatform = "elevenlabs" | "vapi" | "retell";
 type LiveKitMode = "otel" | "paste";
 
+const API_PLATFORMS: { id: ApiPlatform; label: string }[] = [
+  { id: "elevenlabs", label: "ElevenLabs" },
+  { id: "vapi", label: "Vapi" },
+  { id: "retell", label: "Retell" },
+];
+
 function ConnectPage() {
   const { ws } = useWs();
   const go = useGo();
+  const qc = useQueryClient();
   const switchMode = useSetUiMode(ws);
   const [door, setDoor] = useState<Door>("platform");
   const [apiPlatform, setApiPlatform] = useState<ApiPlatform>("elevenlabs");
@@ -41,17 +49,56 @@ function ConnectPage() {
   });
   const hasOtelSession = (latestOtel.data?.items.length ?? 0) > 0;
 
+  const refreshWorkspace = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: q.config(ws).queryKey }),
+      qc.invalidateQueries({ queryKey: q.draft(ws).queryKey }),
+      qc.invalidateQueries({ queryKey: q.releases(ws).queryKey }),
+    ]);
+  };
+
   const connectOtel = useMutation({
     mutationFn: (createNewToken: boolean) =>
       call(sdk.connectOtel({ path: { workspace: ws }, body: { platform: "livekit", create_new_token: createNewToken } })),
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       setOtelInfo(data);
+      await qc.invalidateQueries({ queryKey: q.config(ws).queryKey });
       toast.success(data.token ? "OpenTelemetry ingest token created." : "Using your existing OpenTelemetry ingest token.");
     },
   });
 
+  const connectPlatform = useMutation({
+    mutationFn: () =>
+      call(sdk.connectPlatform({ path: { workspace: ws }, body: { platform: apiPlatform, api_key: apiKey.trim() } })),
+    onSuccess: async (data) => {
+      await refreshWorkspace();
+      toast.success(`Connected ${data.agents.length} agent${data.agents.length === 1 ? "" : "s"}.`);
+      go(wsHref(ws, "inbox"));
+    },
+  });
+
+  const connectPrompt = useMutation({
+    mutationFn: () =>
+      call(
+        sdk.connectPrompt({
+          path: { workspace: ws },
+          body: {
+            agent_name: agentName.trim(),
+            raw_prompt: rawPrompt.trim(),
+            platform: "livekit",
+            prompt_source: "pasted",
+          },
+        }),
+      ),
+    onSuccess: async (data) => {
+      await refreshWorkspace();
+      toast.success(`Saved prompts/instructions for ${data.agent_id}.`);
+      go(wsHref(ws, "inbox"));
+    },
+  });
+
   const endpoint = `${apiOrigin()}${otelInfo?.endpoint_path ?? `/v1/workspaces/${encodeURIComponent(ws)}/otel`}`;
-  const tokenPlaceholder = otelInfo?.token ?? (otelInfo?.token_prefix ? `<your token starting with ${otelInfo.token_prefix}>` : "<click Generate env vars>");
+  const tokenPlaceholder = otelInfo?.token ?? (otelInfo?.token_prefix ? `<your token starting with ${otelInfo.token_prefix}>` : "<generating token...>");
   const envSnippet = `OTEL_EXPORTER_OTLP_ENDPOINT=${endpoint}\nOTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer ${tokenPlaceholder}"`;
 
   const copyEnv = async () => {
@@ -74,7 +121,7 @@ function ConnectPage() {
         </p>
       </div>
 
-      {/* Two minimal doors */}
+      {/* Two minimal doors with platform logos */}
       <div className="grid grid-cols-1 border border-input sm:grid-cols-2">
         <button
           type="button"
@@ -84,8 +131,14 @@ function ConnectPage() {
             door === "platform" ? "bg-brand-soft shadow-[inset_0_-2px_0_var(--brand)]" : "bg-card hover:bg-muted",
           )}
         >
-          <div className="text-base font-semibold">Vapi · ElevenLabs · Retell</div>
-          <div className="text-muted-foreground mt-0.5 text-xs">Paste an API key to check recent sessions now.</div>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold">
+            <span className="inline-flex items-center gap-1.5"><PlatformIcon platform="vapi" size={14} /> Vapi</span>
+            <span className="text-muted-foreground">·</span>
+            <span className="inline-flex items-center gap-1.5"><PlatformIcon platform="elevenlabs" size={14} /> ElevenLabs</span>
+            <span className="text-muted-foreground">·</span>
+            <span className="inline-flex items-center gap-1.5"><PlatformIcon platform="retell" size={14} /> Retell</span>
+          </div>
+          <div className="text-muted-foreground mt-1 text-xs">Paste an API key to check recent sessions now.</div>
         </button>
         <button
           type="button"
@@ -98,8 +151,14 @@ function ConnectPage() {
             door === "livekit" ? "bg-brand-soft shadow-[inset_0_-2px_0_var(--brand)]" : "bg-card hover:bg-muted",
           )}
         >
-          <div className="text-base font-semibold">LiveKit &amp; Custom</div>
-          <div className="text-muted-foreground mt-0.5 text-xs">Connect via OpenTelemetry or paste your prompts/instructions.</div>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold">
+            <span className="inline-flex items-center gap-1.5"><PlatformIcon platform="livekit" size={14} /> LiveKit</span>
+            <span className="text-muted-foreground">·</span>
+            <span className="inline-flex items-center gap-1.5"><PlatformIcon platform="pipecat" size={14} /> Pipecat</span>
+            <span className="text-muted-foreground">·</span>
+            <span>Custom</span>
+          </div>
+          <div className="text-muted-foreground mt-1 text-xs">Connect via OpenTelemetry or paste your prompts/instructions.</div>
         </button>
       </div>
 
@@ -107,18 +166,24 @@ function ConnectPage() {
         <Panel className="mt-4">
           <div className="grid gap-4">
             <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  ["elevenlabs", "ElevenLabs"],
-                  ["vapi", "Vapi"],
-                  ["retell", "Retell"],
-                ] as const
-              ).map(([id, label]) => (
-                <Button key={id} size="sm" variant={apiPlatform === id ? "default" : "outline"} onClick={() => setApiPlatform(id)}>
+              {API_PLATFORMS.map(({ id, label }) => (
+                <Button
+                  key={id}
+                  size="sm"
+                  variant={apiPlatform === id ? "default" : "outline"}
+                  onClick={() => {
+                    setApiPlatform(id);
+                    connectPlatform.reset();
+                  }}
+                  className="gap-1.5"
+                >
+                  <PlatformIcon platform={id} size={14} />
                   {label}
                 </Button>
               ))}
             </div>
+
+            {connectPlatform.isError && <ErrorBanner error={connectPlatform.error} />}
 
             <div className="grid gap-2">
               <label htmlFor="connect-api-key" className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
@@ -128,18 +193,12 @@ function ConnectPage() {
                 <Input
                   id="connect-api-key"
                   type="password"
-                  placeholder={`Paste your ${apiPlatform === "elevenlabs" ? "ElevenLabs" : apiPlatform === "vapi" ? "Vapi" : "Retell"} API key`}
+                  placeholder={`Paste your ${API_PLATFORMS.find((p) => p.id === apiPlatform)?.label} API key`}
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                 />
-                <Button
-                  disabled={!apiKey.trim()}
-                  onClick={() => {
-                    toast.info("Automatic 1-key platform connect ships in PR 2. Opening Platforms settings for now.");
-                    go(settingsHref(ws, "platforms"));
-                  }}
-                >
-                  Connect <ArrowRight className="ml-1 size-4" />
+                <Button disabled={!apiKey.trim() || connectPlatform.isPending} onClick={() => connectPlatform.mutate()}>
+                  {connectPlatform.isPending ? "Connecting…" : "Connect"} <ArrowRight className="ml-1 size-4" />
                 </Button>
               </div>
               <p className="text-muted-foreground text-xs">
@@ -153,7 +212,11 @@ function ConnectPage() {
           className="mt-4"
           title={
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>LiveKit &amp; Custom setup</span>
+              <span className="inline-flex items-center gap-2">
+                <PlatformIcon platform="livekit" size={14} />
+                <PlatformIcon platform="pipecat" size={14} />
+                <span>LiveKit, Pipecat &amp; Custom</span>
+              </span>
               <div className="inline-flex border border-input font-normal">
                 <button
                   type="button"
@@ -185,7 +248,15 @@ function ConnectPage() {
           {lkMode === "otel" ? (
             <div className="grid gap-4 text-sm">
               <p className="text-muted-foreground">
-                Add these environment variables to your agent to send sessions and prompts/instructions automatically.
+                Add these environment variables to your{" "}
+                <span className="text-foreground inline-flex items-center gap-1 align-middle font-medium">
+                  <PlatformIcon platform="livekit" size={13} /> LiveKit
+                </span>{" "}
+                or{" "}
+                <span className="text-foreground inline-flex items-center gap-1 align-middle font-medium">
+                  <PlatformIcon platform="pipecat" size={13} /> Pipecat
+                </span>{" "}
+                agent to send sessions and prompts/instructions automatically.
               </p>
               {connectOtel.isError && <ErrorBanner error={connectOtel.error} />}
               <CopyBlock label="Environment variables" text={envSnippet} />
@@ -214,6 +285,7 @@ function ConnectPage() {
               <p className="text-muted-foreground">
                 Paste your agent&apos;s current prompts/instructions, or extract them from your repo.
               </p>
+              {connectPrompt.isError && <ErrorBanner error={connectPrompt.error} />}
               <div className="grid gap-2">
                 <label htmlFor="connect-agent-name" className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
                   Agent name
@@ -232,7 +304,7 @@ function ConnectPage() {
                 <Textarea
                   id="connect-raw-prompt"
                   rows={6}
-                  placeholder="Paste your agent's current system prompt/instructions here..."
+                  placeholder="Paste your agent's current system prompts/instructions here..."
                   value={rawPrompt}
                   onChange={(e) => setRawPrompt(e.target.value)}
                 />
@@ -242,13 +314,10 @@ function ConnectPage() {
                   Extract from your repo instead →
                 </HrefLink>
                 <Button
-                  disabled={!agentName.trim() || !rawPrompt.trim()}
-                  onClick={() => {
-                    toast.info("Silent auto-structuring ships in PR 2. Opening Import for now.");
-                    go(wsHref(ws, "import"));
-                  }}
+                  disabled={!agentName.trim() || !rawPrompt.trim() || connectPrompt.isPending}
+                  onClick={() => connectPrompt.mutate()}
                 >
-                  Save &amp; continue <ArrowRight className="ml-1 size-4" />
+                  {connectPrompt.isPending ? "Saving…" : "Save & continue"} <ArrowRight className="ml-1 size-4" />
                 </Button>
               </div>
             </div>
@@ -257,7 +326,7 @@ function ConnectPage() {
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs">
-        <span className="text-muted-foreground">Already manage modular SOPs or want Git releases right away?</span>
+        <span className="text-muted-foreground">Already manage modular prompts/instructions or want Git releases right away?</span>
         <Button
           size="sm"
           variant="ghost"

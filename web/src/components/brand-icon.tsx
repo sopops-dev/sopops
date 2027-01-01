@@ -23,11 +23,11 @@ const svgProps = (size: number, viewBox: string, className?: string) => ({
 
 const LiveKitIcon = ({ size = 16, className }: IconProps) => (
   <svg {...svgProps(size, "0 0 230 230", className)}>
-    <path d="M137.884 92.4675H92.1167V138.235H137.884V92.4675Z" fill="#002CF2" />
-    <path d="M183.651 46.718H137.884V92.4852H183.651V46.718Z" fill="#002CF2" />
-    <path d="M183.651 138.234H137.884V184.002H183.651V138.234Z" fill="#002CF2" />
-    <path d="M229.4 0.950928H183.633V46.7181H229.4V0.950928Z" fill="#002CF2" />
-    <path d="M229.4 183.984H183.633V229.751H229.4V183.984Z" fill="#002CF2" />
+    <path d="M137.884 92.4675H92.1167V138.235H137.884V92.4675Z" className="fill-[#002CF2] dark:fill-[#5B8CFF]" />
+    <path d="M183.651 46.718H137.884V92.4852H183.651V46.718Z" className="fill-[#002CF2] dark:fill-[#5B8CFF]" />
+    <path d="M183.651 138.234H137.884V184.002H183.651V138.234Z" className="fill-[#002CF2] dark:fill-[#5B8CFF]" />
+    <path d="M229.4 0.950928H183.633V46.7181H229.4V0.950928Z" className="fill-[#002CF2] dark:fill-[#5B8CFF]" />
+    <path d="M229.4 183.984H183.633V229.751H229.4V183.984Z" className="fill-[#002CF2] dark:fill-[#5B8CFF]" />
     <path
       d="M46.3673 183.984V138.235V92.4674V46.7181V0.950928H0.600098V46.7181V92.4674V138.235V183.984V229.751H46.3673H92.1165H137.884V183.984H92.1165H46.3673Z"
       fill="currentColor"
@@ -48,6 +48,30 @@ const VapiIcon = ({ size = 16, className }: IconProps) => (
       d="M17.991 13.3c1.999 1.025 4.273.502 5.72-1.215a104 104 0 0 0 2.692-3.358 4.62 4.62 0 0 1 3.65-1.81 4.52 4.52 0 0 1 4.194 2.833l6.5 16.157c.085.212-.156.41-.341.277-1.947-1.392-7.955-5.6-12.52-7.842-1.958-.96-4.165-.499-5.553 1.182-1.221 1.48-2.56 3.298-3.536 4.661a4.76 4.76 0 0 1-3.862 2.006 4.65 4.65 0 0 1-4.313-2.918l-8.54-21.3c-.09-.225.188-.426.368-.263 2.332 2.118 9.653 8.572 15.541 11.59"
       fill="currentColor"
     />
+  </svg>
+);
+
+/** Retell AI mark: geometric speech/signal bars in currentColor so it reads cleanly in light and dark mode. */
+const RetellIcon = ({ size = 16, className }: IconProps) => (
+  <svg {...svgProps(size, "0 0 24 24", className)}>
+    <rect x="2.5" y="7" width="3.2" height="10" rx="1.6" fill="currentColor" />
+    <rect x="7.8" y="3.5" width="3.2" height="17" rx="1.6" fill="currentColor" />
+    <rect x="13.1" y="6" width="3.2" height="12" rx="1.6" fill="currentColor" />
+    <rect x="18.4" y="9" width="3.2" height="6" rx="1.6" fill="currentColor" />
+  </svg>
+);
+
+/** Pipecat mark: minimal geometric cat-ears + pipeline node in currentColor for light and dark mode. */
+const PipecatIcon = ({ size = 16, className }: IconProps) => (
+  <svg {...svgProps(size, "0 0 24 24", className)}>
+    <path
+      d="M4 19V7.5L8.5 11H15.5L20 7.5V19H4Z"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinejoin="round"
+    />
+    <circle cx="9.2" cy="14.5" r="1.2" fill="currentColor" />
+    <circle cx="14.8" cy="14.5" r="1.2" fill="currentColor" />
   </svg>
 );
 
@@ -76,6 +100,8 @@ const PLATFORM_ICONS: Record<string, (p: IconProps) => ReactNode> = {
   livekit: (p) => <LiveKitIcon {...p} />,
   elevenlabs: (p) => <ElevenLabsIcon {...p} />,
   vapi: (p) => <VapiIcon {...p} />,
+  retell: (p) => <RetellIcon {...p} />,
+  pipecat: (p) => <PipecatIcon {...p} />,
   otel: ({ size, className }) => <Activity size={size} className={cn("shrink-0", className)} aria-hidden="true" />,
 };
 

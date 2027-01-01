@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -17,6 +18,8 @@ from typing import TYPE_CHECKING, Any, Iterable
 
 from ..pipeline.normalize import ROLES
 from ..schemas import SessionClose, SessionEventIn, SessionOpen, ToolCallIn, TurnIn
+
+log = logging.getLogger("sopops.otel")
 
 if TYPE_CHECKING:
     from fastapi import BackgroundTasks
@@ -340,6 +343,17 @@ def _input_messages(call: _Call, raw: Any, record: _Record) -> None:
         if isinstance(raw, str):
             _turn(call, "user", raw, f"input:{record.trace_id}:{record.span_id}", record.start_ns or record.end_ns, record.attrs)
         return
+    # Capture live system/developer prompts when gen_ai.system_instructions wasn't explicitly set on the span.
+    if "prompt" not in call.config:
+        sys_parts = [
+            text
+            for m in messages
+            if str(m.get("role") or "").strip().lower() in {"system", "developer"}
+            and (text := _message_content(m)) is not None
+            and text.strip()
+        ]
+        if sys_parts:
+            call.config.setdefault("prompt", "\n\n".join(sys_parts))
     # Extract tool calls and their results from LLM history (e.g. Pipecat OpenAILLMService carries them in `input`).
     # Deduplicated by `tool_call_id` so cumulative history across later turns stays idempotent.
     tool_names: dict[str, str] = {}
@@ -549,7 +563,47 @@ def apply(store: Store, jobs: Jobs, workspace: str, updates: Iterable[Update], b
                 workspace, PLATFORM, opening.external_id, update.close.ended_at, update.close.partial,
             )
             if done.changed:
+                _sync_otel_prompt(store, jobs, workspace, opening, done.id)
                 jobs.process_session(done.ref, background)
+
+
+def _sync_otel_prompt(store: Store, jobs: Jobs, workspace: str, opening: SessionOpen, session_id: str) -> None:
+    """When a closed OTel session carried a live system prompt, auto-structure / version it before checking."""
+    from sqlmodel import Session as DbSession
+
+    from ..orm import PromptText, SessionRecord
+    from . import prompt_sync
+
+    raw_prompt: str | None = None
+    cfg_prompt = (opening.config or {}).get("prompt")
+    if isinstance(cfg_prompt, str) and cfg_prompt.strip():
+        raw_prompt = cfg_prompt
+    agent_id = opening.agent
+    platform = str((opening.metadata or {}).get("voice_platform") or "livekit")
+
+    if raw_prompt is None or not agent_id:
+        with DbSession(store.engine) as db:
+            rec = db.get(SessionRecord, session_id)
+            if rec is not None:
+                agent_id = agent_id or rec.agent_id or rec.agent_ref or "default-agent"
+                ph = (rec.config or {}).get("prompt")
+                if raw_prompt is None and isinstance(ph, str):
+                    pt = db.get(PromptText, (workspace, ph))
+                    if pt is not None:
+                        raw_prompt = pt.text
+    if not raw_prompt:
+        return
+    try:
+        prompt_sync.on_otel_session_prompt(
+            store,
+            workspace,
+            agent_id or "default-agent",
+            raw_prompt,
+            platform=platform,
+            ai=jobs.ai,
+        )
+    except Exception:
+        log.exception("otel: prompt auto-structure failed for %s/%s", workspace, agent_id)
 
 
 # --- Message and attribute helpers -------------------------------------------------------------

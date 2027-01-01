@@ -47,3 +47,41 @@ class ConnectOtelOut(BaseModel):
         description="Returned once when a new ingest token is minted; null when reusing an existing active token.",
     )
     has_existing_token: bool = False
+
+
+class ConnectPromptIn(BaseModel):
+    agent_name: str = Field(min_length=1, max_length=128)
+    raw_prompt: str = Field(min_length=1, max_length=65536)
+    platform: Literal["livekit", "elevenlabs", "vapi", "retell"] = "livekit"
+    platform_id: str | None = Field(default=None, max_length=256)
+    tools: list[str] = Field(default_factory=list)
+    prompt_source: Literal["pasted", "repo_script"] = "pasted"
+
+
+class ConnectPromptOut(BaseModel):
+    workspace: str
+    agent_id: str
+    release_number: int
+    implicit_version: int
+    fidelity_score: float
+    active_rules: int
+    shadow_rules: int
+    prompt_source: PromptSource
+
+
+class ConnectPlatformIn(BaseModel):
+    platform: Literal["elevenlabs", "vapi", "retell"]
+    api_key: str = Field(min_length=1, max_length=512)
+    agent_ids: list[str] | None = None
+
+
+class ConnectPlatformOut(BaseModel):
+    workspace: str
+    platform: Literal["elevenlabs", "vapi", "retell"]
+    agents: list[str]
+    release_number: int
+    active_rules: int
+    shadow_rules: int
+    write_scope_detected: bool | None = None
+    backfill_started: bool = False
+    prompt_source: PromptSource
