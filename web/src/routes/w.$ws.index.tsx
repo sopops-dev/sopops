@@ -17,13 +17,20 @@ export const Route = createFileRoute("/w/$ws/")({ component: WorkspaceHome });
  * until that's done or hidden. After that it shows what needs you, or says how to start when there's nothing yet.
  */
 function WorkspaceHome() {
-  const { ws, cfg } = useWs();
+  const { ws, cfg, uiMode, promptSource } = useWs();
   const auth = useAuth().data;
   const { show, items } = useChecklist();
   const [, hidden] = useState(0);
   const empty = !cfg.agents.length && !cfg.instructions.length && !cfg.procedures.length;
+  const connected = !empty || promptSource !== null;
   const admin = !!auth?.required && auth.org?.workspace === ws && (auth.org.role === "owner" || auth.org.role === "admin");
-  // The first call review, once: after a verdict this team's home is home, even while the workspace is still empty.
+
+  if (uiMode === "qa" || uiMode === "studio") {
+    if (!connected) return <Navigate to="/w/$ws/connect" params={{ ws }} replace />;
+    return <Navigate to="/w/$ws/inbox" params={{ ws }} replace />;
+  }
+
+  // Classic mode: preserve the existing home & onboarding sequence verbatim.
   const review = useQuery({
     queryKey: ["ws", ws, "guided"],
     enabled: empty && admin,

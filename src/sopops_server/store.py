@@ -560,6 +560,38 @@ class Store:
             db.execute(update(Workspace).where(Workspace.workspace == ws).values(current_release=number))
         return {"workspace": ws, "current_release": number}
 
+    def workspace_ui(self, workspace: str) -> dict:
+        """The workspace's navigation mode (`qa`, `studio` or `classic`) and prompt intake source."""
+        ws = workspace_id(workspace)
+        with self._session() as db:
+            row = db.get(Workspace, ws)
+        if row is None:
+            return {"ui_mode": "qa", "prompt_source": None}
+        return {"ui_mode": row.ui_mode or "qa", "prompt_source": row.prompt_source}
+
+    def set_ui_mode(self, workspace: str, ui_mode: str) -> dict:
+        """Switch a workspace between `qa`, `studio` and `classic` modes without touching its files."""
+        ws = workspace_id(workspace)
+        with self._session() as db, db.begin():
+            self.sessions._ensure_workspace(db, ws)
+            db.execute(update(Workspace).where(Workspace.workspace == ws).values(ui_mode=ui_mode))
+        return {"workspace": ws, "ui_mode": ui_mode}
+
+    def set_prompt_source(self, workspace: str, prompt_source: str, *, primary_platform: str | None = None) -> None:
+        """Record how prompts/instructions entered this workspace, and set the org's primary platform if unset."""
+        ws = workspace_id(workspace)
+        with self._session() as db, db.begin():
+            self.sessions._ensure_workspace(db, ws)
+            db.execute(update(Workspace).where(Workspace.workspace == ws).values(prompt_source=prompt_source))
+            if primary_platform is not None:
+                from .orm import Org
+                row = db.get(Workspace, ws)
+                if row is not None:
+                    org = db.get(Org, row.org_id)
+                    if org is not None and org.platforms is None:
+                        org.platforms = [primary_platform]
+                        db.add(org)
+
     # --- serving ---------------------------------------------------------------
 
     def agent(self, workspace: str, agent: str, release: int | None = None, platform: str | None = None) -> dict:

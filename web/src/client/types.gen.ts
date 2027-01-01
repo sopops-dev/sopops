@@ -1857,6 +1857,14 @@ export type ConfigResponse = {
      * Workspace
      */
     workspace: string;
+    /**
+     * Ui Mode
+     */
+    ui_mode: 'qa' | 'studio' | 'classic';
+    /**
+     * Prompt Source
+     */
+    prompt_source: 'api_key_vapi' | 'api_key_elevenlabs' | 'api_key_retell' | 'otel_span' | 'pasted' | 'repo_script' | 'sop_studio' | null;
     settings: SettingsConfig;
     /**
      * Agents
@@ -1912,6 +1920,54 @@ export type ConflictOut = {
      * At
      */
     at: string;
+};
+
+/**
+ * ConnectOtelIn
+ */
+export type ConnectOtelIn = {
+    /**
+     * Platform
+     */
+    platform?: 'livekit' | 'otel';
+    /**
+     * Create New Token
+     *
+     * Mint a fresh ingest token even if the workspace already has an active one.
+     */
+    create_new_token?: boolean;
+};
+
+/**
+ * ConnectOtelOut
+ */
+export type ConnectOtelOut = {
+    /**
+     * Workspace
+     */
+    workspace: string;
+    /**
+     * Endpoint Path
+     */
+    endpoint_path: string;
+    /**
+     * Prompt Source
+     */
+    prompt_source: 'api_key_vapi' | 'api_key_elevenlabs' | 'api_key_retell' | 'otel_span' | 'pasted' | 'repo_script' | 'sop_studio';
+    /**
+     * Token Prefix
+     */
+    token_prefix: string | null;
+    /**
+     * Token
+     *
+     * Returned once when a new ingest token is minted; null when reusing an existing active token.
+     */
+    token: string | null;
+    /**
+     * Has Existing Token
+     */
+    has_existing_token: boolean;
 };
 
 /**
@@ -11851,6 +11907,30 @@ export type TypeSafeKeyIn = {
 };
 
 /**
+ * UiModeIn
+ */
+export type UiModeIn = {
+    /**
+     * Ui Mode
+     */
+    ui_mode: 'qa' | 'studio' | 'classic';
+};
+
+/**
+ * UiModeOut
+ */
+export type UiModeOut = {
+    /**
+     * Workspace
+     */
+    workspace: string;
+    /**
+     * Ui Mode
+     */
+    ui_mode: 'qa' | 'studio' | 'classic';
+};
+
+/**
  * UniqueText
  */
 export type UniqueText = {
@@ -16029,6 +16109,69 @@ export type SettingsVersionResponses = {
 };
 
 export type SettingsVersionResponse = SettingsVersionResponses[keyof SettingsVersionResponses];
+
+export type SetUiModeData = {
+    body: UiModeIn;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/ui-mode';
+};
+
+export type SetUiModeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetUiModeError = SetUiModeErrors[keyof SetUiModeErrors];
+
+export type SetUiModeResponses = {
+    /**
+     * Successful Response
+     */
+    200: UiModeOut;
+};
+
+export type SetUiModeResponse = SetUiModeResponses[keyof SetUiModeResponses];
+
+export type ConnectOtelData = {
+    /**
+     * Req
+     */
+    body?: ConnectOtelIn | null;
+    path: {
+        /**
+         * Workspace
+         */
+        workspace: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connect/otel';
+};
+
+export type ConnectOtelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConnectOtelError = ConnectOtelErrors[keyof ConnectOtelErrors];
+
+export type ConnectOtelResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectOtelOut;
+};
+
+export type ConnectOtelResponse = ConnectOtelResponses[keyof ConnectOtelResponses];
 
 export type DraftData = {
     body?: never;

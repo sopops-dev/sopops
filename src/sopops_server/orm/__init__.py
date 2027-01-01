@@ -18,6 +18,7 @@ from .fetches import Fetch
 from .file_versions import FileVersion
 from .finding_overrides import FindingOverride
 from .findings import Finding
+from .fix_handoffs import FixHandoff
 from .github_apps import GitHubApp
 from .github_deliveries import GitHubDelivery
 from .github_installations import GitHubInstallation
@@ -37,12 +38,14 @@ from .patterns import Pattern
 from .platform_delivery import PlatformDelivery
 from .platform_secrets import PlatformSecret
 from .procedure_checks import ProcedureCheck
+from .prompt_sync import AgentPromptState, AgentPromptVersion
 from .prompt_texts import PromptText
 from .provider_events import ProviderEvent
 from .push_results import PushResult
 from .releases import Release
 from .repo_connections import RepoConnection
 from .review_cards import CardFix, CardMember, ReviewCard
+from .rule_buckets import RuleBucket
 from .rule_checks import RuleChecks
 from .rule_labels import RuleLabel
 from .rule_lineage import RuleLineage
@@ -62,4 +65,4 @@ from .workspaces import Workspace
 metadata = SQLModel.metadata
 
 __all__ = [
-    "AgentDelivery", "AISetting", "Backfill", "Calibration", "CaptureSetting", "CardFix", "CardMember", "ReviewCard", "EmailLink", "Fetch", "FileVersion", "Finding", "FindingOverride", "GitHubApp", "GitHubDelivery", "GitHubInstallation", "Identity", "ImportEvent", "ImportRecord", "InsightResult", "Invite", "JoinLink", "JSONDoc", "LoginAttempt", "LoginSession", "Membership", "ModelCall", "Org", "PasswordLink", "Pattern", "PlatformDelivery", "PlatformSecret", "ProcedureCheck", "PromptText", "ProviderEvent", "PushResult", "Release", "RepoConnection", "RuleChecks", "RuleLabel", "RuleLineage", "RuleResult", "RuntimeServe", "SessionRecord", "SpotCheck", "Suggestion", "SupportSession", "SyncConflict", "Theme", "Token", "User", "Verdict", "Workspace", "metadata"]
+    "AgentDelivery", "AgentPromptState", "AgentPromptVersion", "AISetting", "Backfill", "Calibration", "CaptureSetting", "CardFix", "CardMember", "ReviewCard", "EmailLink", "Fetch", "FileVersion", "Finding", "FindingOverride", "FixHandoff", "GitHubApp", "GitHubDelivery", "GitHubInstallation", "Identity", "ImportEvent", "ImportRecord", "InsightResult", "Invite", "JoinLink", "JSONDoc", "LoginAttempt", "LoginSession", "Membership", "ModelCall", "Org", "PasswordLink", "Pattern", "PlatformDelivery", "PlatformSecret", "ProcedureCheck", "PromptText", "ProviderEvent", "PushResult", "Release", "RepoConnection", "RuleBucket", "RuleChecks", "RuleLabel", "RuleLineage", "RuleResult", "RuntimeServe", "SessionRecord", "SpotCheck", "Suggestion", "SupportSession", "SyncConflict", "Theme", "Token", "User", "Verdict", "Workspace", "metadata"]

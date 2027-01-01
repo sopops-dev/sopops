@@ -5713,6 +5713,119 @@
         }
       }
     },
+    "/v1/workspaces/{workspace}/ui-mode": {
+      "patch": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Set Ui Mode",
+        "description": "Switch a workspace between `qa`, `studio` and `classic` modes. Reversible, with no data migration.",
+        "operationId": "set_ui_mode",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UiModeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiModeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/connect/otel": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "Connect Otel",
+        "description": "Set up OpenTelemetry ingest for a workspace: record `prompt_source = 'otel_span'` and return an active\n`ingest` token (minting one if none is active, or when `create_new_token` is true).",
+        "operationId": "connect_otel",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConnectOtelIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectOtelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspace}/draft": {
       "get": {
         "tags": [
@@ -20808,6 +20921,36 @@
             "type": "string",
             "title": "Workspace"
           },
+          "ui_mode": {
+            "type": "string",
+            "enum": [
+              "qa",
+              "studio",
+              "classic"
+            ],
+            "title": "Ui Mode",
+            "default": "qa"
+          },
+          "prompt_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "api_key_vapi",
+                  "api_key_elevenlabs",
+                  "api_key_retell",
+                  "otel_span",
+                  "pasted",
+                  "repo_script",
+                  "sop_studio"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Source"
+          },
           "settings": {
             "$ref": "#/components/schemas/SettingsConfig"
           },
@@ -20844,6 +20987,8 @@
         "type": "object",
         "required": [
           "workspace",
+          "ui_mode",
+          "prompt_source",
           "settings",
           "agents",
           "instructions",
@@ -20914,6 +21059,90 @@
           "at"
         ],
         "title": "ConflictOut"
+      },
+      "ConnectOtelIn": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "livekit",
+              "otel"
+            ],
+            "title": "Platform",
+            "default": "livekit"
+          },
+          "create_new_token": {
+            "type": "boolean",
+            "title": "Create New Token",
+            "description": "Mint a fresh ingest token even if the workspace already has an active one.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ConnectOtelIn"
+      },
+      "ConnectOtelOut": {
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "endpoint_path": {
+            "type": "string",
+            "title": "Endpoint Path"
+          },
+          "prompt_source": {
+            "type": "string",
+            "enum": [
+              "api_key_vapi",
+              "api_key_elevenlabs",
+              "api_key_retell",
+              "otel_span",
+              "pasted",
+              "repo_script",
+              "sop_studio"
+            ],
+            "title": "Prompt Source"
+          },
+          "token_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Prefix"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token",
+            "description": "Returned once when a new ingest token is minted; null when reusing an existing active token."
+          },
+          "has_existing_token": {
+            "type": "boolean",
+            "title": "Has Existing Token",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace",
+          "endpoint_path",
+          "prompt_source",
+          "token_prefix",
+          "token",
+          "has_existing_token"
+        ],
+        "title": "ConnectOtelOut"
       },
       "CorrectionCard": {
         "properties": {
@@ -38441,6 +38670,47 @@
           "key"
         ],
         "title": "TypeSafeKeyIn"
+      },
+      "UiModeIn": {
+        "properties": {
+          "ui_mode": {
+            "type": "string",
+            "enum": [
+              "qa",
+              "studio",
+              "classic"
+            ],
+            "title": "Ui Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ui_mode"
+        ],
+        "title": "UiModeIn"
+      },
+      "UiModeOut": {
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "ui_mode": {
+            "type": "string",
+            "enum": [
+              "qa",
+              "studio",
+              "classic"
+            ],
+            "title": "Ui Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace",
+          "ui_mode"
+        ],
+        "title": "UiModeOut"
       },
       "UniqueText": {
         "properties": {
