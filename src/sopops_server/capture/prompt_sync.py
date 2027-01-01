@@ -200,3 +200,81 @@ def on_otel_session_prompt(
         ai=ai,
     )
     return res.release_number
+
+
+def _resolve_existing_agent_id(store: Store, ws: str, platform: str, platform_or_sop_id: str) -> str | None:
+    """Find an existing sop agent id matching either the sop id or `(platform, platform_id)`."""
+    try:
+        agents = store.items(ws).get("agents") or []
+    except Exception:
+        return None
+    target = platform_or_sop_id.strip()
+    for a in agents:
+        if a.get("id") == target:
+            return a["id"]
+    for a in agents:
+        if a.get("platform") == platform and str(a.get("platform_id") or "").strip() == target:
+            return a["id"]
+    return None
+
+
+def on_platform_prompt_read(
+    store: Store,
+    workspace: str,
+    agent_id: str,
+    platform: str,
+    raw_prompt: str,
+    *,
+    agent_name: str | None = None,
+    tools: list[str] | None = None,
+    ai: AI | None = None,
+    min_interval: timedelta = MIN_REEXTRACT_INTERVAL,
+) -> int | None:
+    """Track a canonical template prompt read via platform API polling (`elevenlabs`, `vapi`, `retell`).
+
+    `agent_id` may be either the platform's agent/assistant ID or the sop agent ID. Unlike OTel runtime spans,
+    canonical GET-agent templates need no multi-session debounce: a non-noise change triggers
+    `auto_structure_prompts` immediately (rate-limited to once per `min_interval` per `(workspace, agent)`),
+    bumping `implicit_version` (`v1 -> v2`) and auto-publishing an internal release without pushing back to the platform.
+    """
+    from ..onboarding.auto_structure import auto_structure_prompts
+
+    prompt = (raw_prompt or "").strip()
+    if not prompt:
+        return None
+    ws = workspace_id(workspace)
+    raw_id = (agent_id or "default-agent").strip()[:256] or "default-agent"
+    plat = platform if platform in ("elevenlabs", "vapi", "retell", "livekit") else "livekit"
+    existing_sop_id = _resolve_existing_agent_id(store, ws, plat, raw_id)
+    state_key = existing_sop_id or raw_id
+    prompt_source = f"api_key_{plat}" if plat in ("elevenlabs", "vapi", "retell") else "sop_studio"
+    now = datetime.now(timezone.utc)
+    norm = normalized_hash(prompt)
+
+    with Session(store.engine) as db:
+        state = db.get(AgentPromptState, (ws, state_key))
+        prev_text: str | None = None
+        if state is not None:
+            pt = db.get(PromptText, (ws, state.raw_prompt_hash))
+            prev_text = pt.text if pt is not None else None
+
+    if state is not None:
+        if norm == state.normalized_prompt_hash or (prev_text is not None and is_dynamic_noise(prev_text, prompt)):
+            with Session(store.engine) as db, db.begin():
+                row = db.get(AgentPromptState, (ws, state_key))
+                if row is not None:
+                    row.last_seen_at = now
+                    db.add(row)
+            return state.release_number
+        last_ext = _utc(state.last_extracted_at)
+        if last_ext is not None and (now - last_ext) < min_interval:
+            return state.release_number
+
+    res = auto_structure_prompts(
+        store,
+        ws,
+        [SourcePrompt(name=(existing_sop_id or agent_name or raw_id).strip(), platform=plat, platform_id=raw_id, prompt=prompt, tools=list(tools or []))],
+        prompt_source=prompt_source,
+        ai=ai,
+    )
+    return res.release_number

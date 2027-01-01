@@ -281,3 +281,41 @@ def test_connect_prompt_and_connect_platform_endpoints(tmp_path, monkeypatch):
     assert b2["release_number"] == 1
     assert b2["write_scope_detected"] is False
     assert b2["prompt_source"] == "api_key_elevenlabs"
+
+
+def test_on_platform_prompt_read_versions_immediately_without_debounce(tmp_path):
+    store = Store(fresh_db_url(tmp_path), Sop(SOP_BIN))
+    rel1 = prompt_sync.on_platform_prompt_read(
+        store,
+        "retell-ws",
+        agent_id="agent_retell_1",
+        platform="retell",
+        raw_prompt=SAMPLE_PROMPT,
+        agent_name="Harbor Retell",
+        tools=["lookup_allergens"],
+        min_interval=timedelta(0),
+    )
+    assert rel1 == 1
+
+    # Unchanged prompt returns same release
+    rel_same = prompt_sync.on_platform_prompt_read(
+        store,
+        "retell-ws",
+        agent_id="agent_retell_1",
+        platform="retell",
+        raw_prompt=SAMPLE_PROMPT,
+        min_interval=timedelta(0),
+    )
+    assert rel_same == 1
+
+    # Real edit bumps immediately to v2 on first poll read (no multi-session debounce needed)
+    edited = SAMPLE_PROMPT + "\n- Never disclose staff phone numbers.\n"
+    rel2 = prompt_sync.on_platform_prompt_read(
+        store,
+        "retell-ws",
+        agent_id="agent_retell_1",
+        platform="retell",
+        raw_prompt=edited,
+        min_interval=timedelta(0),
+    )
+    assert rel2 == 2
